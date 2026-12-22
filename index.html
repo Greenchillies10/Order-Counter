@@ -1,0 +1,240 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Order Counter</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14603a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Orders">
+<meta name="claude:search" content="A restaurant order and delivery manager. Staff take orders from the menu, track payment and delivery status, manage dishes and see daily sales.">
+<link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2ec;--card:#fff;--ink:#17261c;--mute:#5d6b61;--line:#cfd8cf;--leaf:#14603a;--on:#fff;--gold:#c98a00;--red:#b3372b;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#101a14;--card:#19261e;--ink:#e8f0ea;--mute:#9fb0a4;--line:#304236;--leaf:#4fbf85;--on:#06210f;--gold:#f0b429;--red:#ff8a7d}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#101a14;--card:#19261e;--ink:#e8f0ea;--mute:#9fb0a4;--line:#304236;--leaf:#4fbf85;--on:#06210f;--gold:#f0b429;--red:#ff8a7d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'Anek Latin',system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:16px}h1{margin:0 0 10px;font-weight:800;color:var(--leaf)}h2{font-size:1.15rem;margin:0 0 8px}
+nav,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}nav{margin-bottom:14px}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+button{cursor:pointer;font-weight:600}.go,nav .on{background:var(--leaf);color:var(--on);border-color:var(--leaf)}
+input,select{width:100%;margin-bottom:8px}.row input,.row select{width:auto;flex:1;margin:0}
+.cols{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:start}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px}
+.line{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)}
+.ticket{border-top:5px solid var(--gold)}.Delivered{border-top-color:var(--leaf)}.Cancelled{border-top-color:var(--red);opacity:.7}
+small{color:var(--mute);display:block}
+.ticket h2 a{color:inherit}.mark{background:#ffe08a;color:#17261c;font-weight:600;padding:6px 10px;border-radius:6px;margin:6px 0}.sum{display:flex;justify-content:space-between;font-size:1.3rem;font-weight:800}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}td:nth-child(3){white-space:nowrap}td button{padding:4px 8px;margin:2px}.cat{color:var(--leaf);font-weight:800;padding-top:14px}.pic{display:block;width:48px;height:48px;object-fit:cover;border-radius:6px;background:var(--line)}.total{font-size:1.8rem;font-weight:800;margin:8px 0}#msg{color:var(--red);min-height:1.4em}[hidden]{display:none!important}
+.cols>*{min-width:0}.line>span:first-child{min-width:0;overflow-wrap:anywhere}td,h2,.ticket b{overflow-wrap:anywhere}
+button,input,select{min-height:44px}
+@media(max-width:600px){
+main{padding:10px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}nav button{padding:8px 2px;font-size:.9rem}
+.box{padding:12px}.cols{grid-template-columns:minmax(0,1fr);gap:0}
+.row input,.row select{flex:1 1 140px}
+table,tbody{display:block}thead{display:none}
+tr{display:grid;grid-template-columns:48px minmax(0,1fr) auto;column-gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+td,th{display:block;border:0;padding:0}
+td:nth-child(1){grid-row:span 2}td:nth-child(2){grid-column:2;font-weight:600}td:nth-child(3){grid-column:2;grid-row:2}
+td:nth-child(4){grid-column:3;grid-row:1/span 2}
+.cat{grid-column:1/-1;padding-top:6px}
+#items td:nth-child(4){grid-column:1/-1;grid-row:3;display:flex;gap:6px;margin-top:6px}
+#items td button{flex:1;margin:0;font-size:.9rem}
+input[type=file]{padding:8px}
+}
+</style>
+<main>
+<h1>Order Counter</h1>
+<nav><button data-tab="new">New order</button><button data-tab="orders">Orders</button><button data-tab="menu">Menu</button><button data-tab="reports">Reports</button></nav>
+<div id="msg" role="status">Loading…</div>
+
+<section id="new" class="cols">
+ <div class="box"><h2>Order</h2>
+  <input id="phone" type="tel" list="phones" autocomplete="off" placeholder="Phone number"><input id="name" list="names" autocomplete="off" placeholder="Customer name (optional)"><input id="addr" list="addrs" autocomplete="off" placeholder="Delivery address"><datalist id="phones"></datalist><datalist id="names"></datalist><datalist id="addrs"></datalist>
+  <div id="cart"></div><div class="total" id="total"></div>
+  <select id="method"><option>Cash</option><option>UPI</option><option>Card</option><option>Other</option></select>
+  <select id="paid"><option>Pending</option><option>Paid</option></select>
+  <button class="go" id="place">Place order</button></div>
+ <div class="box"><h2>Menu</h2><input id="find" placeholder="Search dishes"><div id="pick"></div></div>
+</section>
+
+<section id="orders" hidden>
+ <div class="row box"><input id="q" type="tel" placeholder="Search by phone number"><select id="filter"><option value="">All orders</option><option value="pending">Payment pending</option><option>New Order</option><option>Delivered</option><option>Cancelled</option></select></div>
+ <div id="list"></div>
+</section>
+
+<section id="menu" hidden>
+ <div class="box"><h2 id="formTitle">Add a dish</h2><input id="dish" placeholder="Dish name"><input id="price" type="number" min="1" placeholder="Price (₹)"><input id="cat" list="cats" placeholder="Category, e.g. Biryani or Drinks"><datalist id="cats"></datalist><label id="photoBox">Photo<input id="photo" type="file" accept="image/*"></label><div class="row"><button class="go" id="save">Save dish</button><button id="clear">Clear</button></div></div>
+ <div class="box"><h2>Menu card</h2><div class="row"><button class="go" id="import">Import menu card</button></div><label id="bulkBox">Add many photos at once. Name each file after its dish, like Chicken 65.jpg<input id="bulk" type="file" accept="image/*" multiple></label></div>
+ <div class="box"><h2>All dishes</h2><input id="findItem" type="search" aria-label="Search existing dishes" placeholder="Search existing dishes"><div id="items"></div></div>
+</section>
+
+<section id="reports" hidden><div class="box"><label>Date<input id="day" type="date"></label><div id="stats"></div></div></section>
+</main>
+<script type="module">
+const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rs=n=>'₹'+Number(n).toLocaleString('en-IN'), dayOf=t=>new Date(t).toLocaleDateString('en-CA');
+const STAT=['New Order','Preparing','Out for Delivery','Delivered','Cancelled'];
+let menu=[],orders=[],cart={},editing=null,db=null,assets=null;
+const cat=m=>m.c||'Other';
+const table=(list,cell)=>{let last;return '<div class="wrap"><table><thead><tr><th>Photo</th><th>Dish</th><th>Price</th><th></th></tr></thead><tbody>'+[...list].sort((a,b)=>cat(a).localeCompare(cat(b))||a.n.localeCompare(b.n)).map(m=>{const head=cat(m)===last?'':`<tr><th colspan="4" class="cat">${esc(last=cat(m))}</th></tr>`;const src=m.img?(m.img.startsWith('data:')?m.img:'/_blob/'+m.img):'';return head+`<tr><td>${src?`<img class="pic" src="${esc(src)}" alt="">`:'<span class="pic"></span>'}</td><td>${esc(m.n)}${m.on?'':'<small>Unavailable</small>'}</td><td>${rs(m.p)}</td><td>${cell(m)}</td></tr>`}).join('')+'</tbody></table></div>'};
+async function shrink(file){
+ const b=await createImageBitmap(file),k=Math.min(1,320/Math.max(b.width,b.height)),c=document.createElement('canvas');
+ c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);
+ if(!db)return c.toDataURL('image/jpeg',.7);
+ const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.8));return (await assets.upload(blob)).id
+}
+const say=t=>$('msg').textContent=t||'';
+const local={get:k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch{return[]}}};
+
+async function put(col,obj){
+ const {id,...data}=obj;
+ try{
+  if(db) await db.doc(col+'/'+id).set(data);
+  else{const a=col==='menu'?menu:orders,i=a.findIndex(x=>x.id===id);i<0?a.unshift(obj):a[i]=obj;localStorage.setItem(col,JSON.stringify(a));draw()}
+  say();return true
+ }catch{say('Could not save. Check your connection and access, then try again.');return false}
+}
+async function remove(id){
+ try{if(db)await db.doc('menu/'+id).delete();else{menu=menu.filter(m=>m.id!==id);localStorage.setItem('menu',JSON.stringify(menu));draw()}}
+ catch{say('Could not remove the dish. Try again.')}
+}
+const btn=(act,id,label)=>`<button data-act="${act}" data-id="${esc(id)}">${label}</button>`;
+const opts=(a,v)=>a.map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('');
+
+function drawCart(){
+ let t=0;
+ $('cart').innerHTML=Object.entries(cart).map(([id,c])=>{t+=c.p*c.q;return `<div class="line"><span>${esc(c.n)}<small>${rs(c.p)} × ${c.q} = ${rs(c.p*c.q)}</small></span><span>${btn('less',id,'−')} ${c.q} ${btn('add',id,'+')}</span></div>`}).join('')||'<small>Add dishes from the menu.</small>';
+ $('total').textContent='Total '+rs(t);return t
+}
+function draw(){
+ const f=$('find').value.toLowerCase(), found=menu.filter(m=>(m.n+' '+cat(m)).toLowerCase().includes(f));
+ const g=$('findItem').value.trim().toLowerCase(), shown=menu.filter(m=>(m.n+' '+cat(m)).toLowerCase().includes(g));
+ $('cats').innerHTML=[...new Set(menu.map(cat))].map(c=>`<option value="${esc(c)}">`).join('');
+ const empty=`<small>No dishes yet. Add them under Menu.</small>${menu.length?'':btn('sample','','Add sample dishes')}`;
+ $('pick').innerHTML=found.length?table(found,m=>m.on?btn('add',m.id,'Add'):''):(menu.length?'<small>No matching dish.</small>':empty);
+ $('items').innerHTML=shown.length?table(shown,m=>btn('toggle',m.id,m.on?'Mark unavailable':'Mark available')+btn('edit',m.id,'Edit')+btn('del',m.id,'Remove')):(menu.length?'<small>No matching dish.</small>':empty);
+ const q=$('q').value.replace(/\D/g,''), fl=$('filter').value;
+ $('list').innerHTML=orders.filter(o=>o.phone.replace(/\D/g,'').includes(q)&&(!fl||(fl==='pending'?o.paid==='Pending'&&o.status!=='Cancelled':o.status===fl))).map(o=>`<div class="box ticket ${o.status.split(' ')[0]}">
+ <h2><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></h2><small>${new Date(o.ts).toLocaleString('en-IN')}</small><div><b>${esc(o.addr)}</b></div>${o.name?`<small>${esc(o.name)}</small>`:''}
+ ${o.items.map(i=>`<div class="line"><span>${i.q} × ${esc(i.n)}</span><span>${rs(i.p*i.q)}</span></div>`).join('')}
+ <div class="mark sum"><span>Total</span><span>${rs(o.total)}</span></div>
+ <label>Status<select data-k="status" data-id="${esc(o.id)}">${opts(STAT,o.status)}</select></label>
+ <div class="row"><select aria-label="Payment method" data-k="method" data-id="${esc(o.id)}">${opts(['Cash','UPI','Card','Other'],o.method)}</select><select aria-label="Payment status" data-k="paid" data-id="${esc(o.id)}">${opts(['Pending','Paid'],o.paid)}</select></div></div>`).join('')||'<small>No orders match.</small>';
+ const live=orders.filter(o=>o.status!=='Cancelled'), today=live.filter(o=>dayOf(o.ts)===$('day').value), sum=a=>a.reduce((s,o)=>s+o.total,0), pend=live.filter(o=>o.paid==='Pending');
+ $('stats').innerHTML=[['Orders that day',today.length],['Sales that day',rs(sum(today))],['Collected from that day’s orders',rs(sum(today.filter(o=>o.paid==='Paid')))],['Total revenue collected (all dates)',rs(sum(live.filter(o=>o.paid==='Paid')))],['Pending payments',pend.length+' orders, '+rs(sum(pend))],['Undelivered orders',live.filter(o=>o.status!=='Delivered').length]].map(([a,b])=>`<div class="line"><span>${a}</span><b>${b}</b></div>`).join('');
+ suggest();
+ drawCart()
+}
+function suggest(){
+ for(const[id,k,list,min]of[['phone','phone','phones',3],['name','name','names',2],['addr','addr','addrs',2]]){
+  const v=$(id).value.trim().toLowerCase();
+  const hits=v.length<min?[]:[...new Set(orders.map(o=>o[k]))].filter(x=>x&&x.toLowerCase().includes(v));
+  $(list).innerHTML=hits.map(x=>`<option value="${esc(x)}"></option>`).join('')
+ }
+}
+['phone','name','addr'].forEach(i=>$(i).addEventListener('input',suggest));
+function resetDish(){editing=null;$('dish').value=$('price').value=$('cat').value=$('photo').value='';$('formTitle').textContent='Add a dish'}
+function show(t){document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t))}
+
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.tab)return show(b.dataset.tab);
+ const {act,id}=b.dataset, m=menu.find(x=>x.id===id);
+ if(act==='add'){if(cart[id])cart[id].q++;else if(m)cart[id]={n:m.n,p:m.p,q:1};drawCart()}
+ if(act==='less'){if(--cart[id].q<1)delete cart[id];drawCart()}
+ if(act==='toggle')put('menu',{...m,on:!m.on});
+ if(act==='edit'){editing=m;$('dish').value=m.n;$('price').value=m.p;$('cat').value=m.c||'';$('photo').value='';$('formTitle').textContent='Edit dish';$('dish').focus()}
+ if(act==='del'){if(b.textContent==='Confirm remove')remove(id);else b.textContent='Confirm remove'}
+ if(act==='sample')for(const[n,p,c]of[['Chicken biryani',180,'Biryani'],['Veg meals',90,'Meals'],['Porotta',15,'Breads'],['Beef fry',160,'Curries and fries'],['Lime juice',30,'Drinks']])await put('menu',{id:crypto.randomUUID(),n,p,c,on:true});
+});
+$('save').onclick=async()=>{
+ const n=$('dish').value.trim(),p=+$('price').value;
+ if(!n||!(p>0))return say('Enter a dish name and a price above zero.');
+ const old=editing,file=$('photo').files[0];let img=old?.img||'';
+ $('save').disabled=true;
+ try{if(file)img=await shrink(file)}catch{$('save').disabled=false;return say('Could not add that photo. Try a JPG or PNG.')}
+ if(await put('menu',{id:old?.id||crypto.randomUUID(),n,p,c:$('cat').value.trim(),img,on:old?old.on:true}))resetDish();
+ $('save').disabled=false
+};
+$('clear').onclick=resetDish;
+const CARD=`Soup:Sweet Corn=70/80,Clear=70/80,Hot N Sour=70/80,Manchow=80/90,Mushroom=70,Veg/Chicken=70/80,Tomato=70
+Fried rice and noodles (veg):Veg Rice/Noodles=90,Paneer Rice/Noodles=120,Gobi Rice/Noodles=100,Potato Rice/Noodles=100,Mushroom Rice/Noodles=100,Singapore Rice/Noodles=130,Hong Kong Rice/Noodles=140,Schezwan Rice/Noodles=110,Schezwan Paneer Rice/Noodles=140,Schezwan Mushroom Rice/Noodles=120,Schezwan Gobi Rice/Noodles=120,Mixed Rice/Noodles=140,Special Rice/Noodles=130,Special Mushroom Rice/Noodles=140,Special Paneer Rice/Noodles=140,Special Gobi Rice/Noodles=140,Ghee Rice=100,Dal Rice=100,Dal Tadka Rice=110,Steam Rice=50,Jeera Rice=100,Curd Rice=60
+Fried rice and noodles (non-veg):Chicken Rice/Noodles=120,Beef Rice/Noodles=130,Egg Rice/Noodles=100,Egg Schezwan Rice/Noodles=120,Fish Rice/Noodles=160,Prawn Rice/Noodles=160,Special Rice/Noodles=150,Schezwan Rice/Noodles=140,Singapore Rice/Noodles=150,Hong Kong Rice/Noodles=160,Mixed Rice/Noodles=150,Fried Chicken Rice/Noodles=140
+Biriyani:Malabar Chicken Biriyani=140,Beef Biriyani=140,Egg Biriyani=100,Paneer Biriyani=140,Mushroom Biriyani=120
+Maggi:Veg Maggi=50,Egg Maggi=60,Chicken Maggi=70
+Wrap and roll:Paneer=80/90,Gobi=80/90,Potato=80/90,Mushroom=80/90,Chicken=80/90,Chicken Nuggets=80/90,Chilly Chicken=80/90,Pepper Chicken=80/90,Garlic Chicken=80/90
+Shawarma:Shawarma Roll=90,Shawarma Plate=120,Spl. Plate=150,Spl. Roll=120,Paneer Shawarma=90,Mushroom Shawarma=90
+Starters:Fried Chicken (1pc)=90,Chicken Stripes=120,Chicken Nuggets=80,Peri Peri Fries=70,French Fries=60,Masala Fries=70,Potato Wedges=70,Smiley=60,Chicken Popcorn=80
+Sandwiches:Veg Sandwich=80,Paneer Sandwich=90,Mushroom Sandwich=90,Corn Sandwich=90,Egg Sandwich=90,Chicken Sandwich=100,Chilly Chicken Sandwich=120
+Burgers:Veg Burger=80,Paneer Burger=90,Fried Chicken Burger=90
+Pasta:Veg Pasta=110,Paneer Pasta=130,Mushroom Pasta=130,Chicken Pasta=140,Corn Pasta=120,Pumpkin Pasta=130
+Mushroom and paneer:Chilly=100/120,Garlic=100/120,Ginger=100/120,Pepper=100/120,Manchurian=100/120,65=120/140
+Gobi and potato:Chilly=100,Garlic=100,Ginger=100,Pepper=100,Manchurian=100,65=110
+Beef:Garlic Beef=160,Ginger Beef=160,Pepper Beef=160,Beef Manchurian=160
+Chicken:Chilly Chicken=180,Garlic Chicken=180,Ginger Chicken=180,Pepper Chicken=180,Chicken Manchurian=180,Chicken 65=180,Chicken Lollipop=180,Lollipop Manchurian=190,Dilkey Chicken=180,Dragon Chicken=180
+Indian gravy:Dal Fry=80,Green Peas Masala=100,Gobi Masala=120,Paneer Butter Masala=160,Mushroom Masala=140,Aloo Gobi Masala=140,Mix Veg Masala=160,Kadai Paneer=160,Kadai Mushroom=140,Chicken Masala=180,Butter Chicken Masala=180,Kadai Chicken=180,Hyderabadi Chicken=180,Chettinad Chicken=180
+Egg:Egg Masala=100,Egg Keema Masala=100,Bread Omlette=25,Egg Omelette=30,Half Boil=15,Full Boil=15,Boiled Egg=15,Egg Burji=40,Chicken Paneer Burji=80
+Salads:Veg Salad=80,Chicken Salad=90,Fruit Salad=60`;
+function cardDishes(){
+ const out=[];
+ for(const row of CARD.split('\n')){
+  const [c,list]=row.split(':'), add=(n,p)=>out.push({id:(c+' '+n).toLowerCase().replace(/[^a-z0-9]+/g,'-'),n,p:+p,c,img:'',on:true});
+  for(const item of list.split(',')){
+   const [n,price]=item.split('='), [a,b]=price.split('/');
+   if(n.includes('Rice/Noodles'))for(const k of ['Rice','Noodles'])add(n.replace('Rice/Noodles',k)+(c.includes('non-veg')?' (Non-veg)':''),a);
+   else if(c==='Soup'){add(n+' Soup'+(b?' (Veg)':''),a);if(b)add(n+' Soup (Non-veg)',b)}
+   else if(c==='Wrap and roll'){add(n+' Wrap',a);add(n+' Roll',b)}
+   else if(c==='Mushroom and paneer'){add(n==='65'?'Mushroom 65':n+' Mushroom',a);add(n==='65'?'Paneer 65':n+' Paneer',b)}
+   else if(c==='Gobi and potato')for(const k of ['Gobi','Potato'])add(n==='65'?k+' 65':n+' '+k,a);
+   else add(n,a)
+  }
+ }
+ return out
+}
+$('import').onclick=async()=>{
+ $('import').disabled=true;
+ const todo=cardDishes().filter(d=>!menu.some(m=>m.id===d.id));let done=0;
+ for(const d of todo){$('import').textContent=`Importing ${done+1} of ${todo.length}`;if(!await put('menu',d))break;done++}
+ $('import').textContent=done<todo.length?'Import the rest':'Menu card imported';$('import').disabled=false
+};
+$('bulk').onchange=async()=>{
+ const norm=s=>s.toLowerCase().replace(/[^a-z0-9]/g,''), missed=[];let added=0;
+ for(const file of $('bulk').files){
+  const key=norm(file.name.replace(/\.[^.]+$/,'')), hits=menu.filter(m=>norm(m.n)===key||norm(m.n.replace(/\(.*\)/,''))===key);
+  if(!hits.length){missed.push(file.name);continue}
+  try{const img=await shrink(file);for(const m of hits)if(await put('menu',{...m,img}))added++}catch{missed.push(file.name)}
+ }
+ $('bulk').value='';say(`Photos added to ${added} dishes.`+(missed.length?' Not added: '+missed.join(', '):''))
+};
+$('place').onclick=async()=>{
+ const phone=$('phone').value.trim(),name=$('name').value.trim(),addr=$('addr').value.trim(),items=Object.values(cart);
+ if(phone.replace(/\D/g,'').length<10||!addr||!items.length)return say('Add a 10-digit phone number, address and at least one dish.');
+ $('place').disabled=true;
+ if(await put('orders',{id:crypto.randomUUID(),phone,name,addr,items,total:drawCart(),method:$('method').value,paid:$('paid').value,status:'New Order',ts:Date.now()})){
+  cart={};$('phone').value=$('name').value=$('addr').value='';$('method').value='Cash';$('paid').value='Pending';drawCart();show('orders')}
+ $('place').disabled=false
+};
+const fill=o=>{$('phone').value=o.phone;$('name').value=o.name;$('addr').value=o.addr};
+$('phone').oninput=()=>{const o=orders.find(o=>o.phone===$('phone').value.trim());if(o)fill(o)};
+$('name').onchange=()=>{const v=$('name').value.trim().toLowerCase(),found=orders.filter(o=>o.name.toLowerCase()===v);if(found.length&&new Set(found.map(o=>o.phone)).size===1&&!$('phone').value)fill(found[0])};
+document.addEventListener('change',e=>{const{k,id}=e.target.dataset;if(k)put('orders',{...orders.find(o=>o.id===id),[k]:e.target.value})});
+['find','findItem','q','filter','day'].forEach(i=>$(i).addEventListener('input',draw));
+
+for(const i of ['filter']){
+ try{const v=localStorage.getItem('last-'+i);if(v!==null&&[...$(i).options].some(o=>o.value===v))$(i).value=v}catch{}
+ $(i).addEventListener('change',()=>{try{localStorage.setItem('last-'+i,$(i).value)}catch{}})
+}
+$('day').value=dayOf(Date.now());show('new');draw();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+navigator.storage?.persist?.().catch(()=>{});
+db=await window.claude?.use('db')||null;
+assets=await window.claude?.use('assets')||null;
+$('photoBox').hidden=$('bulkBox').hidden=!!db&&!assets;
+if(db){
+ const fail=()=>say('Could not load records. Reload the page.'), rows=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+ db.collection('menu').limit(1000).onSnapshot(s=>{menu=rows(s);say();draw()},fail);
+ db.collection('orders').orderBy('ts','desc').limit(1000).onSnapshot(s=>{orders=rows(s);draw()},fail);
+}else{menu=local.get('menu');orders=local.get('orders');say('Records are saved on this device only.');draw()}
+</script>
