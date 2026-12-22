@@ -1,0 +1,6 @@
+{
+  "appId": "com.personal.ordercounter",
+  "appName": "Order Counter",
+  "webDir": "www",
+  "android": { "adjustMarginsForEdgeToEdge": "auto" }
+}

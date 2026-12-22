@@ -227,7 +227,7 @@ for(const i of ['filter']){
  $(i).addEventListener('change',()=>{try{localStorage.setItem('last-'+i,$(i).value)}catch{}})
 }
 $('day').value=dayOf(Date.now());show('new');draw();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&!window.Capacitor)navigator.serviceWorker.register('sw.js').catch(()=>{});
 navigator.storage?.persist?.().catch(()=>{});
 db=await window.claude?.use('db')||null;
 assets=await window.claude?.use('assets')||null;
