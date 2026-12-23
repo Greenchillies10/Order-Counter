@@ -1,7 +1,18 @@
 package com.personal.counternative;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothSocket;
+import android.util.Base64;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.annotation.PermissionCallback;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -34,7 +45,8 @@ import java.nio.charset.StandardCharsets;
 @CapacitorPlugin(
     name = "CounterNative",
     permissions = {
-        @Permission(alias = "calls", strings = { Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG })
+        @Permission(alias = "calls", strings = { Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG }),
+        @Permission(alias = "bluetooth", strings = { Manifest.permission.BLUETOOTH_CONNECT })
     }
 )
 public class CounterNativePlugin extends Plugin {
@@ -173,6 +185,74 @@ public class CounterNativePlugin extends Plugin {
         } catch (ActivityNotFoundException e) {
             call.reject("RawBT is not installed", e);
         }
+    }
+
+    // Built-in ESC/POS printing over classic Bluetooth (SPP). One job at a time.
+    private final ExecutorService printing = Executors.newSingleThreadExecutor();
+    private static final UUID SPP = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
+
+    // Android 12+ asks the user before the app may use paired devices.
+    private boolean asksFirst(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 31 || getPermissionState("bluetooth") == PermissionState.GRANTED) return false;
+        requestPermissionForAlias("bluetooth", call, "bluetoothResult");
+        return true;
+    }
+
+    @PermissionCallback
+    private void bluetoothResult(PluginCall call) {
+        if (getPermissionState("bluetooth") != PermissionState.GRANTED) call.reject("Allow Nearby devices permission for Order Counter");
+        else if ("printers".equals(call.getMethodName())) printers(call);
+        else printDirect(call);
+    }
+
+    private BluetoothAdapter adapter() {
+        BluetoothManager manager = (BluetoothManager) getContext().getSystemService(Context.BLUETOOTH_SERVICE);
+        return manager == null ? null : manager.getAdapter();
+    }
+
+    @PluginMethod
+    @SuppressLint("MissingPermission")
+    public void printers(PluginCall call) {
+        if (asksFirst(call)) return;
+        BluetoothAdapter bt = adapter();
+        if (bt == null || !bt.isEnabled()) { call.reject("Turn Bluetooth on"); return; }
+        JSArray list = new JSArray();
+        for (BluetoothDevice d : bt.getBondedDevices()) {
+            list.put(new JSObject().put("name", d.getName()).put("address", d.getAddress()));
+        }
+        call.resolve(new JSObject().put("devices", list));
+    }
+
+    @PluginMethod
+    @SuppressLint("MissingPermission")
+    public void printDirect(PluginCall call) {
+        if (asksFirst(call)) return;
+        BluetoothAdapter bt = adapter();
+        if (bt == null || !bt.isEnabled()) { call.reject("Turn Bluetooth on"); return; }
+        printing.execute(() -> {
+            try (BluetoothSocket socket = bt.getRemoteDevice(call.getString("address", "")).createRfcommSocketToServiceRecord(SPP)) {
+                socket.connect();
+                byte[] data = Base64.decode(call.getString("data", ""), Base64.DEFAULT);
+                OutputStream out = socket.getOutputStream();
+                for (int i = 0; i < data.length; i += 512) {
+                    out.write(data, i, Math.min(512, data.length - i));
+                    out.flush();
+                    Thread.sleep(40);
+                }
+                out.write(new byte[] { 0x1d, 0x56, 0x42, 0x00 });   // cut; printers without a cutter skip it
+                out.flush();
+                Thread.sleep(800);   // closing too soon loses the end of the receipt
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("Printer not reached. Check that it is on and nearby", e);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void bluetoothSettings(PluginCall call) {
+        getContext().startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        call.resolve();
     }
 
     // window.print() does nothing in an Android WebView, so use the system print service.
