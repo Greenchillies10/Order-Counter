@@ -91,7 +91,8 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
  <div class="box"><h2>Online orders</h2><small id="cloudNote">Connecting…</small>
   <div id="signIn" hidden><input id="email" type="email" autocomplete="username" placeholder="Admin email" aria-label="Admin email"><input id="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"><button class="go" id="login">Sign in</button></div>
   <div class="row" id="signedIn" hidden><button class="go" id="publish">Publish whole menu</button><button id="logout">Sign out</button></div></div>
- <div class="box"><h2>Printing</h2><label class="switch">Direct Bluetooth Print (RawBT — 80mm)<input id="bt" type="checkbox" role="switch"></label><small>On: prints in one tap through the RawBT app. Off: opens Android's print screen, where you can also save a PDF.</small></div>
+ <div class="box"><h2>Printing</h2><label class="switch">Direct Bluetooth Print (80mm)<input id="bt" type="checkbox" role="switch"></label><small>On: prints in one tap, on the built-in printer chosen below, otherwise through RawBT. Off: opens Android's print screen, where you can also save a PDF.</small>
+  <div id="direct" hidden><label>Built-in ESC/POS printer<select id="printer"></select></label><div class="row"><button id="pairBt">Pair a new printer</button><button id="findBt">Show paired printers</button></div><button class="wide" id="testBt">Test print</button><small>Pair the printer in Android's Bluetooth screen once, come back, tap Show paired printers and choose it.</small></div></div>
  <div class="box"><h2>Your data</h2><div class="row"><button class="go" id="export">Export data</button><button id="importData">Import data</button></div><input id="file" type="file" accept=".json,application/json" hidden><small>Export saves your dishes and orders to a file. Import adds them back and keeps what is already here.</small><div id="confirm" hidden><p id="confirmText"></p><div class="row"><button class="go" id="confirmYes">Import</button><button id="confirmNo">Cancel</button></div></div></div>
 </section>
 </main>
@@ -326,11 +327,31 @@ async function systemPrint(text){
  if(native)return native.printText({text,name:'Green Chillies'});
  $('printArea').textContent=text;window.print()
 }
+const savedPrinter=()=>{try{return JSON.parse(localStorage.getItem('printer'))}catch{return null}};
+function showPrinters(devices){
+ const saved=savedPrinter(),all=saved&&!devices.some(d=>d.address===saved.address)?[saved,...devices]:devices;
+ $('printer').innerHTML='<option value="">None (use RawBT)</option>'+all.map(d=>`<option value="${esc(d.address)}"${d.address===saved?.address?' selected':''}>${esc(d.name||d.address)}</option>`).join('');
+}
+if(window.Capacitor?.isNativePlatform?.()){
+ const plugin=window.Capacitor.Plugins.CounterNative;
+ $('direct').hidden=false;showPrinters([]);
+ $('pairBt').onclick=()=>plugin.bluetoothSettings();
+ $('findBt').onclick=async()=>{try{showPrinters((await plugin.printers()).devices);say('Choose your printer from the list.')}catch(e){say(e.message)}};
+ $('printer').onchange=()=>{const o=$('printer').selectedOptions[0];try{localStorage.setItem('printer',JSON.stringify(o.value?{address:o.value,name:o.textContent}:null))}catch{}};
+ $('testBt').onclick=async()=>{
+  const p=savedPrinter();if(!p)return say('Choose a printer first.');
+  try{await plugin.printDirect({address:p.address,data:base64('GREEN CHILLIES - TEST\n'+'1234567890'.repeat(4)+'12345678\n\n\n\n\n')});say('Test sent to the printer.')}catch(e){say(e.message)}
+ };
+}
 async function print(text){
  if(!text)return;
  try{
   if(!btOn())return await systemPrint(text);
-  if(native){
+  const printer=savedPrinter();
+  if(native&&printer){
+   try{await native.printDirect({address:printer.address,data:base64(text)})}
+   catch(e){say(`${e.message}. The Android print screen is shown instead.`);await systemPrint(text)}
+  }else if(native){
    try{await native.rawbt({data:base64(text)})}
    catch{say('RawBT could not be opened, so the Android print screen is shown. Install RawBT for one-tap printing.');await systemPrint(text)}
   }else if(/Android/i.test(navigator.userAgent))location.href='rawbt:base64,'+base64(text);
@@ -553,7 +574,7 @@ const ONTEXT='On. Keep the app open in the background to see calls as they arriv
 async function enable(ask){
  try{
   let ok=await granted();
-  if(!ok&&ask)ok=(await native.requestPermissions()).calls==='granted';
+  if(!ok&&ask)ok=(await native.requestPermissions({permissions:['calls']})).calls==='granted';
   if(!ok){setCaller(false,DENIED);$('appSettings').hidden=false;return}
   await native.start();setCaller(true,ONTEXT);$('appSettings').hidden=true
  }catch{setCaller(false,'Caller autofill could not start on this phone.')}
