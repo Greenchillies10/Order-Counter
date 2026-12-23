@@ -8,9 +8,26 @@ const write = q => { try { localStorage.setItem(QUEUE, JSON.stringify(q)) } catc
 const publicDish = m => m.p > 0 ? { n: m.n, p: m.p, c: m.c || 'Other', o: m.o ?? 1e12, on: m.on !== false, catOff: !!m.coff, inStock: m.on !== false && !m.coff } : null;
 const replacing = () => { try { return !!localStorage.getItem('menuReplace') } catch { return false } };
 const replaced = () => { try { localStorage.removeItem('menuReplace') } catch {} };
+// Tables and seats with an unpaid bill, read from the orders saved on this phone.
+const occupiedTables = () => Object.fromEntries(JSON.parse(localStorage.getItem('orders') || '[]')
+  .filter(o => o.orderType === 'dine-in' && !o.closedAt)
+  .map(o => [`table_${o.tableNumber}${o.seat ? '_Seat_' + o.seat : ''}`, { occupied: true, persons: o.persons || '1' }]));
 
 export function createCloud({ getMenu, onAdopt, onOrder, status }) {
-  let api = null, database = null, auth = null, user = null, stopListening = null;
+  let api = null, database = null, auth = null, user = null, stopListening = null, sentTables = null;
+
+  // Writes table_status only when it changes. A paid or cleared table drops out, which deletes it.
+  function syncTables() {
+    if (!user) return;
+    let tables, json;
+    try { tables = occupiedTables(); json = JSON.stringify(tables) } catch { return }
+    if (json === sentTables) return;
+    sentTables = json;
+    api.set(api.ref(database, 'table_status'), tables).catch(() => {
+      status('Table status was not updated. Publish the new database rules.', user);
+      setTimeout(() => { sentTables = null }, 30000);
+    });
+  }
 
   // Menu changes wait here until the server confirms them, so none are lost while offline.
   function queue(id, value) { const q = read(); q[keyOf(id)] = value; write(q); flush() }
@@ -37,7 +54,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, status }) {
     flush();
     stopListening = api.onChildAdded(api.ref(database, ORDERS_PATH), async snap => {
       // Remove from the queue only after the order is safely saved on this phone.
-      if (await onOrder(snap.key, snap.val())) api.remove(snap.ref).catch(() => {});
+      if (await onOrder(snap.key, snap.val())) { api.remove(snap.ref).catch(() => {}); syncTables() }
     }, () => { stopListening = null; status('This account cannot read online orders. Check the UID in the database rules.', user) });
   }
 
@@ -51,10 +68,12 @@ export function createCloud({ getMenu, onAdopt, onOrder, status }) {
       auth = au.initializeAuth(fb, { persistence: au.indexedDBLocalPersistence });
       au.onAuthStateChanged(auth, u => {
         user = u;
+        sentTables = null;
         stopListening?.(); stopListening = null;
         status(u ? 'Signed in. Customer orders arrive while the app is open.' : 'Sign in to publish your menu and receive customer orders.', u);
         if (u) listen();
       });
+      setInterval(syncTables, 2000);
     } catch { status('Could not connect. Check the internet, then reopen the app.', null) }
   }
 
