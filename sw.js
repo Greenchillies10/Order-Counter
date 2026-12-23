@@ -1,6 +1,6 @@
 // Keeps the app opening without internet. Online, it always fetches the latest files first.
-const CACHE='order-counter-v4';
-const FILES=['./','index.html','cloud.js','firebase-config.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
+const CACHE='order-counter-v5';
+const FILES=['./','index.html','cloud.js','receipt.js','firebase-config.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)))});
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{

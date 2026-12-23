@@ -2,6 +2,7 @@ package com.personal.counternative;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -9,9 +10,14 @@ import android.content.IntentFilter;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
 import android.provider.CallLog;
 import android.provider.Settings;
 import android.telephony.TelephonyManager;
+import android.text.TextUtils;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -35,6 +41,7 @@ public class CounterNativePlugin extends Plugin {
     private BroadcastReceiver receiver;
     private boolean ringing = false;
     private String number = "";
+    private WebView printView;   // kept so it is not collected while Android is printing
 
     private boolean allowed() {
         return getPermissionState("calls") == PermissionState.GRANTED;
@@ -154,5 +161,36 @@ public class CounterNativePlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Could not write the file", e);
         }
+    }
+
+    @PluginMethod
+    public void rawbt(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("rawbt:base64," + call.getString("data", "")));
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (ActivityNotFoundException e) {
+            call.reject("RawBT is not installed", e);
+        }
+    }
+
+    // window.print() does nothing in an Android WebView, so use the system print service.
+    @PluginMethod
+    public void printText(PluginCall call) {
+        String name = call.getString("name", "Receipt");
+        String html = "<pre style=\"font:11px monospace\">" + TextUtils.htmlEncode(call.getString("text", "")) + "</pre>";
+        getActivity().runOnUiThread(() -> {
+            printView = new WebView(getActivity());
+            printView.setWebViewClient(new WebViewClient() {
+                @Override
+                public void onPageFinished(WebView view, String url) {
+                    PrintManager manager = (PrintManager) getActivity().getSystemService(Context.PRINT_SERVICE);
+                    manager.print(name, view.createPrintDocumentAdapter(name), new PrintAttributes.Builder().build());
+                    call.resolve();
+                }
+            });
+            printView.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+        });
     }
 }
