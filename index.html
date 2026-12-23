@@ -49,6 +49,8 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 }
 .printrow{display:flex;gap:8px;margin:6px 0}.printrow button{flex:1}
 #printArea{display:none}@media print{body>*{display:none!important}body>#printArea{display:block!important;font:11px/1.3 monospace;color:#000;white-space:pre;margin:0}}
+.cat{padding:0}.cathead{display:flex;align-items:center;gap:8px;flex:1;width:100%;min-width:0;text-align:left;border:0;background:none;padding:8px 0;color:var(--leaf);font-weight:800}.cathead span{flex:1;min-width:0;overflow-wrap:anywhere}.cathead small{color:var(--mute);white-space:nowrap}.cathead em{font-style:normal;font-size:.8rem;background:var(--leaf);color:var(--on);border-radius:20px;padding:1px 8px;white-space:nowrap}
+.find{display:flex;gap:6px;margin-bottom:6px}.find input{flex:1;min-width:0;margin:0}.find button{width:44px;padding:0;flex:none}
 </style>
 <main>
 <h1>Order Counter</h1>
@@ -67,7 +69,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
   <select id="method" aria-label="Payment method"><option>Cash</option><option>UPI</option></select>
   <select id="paid" aria-label="Payment status"><option>Pending</option><option>Paid</option></select>
   <div class="row"><button class="go" id="place">Place order</button><button id="cancelEdit" hidden>Cancel edit</button></div></div>
- <div class="box"><h2>Menu</h2><input id="find" placeholder="Search dishes"><div id="pick"></div></div>
+ <div class="box"><h2>Menu</h2><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="pick"></div></div>
 </section>
 
 <section id="orders" hidden>
@@ -81,7 +83,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 
 <section id="menu" hidden>
  <div class="box"><h2 id="formTitle">Add a dish</h2><input id="dish" placeholder="Dish name"><input id="price" type="number" min="1" placeholder="Price (₹)"><select id="cat" aria-label="Category"></select><input id="newCat" placeholder="New category name" aria-label="New category name" hidden><div class="row"><button class="go" id="save">Save dish</button><button id="clear">Clear</button></div></div>
- <div class="box"><h2>All dishes</h2><input id="findItem" type="search" aria-label="Search existing dishes" placeholder="Search existing dishes"><div class="key" id="key"></div><div id="items"></div></div>
+ <div class="box"><h2>All dishes</h2><div class="find"><input id="findItem" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="findItem" aria-label="Clear search">×</button></div><div class="key" id="key"></div><div id="items"></div></div>
 </section>
 
 <section id="reports" hidden><div class="box"><label>Date<input id="day" type="date"></label><div id="stats"></div></div></section>
@@ -138,13 +140,27 @@ const inOrder=()=>[...menu].sort((a,b)=>(a.o??Infinity)-(b.o??Infinity));
 const categories=()=>[...new Set(inOrder().map(cat))];
 // "Chicken" appears in several categories, so repeated names carry their category.
 const label=m=>menu.filter(x=>x.n===m.n).length>1?`${m.n} (${cat(m)})`:m.n;
-const catHead=c=>`<div class="cat">${esc(c)}${catOff(c)?' <small>Unavailable</small>':''}</div>`;
+// Dishes are often stored as "Chicken" under "Non-Veg Fried Rice", so "Chicken Fried Rice" is searched too.
+const matches=(name,category,query)=>{
+ const q=query.trim().toLowerCase();
+ return !q||[name,name+' '+String(category||'').replace(/^(non[- ]?)?veg\s+/i,'')].some(t=>{t=t.toLowerCase();return t.includes(q)||(t.match(/[a-z0-9]+/g)||[]).map(w=>w[0]).join('').startsWith(q)});
+};
+const fold=(c,n,open,extra='',selected=0,data='')=>`<button type="button" class="cathead" data-head="${esc(c)}" ${data} aria-expanded="${!!open}">${open?'▼':'▶'}<span>${esc(c)}${extra}</span>${selected?`<em>${selected} selected</em>`:''}<small>${n} dish${n===1?'':'es'}</small></button>`;
+const opened={pick:new Set(),items:new Set()},searched={};
+const catQty=c=>menu.filter(m=>cat(m)===c).flatMap(inCart).reduce((t,k)=>t+cart[k].q,0);
+// Clearing a search folds the list again, leaving categories with selected dishes open.
+function searching(list,input){
+ const on=!!$(input).value.trim();
+ if(searched[list]&&!on)opened[list]=new Set(list==='pick'?menu.map(cat).filter(catQty):[]);
+ return searched[list]=on;
+}
+const catHead=(c,rows,open)=>`<div class="cat">${fold(c,rows.length,open,catOff(c)?' <small>Unavailable</small>':'',catQty(c),'data-list="pick"')}</div>`;
 const catOff=c=>{const d=menu.filter(m=>cat(m)===c);return d.length>0&&d.every(m=>m.coff)};
-const list=(dishes,cell,head=catHead,mark=()=>'')=>categories().map(c=>{const rows=dishes.filter(m=>cat(m)===c).sort((a,b)=>(a.o??Infinity)-(b.o??Infinity));return rows.length?head(c)+rows.map(m=>`<div class="dish${mark(m)}"><span class="dn">${esc(m.n)}${m.coff?'<small>Category unavailable</small>':m.on?'':'<small>Out of Stock</small>'}</span><span class="pr">${m.p>0?rs(m.p):'No price'}</span>${cell(m)}</div>`).join(''):''}).join('');
+const list=(dishes,cell,head=catHead,mark=()=>'',isOpen=()=>true)=>categories().map(c=>{const rows=dishes.filter(m=>cat(m)===c).sort((a,b)=>(a.o??Infinity)-(b.o??Infinity));return rows.length?head(c,rows,isOpen(c))+(isOpen(c)?rows:[]).map(m=>`<div class="dish${mark(m)}"><span class="dn">${esc(m.n)}${m.coff?'<small>Category unavailable</small>':m.on?'':'<small>Out of Stock</small>'}</span><span class="pr">${m.p>0?rs(m.p):'No price'}</span>${cell(m)}</div>`).join(''):''}).join('');
 let renaming=null,renameText='';
-const menuHead=c=>renaming===c
+const menuHead=(c,rows,open)=>renaming===c
  ?`<div class="cat ch"><input id="catName" aria-label="Category name" value="${esc(renameText)}">${btn('catSave',c,'Save','class="go"')}${btn('catCancel',c,'Cancel')}</div>`
- :`<div class="cat ch"><span>${esc(c)}${catOff(c)?'<small>Unavailable</small>':''}</span>${ic('catToggle',c,catOff(c)?'on':'off',catOff(c)?'Mark category Available':'Mark category Unavailable')}${ic('catEdit',c,'edit','Edit category name')}${ic('catDel',c,'del','Delete category')}</div>`;
+ :`<div class="cat ch">${fold(c,rows.length,open,catOff(c)?'<small>Unavailable</small>':'',0,'data-list="items"')}${ic('catToggle',c,catOff(c)?'on':'off',catOff(c)?'Mark category Available':'Mark category Unavailable')}${ic('catEdit',c,'edit','Edit category name')}${ic('catDel',c,'del','Delete category')}</div>`;
 document.addEventListener('input',e=>{if(e.target.id==='catName')renameText=e.target.value});
 async function updateCategory(c,change){for(const m of menu.filter(x=>cat(x)===c))if(!await put('menu',{...m,...change}))return false;return true}
 async function categoryAction(act,c,sure){
@@ -174,13 +190,13 @@ const cartTotal=()=>Object.values(cart).reduce((t,c)=>t+c.p*c.q,0);
 // The cart lines for a menu dish, matched the same way addDish matches them.
 const inCart=m=>Object.keys(cart).filter(k=>cart[k].n===label(m)&&cart[k].p===m.p);
 function drawPick(){
- const f=$('find').value.trim().toLowerCase(),found=menu.filter(m=>(m.n+' '+cat(m)).toLowerCase().includes(f));
+ const all=searching('pick','find'),found=menu.filter(m=>matches(m.n,cat(m),$('find').value));
  const cell=m=>{
   const keys=inCart(m),q=keys.reduce((t,k)=>t+cart[k].q,0),k=keys.at(-1);
   if(!q)return m.on&&!m.coff?btn('add',m.id,'Add'):'';
   return `<span class="step">${btn('less',k,'−',`class="ic" aria-label="Remove one ${esc(m.n)}"`)}<b>${q}</b>${btn('more',k,'+',`class="ic" aria-label="Add one ${esc(m.n)}"`)}</span>`
  };
- $('pick').innerHTML=found.length?list(found,cell,catHead,m=>inCart(m).length?' sel':''):menu.length?'<small>No matching dish.</small>':'<small>No dishes yet. Add them under Menu.</small>';
+ $('pick').innerHTML=found.length?list(found,cell,catHead,m=>inCart(m).length?' sel':'',c=>all||opened.pick.has(c)):menu.length?'<small>No matching dish.</small>':'<small>No dishes yet. Add them under Menu.</small>';
 }
 function drawCart(){
  drawPick();
@@ -195,12 +211,11 @@ function addDish(m){
 }
 
 function draw(){
- const match=id=>{const f=$(id).value.trim().toLowerCase();return menu.filter(m=>(m.n+' '+cat(m)).toLowerCase().includes(f))};
- const shown=match('findItem');
+ const all=searching('items','findItem'),shown=menu.filter(m=>matches(m.n,cat(m),$('findItem').value));
  drawCats();
  const empty='<small>No dishes yet. Add them under Menu.</small>';
  const none=menu.length?'<small>No matching dish.</small>':empty;
- $('items').innerHTML=shown.length?list(shown,m=>ic('toggle',m.id,m.on?'off':'on',m.on?'Mark Out of Stock':'Mark In Stock')+ic('edit',m.id,'edit','Edit')+ic('del',m.id,'del','Remove'),menuHead):none;
+ $('items').innerHTML=shown.length?list(shown,m=>ic('toggle',m.id,m.on?'off':'on',m.on?'Mark Out of Stock':'Mark In Stock')+ic('edit',m.id,'edit','Edit')+ic('del',m.id,'del','Remove'),menuHead,()=>'',c=>all||opened.items.has(c)):none;
 
  const q=$('q').value.replace(/\D/g,''),d=$('date').value,fl=filter;
  document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('on',b.dataset.filter===filter));
@@ -364,7 +379,7 @@ const snapshot=()=>({editId,table,seat:tseat,seatLocked,persons:tpersons,cart,au
 const BLANK=()=>({editId:null,table:null,seat:'',seatLocked:false,persons:'1',cart:{},auto:{name:'',addr:''},phone:'',name:'',addr:'',method:'Cash',paid:'Pending'});
 const hasDraft=()=>!!(editId||table||Object.keys(cart).length||$('phone').value||$('name').value||$('addr').value);
 function load(s){
- ({editId,table,cart,auto,seatLocked}=s);tseat=s.seat;tpersons=s.persons;
+ ({editId,table,cart,auto,seatLocked}=s);opened.pick.clear();searched.pick=false;$('find').value='';tseat=s.seat;tpersons=s.persons;
  for(const k of ['phone','name','addr','paid'])$(k).value=s[k];
  $('method').innerHTML=opts(PAY.includes(s.method)?PAY:[...PAY,s.method],s.method);
  $('suggest').innerHTML='';
@@ -683,6 +698,14 @@ $('publish').onclick=async()=>{
 };
 
 document.addEventListener('change',e=>{const{k,id}=e.target.dataset,o=orders.find(o=>o.id===id);if(k&&o)put('orders',{...o,[k]:e.target.value})});
+document.addEventListener('click',e=>{
+ const h=e.target.closest('[data-head]'),x=e.target.closest('[data-clear]');
+ if(x){$(x.dataset.clear).value='';draw()}
+ if(!h||searched[h.dataset.list])return;
+ const set=opened[h.dataset.list],c=h.dataset.head;
+ if(!set.delete(c))set.add(c);
+ draw()
+});
 ['find','findItem','q','date','day'].forEach(i=>$(i).addEventListener('input',draw));
 $('allDates').onclick=()=>{$('date').value='';draw()};
 try{const v=localStorage.getItem('last-filter');if(v!==null&&document.querySelector(`[data-filter="${CSS.escape(v)}"]`))filter=v}catch{}
