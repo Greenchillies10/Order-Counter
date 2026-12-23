@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build:web": "rm -rf www && mkdir www && cp index.html receipt.js cloud.js firebase-config.js manifest.webmanifest *.png www/"
+    "build:web": "rm -rf www && mkdir www && cp index.html receipt.js search.js cloud.js firebase-config.js manifest.webmanifest *.png www/"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
