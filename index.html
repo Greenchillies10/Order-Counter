@@ -36,6 +36,7 @@ button,input,select{min-height:44px}button:disabled{opacity:.5}
 #suggest{margin:-4px 0 8px}#suggest button{display:block;width:100%;text-align:left;margin-bottom:4px}
 .wide{width:100%;margin-bottom:8px}
 #call{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:600px;margin:auto;display:flex;gap:8px;background:var(--card);border:2px solid var(--leaf);border-radius:10px;padding:10px;box-shadow:0 4px 18px #0004}#call .go{flex:1}
+#online{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top,0px));max-width:600px;margin:auto;z-index:2;display:flex;gap:8px;background:var(--card);border:2px solid var(--gold);border-radius:10px;padding:10px;box-shadow:0 4px 18px #0004}#online .go{flex:1}
 .switch{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600}.switch input{width:28px;height:28px;min-height:0;margin:0;flex:none}
 @media(max-width:600px){
 main{padding:10px}
@@ -79,9 +80,13 @@ nav{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}nav button{padding:
 
 <section id="settings" hidden>
  <div class="box"><h2>Incoming calls</h2><label class="switch">Caller autofill<input id="caller" type="checkbox" role="switch"></label><small id="callerNote"></small><button id="appSettings" hidden>Open app settings</button></div>
+ <div class="box"><h2>Online orders</h2><small id="cloudNote">Connecting…</small>
+  <div id="signIn" hidden><input id="email" type="email" autocomplete="username" placeholder="Admin email" aria-label="Admin email"><input id="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"><button class="go" id="login">Sign in</button></div>
+  <div class="row" id="signedIn" hidden><button class="go" id="publish">Publish whole menu</button><button id="logout">Sign out</button></div></div>
  <div class="box"><h2>Your data</h2><div class="row"><button class="go" id="export">Export data</button><button id="importData">Import data</button></div><input id="file" type="file" accept=".json,application/json" hidden><small>Export saves your dishes and orders to a file. Import adds them back and keeps what is already here.</small><div id="confirm" hidden><p id="confirmText"></p><div class="row"><button class="go" id="confirmYes">Import</button><button id="confirmNo">Cancel</button></div></div></div>
 </section>
 </main>
+<div id="online" role="alert" hidden><button class="go" id="onlineView"></button><button id="onlineX" aria-label="Dismiss">✕</button></div>
 <div id="call" role="status" hidden><button class="go" id="callUse"></button><button id="callX" aria-label="Dismiss">✕</button></div>
 <script type="module">
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -89,7 +94,7 @@ const rs=n=>'₹'+Number(n).toLocaleString('en-IN'), dayOf=t=>new Date(t).toLoca
 const STAT=['New Order','Delivered','Cancelled'], PAY=['Cash','UPI'];
 // Orders saved as Preparing or Out for Delivery count as New Order.
 const statusOf=o=>STAT.includes(o.status)?o.status:'New Order';
-let menu=[],orders=[],cart={},editing=null,editId=null,held=[],auto={name:'',addr:''},db=null;
+let menu=[],orders=[],cart={},editing=null,editId=null,held=[],auto={name:'',addr:''},db=null,cloud=null;
 const cat=m=>m.c||'Other';
 const say=t=>$('msg').textContent=t||'';
 const local={get:k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch{return[]}}};
@@ -104,6 +109,7 @@ async function put(col,obj){
  try{
   if(db) await db.doc(col+'/'+id).set(data);
   else{const a=[...(col==='menu'?menu:orders)],i=a.findIndex(x=>x.id===id);i<0?a.unshift(obj):a[i]=obj;localStorage.setItem(col,JSON.stringify(a));col==='menu'?menu=a:orders=a;draw()}
+  if(col==='menu')cloud?.save(obj);
   say();return true
  }catch{say('Could not save. The storage may be full. Export your data, then try again.');return false}
 }
@@ -111,11 +117,12 @@ async function remove(col,id){
  try{
   if(db)await db.doc(col+'/'+id).delete();
   else{const a=(col==='menu'?menu:orders).filter(x=>x.id!==id);localStorage.setItem(col,JSON.stringify(a));col==='menu'?menu=a:orders=a;draw()}
+  if(col==='menu')cloud?.remove(id);
   return true
  }catch{say('Could not delete. Try again.');return false}
 }
 
-const list=(dishes,cell)=>{let last;return [...dishes].sort((a,b)=>cat(a).localeCompare(cat(b))||a.n.localeCompare(b.n)).map(m=>{const head=cat(m)===last?'':`<div class="cat">${esc(last=cat(m))}</div>`;return head+`<div class="dish"><span class="dn">${esc(m.n)}${m.on?'':'<small>Unavailable</small>'}</span><span class="pr">${rs(m.p)}</span>${cell(m)}</div>`}).join('')};
+const list=(dishes,cell)=>{let last;return [...dishes].sort((a,b)=>cat(a).localeCompare(cat(b))||a.n.localeCompare(b.n)).map(m=>{const head=cat(m)===last?'':`<div class="cat">${esc(last=cat(m))}</div>`;return head+`<div class="dish"><span class="dn">${esc(m.n)}${m.on?'':'<small>Out of Stock</small>'}</span><span class="pr">${rs(m.p)}</span>${cell(m)}</div>`}).join('')};
 
 const cartTotal=()=>Object.values(cart).reduce((t,c)=>t+c.p*c.q,0);
 function drawCart(){
@@ -136,12 +143,12 @@ function draw(){
  const empty=`<small>No dishes yet. Add them under Menu.</small>${menu.length?'':btn('sample','','Add sample dishes')}`;
  const none=menu.length?'<small>No matching dish.</small>':empty;
  $('pick').innerHTML=found.length?list(found,m=>m.on?btn('add',m.id,'Add'):''):none;
- $('items').innerHTML=shown.length?list(shown,m=>ic('toggle',m.id,m.on?'off':'on',m.on?'Mark as Unavailable':'Mark as Available')+ic('edit',m.id,'edit','Edit')+ic('del',m.id,'del','Remove')):none;
+ $('items').innerHTML=shown.length?list(shown,m=>ic('toggle',m.id,m.on?'off':'on',m.on?'Mark Out of Stock':'Mark In Stock')+ic('edit',m.id,'edit','Edit')+ic('del',m.id,'del','Remove')):none;
 
  const q=$('q').value.replace(/\D/g,''),fl=$('filter').value,d=$('date').value;
  const rows=orders.filter(o=>o.phone.replace(/\D/g,'').includes(q)&&(!d||dayOf(o.ts)===d)&&(!fl||(fl==='pending'?o.paid==='Pending'&&statusOf(o)!=='Cancelled':statusOf(o)===fl))).sort((a,b)=>b.ts-a.ts);
  $('list').innerHTML=rows.map(o=>`<div class="box ticket ${statusOf(o).split(' ')[0]}">
- <div class="head"><h2><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></h2>${ic('delOrder',o.id,'del','Delete order')}</div><small>${new Date(o.ts).toLocaleString('en-IN')}</small><div><b>${esc(o.addr)}</b></div>${o.name?`<small>${esc(o.name)}</small>`:''}
+ <div class="head"><h2><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></h2>${ic('delOrder',o.id,'del','Delete order')}</div><small>${new Date(o.ts).toLocaleString('en-IN')}${o.online?' · Online order':''}</small>${o.note?`<div class="danger">${esc(o.note)}</div>`:''}<div><b>${esc(o.addr)}</b></div>${o.name?`<small>${esc(o.name)}</small>`:''}
  ${o.items.map(i=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${rs(i.p*i.q)}</span></div>`).join('')}
  <div class="mark sum"><span>Total</span><span>${rs(o.total)}</span></div>
  ${btn('editOrder',o.id,'Edit order / add dishes','class="wide"')}
@@ -312,7 +319,7 @@ $('file').onchange=async()=>{
   if(d.app!=='order-counter')throw 0;
   incoming={
    menu:d.menu.filter(m=>m.id&&m.n).map(m=>({id:text(m.id),n:text(m.n),p:num(m.p),c:text(m.c),on:m.on!==false})),
-   orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),items:o.items.map(i=>({n:text(i.n),p:num(i.p),q:num(i.q)})),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts)}))};
+   orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),items:o.items.map(i=>({n:text(i.n),p:num(i.p),q:num(i.q)})),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts),online:!!o.online,note:text(o.note)}))};
   $('confirmText').textContent=`Import ${incoming.orders.length} orders and ${incoming.menu.length} dishes? Matching records are replaced by the ones in the file.`;
   $('confirm').hidden=false;say()
  }catch{say('That file is not an Order Counter export.')}
@@ -388,12 +395,62 @@ if(native){
  if(callerOn())enable(false);else setCaller(false,'Off. Turning it on asks for permission to read phone state and call logs.')
 }else{$('caller').disabled=true;$('callerNote').textContent='Works only in the installed Android app.'}
 
+// ---- online orders
+let audio=null;
+addEventListener('pointerdown',()=>{try{audio??=new AudioContext();audio.resume()}catch{}},{once:true});
+function chime(){
+ try{
+  audio??=new AudioContext();audio.resume();
+  [0,.25,.5].forEach((t,i)=>{const o=audio.createOscillator(),g=audio.createGain(),at=audio.currentTime+t;o.frequency.value=[880,1175,1568][i];g.gain.setValueAtTime(.4,at);g.gain.exponentialRampToValueAtTime(.001,at+.22);o.connect(g).connect(audio.destination);o.start(at);o.stop(at+.23)})
+ }catch{}
+}
+let arrived=0;
+async function receiveOrder(key,v){
+ if(orders.some(o=>o.id===key))return true;
+ const phone=tenDigits(v?.phone||'');
+ if(phone.length!==10||!v.items)return false;
+ // Prices come from this phone's menu, never from the customer's browser.
+ const unknown=[];
+ const items=Object.values(v.items).map(i=>{const m=menu.find(m=>cloudKey(m.id)===String(i.id));if(!m)unknown.push(text(i.n));return{n:m?m.n:text(i.n),p:m?m.p:num(i.p),q:Math.min(50,Math.max(1,Math.round(num(i.q))))}});
+ const total=items.reduce((t,i)=>t+i.p*i.q,0),notes=[];
+ if(total!==num(v.total))notes.push(`Customer was shown ${rs(num(v.total))}. Confirm the total.`);
+ if(unknown.length)notes.push('Not on this menu: '+unknown.join(', '));
+ const ok=await put('orders',{id:key,phone,name:text(v.name).slice(0,60),addr:text(v.location).slice(0,200),items,total,method:v.payment==='UPI'?'UPI':'Cash',paid:'Pending',status:'New Order',ts:num(v.createdAt)||Date.now(),online:true,note:notes.join(' ')});
+ if(ok){arrived++;$('onlineView').textContent=arrived>1?`${arrived} new online orders. View`:`New online order: ${text(v.name).slice(0,30)}, ${rs(total)}. View`;$('online').hidden=false;chime()}
+ return ok
+}
+const cloudKey=id=>String(id).replace(/[.#$\[\]\/]/g,'_');
+const hideOnline=()=>{arrived=0;$('online').hidden=true};
+$('onlineX').onclick=hideOnline;
+$('onlineView').onclick=()=>{hideOnline();$('date').value='';$('q').value='';$('filter').value='New Order';draw();show('orders')};
+async function startCloud(){
+ try{
+  const {createCloud}=await import('./cloud.js');
+  cloud=createCloud({getMenu:()=>menu,onOrder:receiveOrder,status:(note,user)=>{
+   $('cloudNote').textContent=note;
+   $('signIn').hidden=!!user||!/^Sign in/.test(note);$('signedIn').hidden=!user
+  }});
+  await cloud.start()
+ }catch{$('cloudNote').textContent='Online ordering could not load.'}
+}
+$('login').onclick=async()=>{
+ $('login').disabled=true;
+ try{await cloud.signIn($('email').value.trim(),$('password').value);$('password').value=''}
+ catch{$('cloudNote').textContent='Sign in failed. Check the email, password and internet.'}
+ $('login').disabled=false
+};
+$('logout').onclick=()=>cloud.signOut();
+$('publish').onclick=async()=>{
+ if(!menu.length)return say('Add dishes before publishing.');
+ try{await cloud.publishAll();say(`Published ${menu.length} dishes.`)}catch{say('Could not publish the menu. Check the database rules.')}
+};
+
 document.addEventListener('change',e=>{const{k,id}=e.target.dataset,o=orders.find(o=>o.id===id);if(k&&o)put('orders',{...o,[k]:e.target.value})});
 ['find','findItem','q','filter','date','day'].forEach(i=>$(i).addEventListener('input',draw));
 $('allDates').onclick=()=>{$('date').value='';draw()};
 try{const v=localStorage.getItem('last-filter');if(v!==null&&[...$('filter').options].some(o=>o.value===v))$('filter').value=v}catch{}
 $('filter').addEventListener('change',()=>{try{localStorage.setItem('last-filter',$('filter').value)}catch{}});
-$('key').innerHTML=[['off','Mark as Unavailable'],['edit','Edit'],['del','Remove']].map(([i,l])=>`<span>${ICON[i]}${l}</span>`).join('');
+$('key').innerHTML=[['off','Mark Out of Stock'],['edit','Edit'],['del','Remove']].map(([i,l])=>`<span>${ICON[i]}${l}</span>`).join('');
 $('day').value=dayOf(Date.now());show('new');draw();
 if('serviceWorker' in navigator&&!window.Capacitor)navigator.serviceWorker.register('sw.js').catch(()=>{});
 navigator.storage?.persist?.().catch(()=>{});
@@ -402,5 +459,5 @@ if(db){
  const fail=()=>say('Could not load records. Reload the page.'),rows=s=>s.docs.map(d=>({...d.data(),id:d.id}));
  db.collection('menu').limit(1000).onSnapshot(s=>{menu=rows(s);say();draw()},fail);
  db.collection('orders').orderBy('ts','desc').limit(1000).onSnapshot(s=>{orders=rows(s);draw()},fail);
-}else{menu=local.get('menu');orders=local.get('orders');say('Records are saved on this device only.');draw()}
+}else{menu=local.get('menu');orders=local.get('orders');say('Records are saved on this device only.');draw();startCloud()}
 </script>

@@ -1,0 +1,62 @@
+// Online menu and incoming customer orders. The counter keeps working if this cannot load.
+import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured, keyOf } from './firebase-config.js';
+
+const QUEUE = 'menuQueue';
+const read = () => { try { return JSON.parse(localStorage.getItem(QUEUE)) || {} } catch { return {} } };
+const write = q => { try { localStorage.setItem(QUEUE, JSON.stringify(q)) } catch {} };
+const publicDish = m => ({ n: m.n, p: m.p, c: m.c || 'Other', inStock: m.on !== false });
+
+export function createCloud({ getMenu, onOrder, status }) {
+  let api = null, database = null, auth = null, user = null, stopListening = null;
+
+  // Menu changes wait here until the server confirms them, so none are lost while offline.
+  function queue(id, value) { const q = read(); q[keyOf(id)] = value; write(q); flush() }
+  function flush() {
+    if (!user) return;
+    for (const [key, value] of Object.entries(read())) {
+      api.set(api.ref(database, MENU_PATH + '/' + key), value).then(() => {
+        const q = read();
+        if (JSON.stringify(q[key]) === JSON.stringify(value)) { delete q[key]; write(q) }
+      }).catch(() => status('The online menu was not updated. Check the database rules.', user));
+    }
+  }
+  const whole = () => Object.fromEntries(getMenu().map(m => [keyOf(m.id), publicDish(m)]));
+
+  async function listen() {
+    const menuRef = api.ref(database, MENU_PATH);
+    try {
+      if (!(await api.get(menuRef)).exists() && getMenu().length) await api.set(menuRef, whole());
+    } catch { status('Could not reach the online menu. It will retry when you reopen the app.', user) }
+    flush();
+    stopListening = api.onChildAdded(api.ref(database, ORDERS_PATH), async snap => {
+      // Remove from the queue only after the order is safely saved on this phone.
+      if (await onOrder(snap.key, snap.val())) api.remove(snap.ref).catch(() => {});
+    }, () => { stopListening = null; status('This account cannot read online orders. Check the UID in the database rules.', user) });
+  }
+
+  async function start() {
+    if (!isConfigured()) return status('Online ordering is not set up: the database address in firebase-config.js is incomplete.', null);
+    try {
+      const [app, db, au] = await Promise.all(['app', 'database', 'auth'].map(n => import(`${SDK}firebase-${n}.js`)));
+      api = { ...db, ...au };
+      const fb = app.initializeApp(firebaseConfig);
+      database = db.getDatabase(fb);
+      auth = au.initializeAuth(fb, { persistence: au.indexedDBLocalPersistence });
+      au.onAuthStateChanged(auth, u => {
+        user = u;
+        stopListening?.(); stopListening = null;
+        status(u ? 'Signed in. Customer orders arrive while the app is open.' : 'Sign in to publish your menu and receive customer orders.', u);
+        if (u) listen();
+      });
+    } catch { status('Could not connect. Check the internet, then reopen the app.', null) }
+  }
+
+  return {
+    start,
+    save: m => queue(m.id, publicDish(m)),
+    remove: id => queue(id, null),
+    async publishAll() { await api.set(api.ref(database, MENU_PATH), whole()); write({}) },
+    signIn: (email, password) => auth ? api.signInWithEmailAndPassword(auth, email, password) : Promise.reject(new Error('offline')),
+    signOut: () => api.signOut(auth)
+  };
+}
