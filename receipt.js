@@ -1,5 +1,6 @@
 // 80mm receipts: 48 monospaced characters per line, plain ASCII so any thermal printer can print it.
 import './search.js';
+import './ui.js';
 const W = 48, RULE = '-'.repeat(W);
 const ascii = s => String(s ?? '').replace(/[\u00a0\u202f]/g, ' ').replace(/[\u2013\u2014]/g, '-').replace(/\u20b9/g, 'Rs.').replace(/[^\x20-\x7e]/g, '?');
 const wrap = (text, width) => {

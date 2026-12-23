@@ -1,0 +1,140 @@
+// Phone layout for the tab bar, Online Orders and Dine-In. It rearranges the buttons the app already draws.
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const rs = n => '₹' + Number(n).toLocaleString('en-IN');
+const orders = () => { try { return JSON.parse(localStorage.getItem('orders')) || [] } catch { return [] } };
+const el = (tag, cls, html = '') => Object.assign(document.createElement(tag), { className: cls, innerHTML: html });
+const set = (select, value) => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })) };
+const tap = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = e => run(b, e); return b };
+const statusOf = o => ['Preparing', 'Delivered', 'Cancelled'].includes(o.status) ? o.status : 'New Order';
+
+function start() {
+  document.head.append(el('style', '', `
+h1{display:none}
+main{padding-bottom:84px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;display:grid!important;grid-template-columns:repeat(6,1fr)!important;gap:0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;border-radius:0;padding:6px 0;font-size:.7rem;min-height:52px}
+nav svg,.act svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#call{bottom:calc(70px + env(safe-area-inset-bottom,0px))}
+#pills{flex-wrap:nowrap;overflow-x:auto;margin-bottom:6px}#pills button{flex:none}#pills b{margin-left:5px;opacity:.7}
+#orders .box:not(.ticket){padding:8px}
+.ticket{padding:10px}.top{display:flex;justify-content:space-between;gap:8px}.top>div{min-width:0;overflow-wrap:anywhere}
+.act{display:flex;gap:6px;margin:6px 0}.act>*{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;padding:6px}
+a.call{border:1px solid var(--line);border-radius:6px;min-height:44px;color:inherit;text-decoration:none;font-weight:600}
+details.more{position:relative;flex:none}details.more summary{list-style:none;cursor:pointer;min-width:44px;min-height:44px;display:grid;place-items:center;font-size:1.4rem}
+details.more>div{position:absolute;right:0;z-index:3;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px;width:180px;display:grid;gap:6px;box-shadow:0 4px 18px #0004}
+.pay{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}.pay b{font-size:1.35rem}
+.chip{border-radius:22px;padding:4px 12px}.due{background:#ffe08a;color:#17261c}.done{background:var(--leaf);color:var(--on)}
+.gone{display:none!important}
+#tables{display:none}#grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-height:86px;display:flex;flex-direction:column;justify-content:space-between;text-align:left}
+.tile.busy{border:2px solid var(--gold);background:color-mix(in srgb,var(--gold) 14%,var(--card))}.tile div{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.tile button{min-height:36px;padding:2px 10px}.tile .open{all:unset;cursor:pointer;display:block;flex:1}
+.k{border-radius:20px;padding:0 8px;font-size:.8rem;font-weight:600;color:#fff;background:#2f6fb3}.k.Served{background:#14603a}
+#sheet{position:fixed;inset:0;z-index:10;background:#0008;display:flex;align-items:flex-end}
+#sheet>div{background:var(--card);width:100%;max-width:600px;margin:auto auto 0;max-height:88%;overflow:auto;border-radius:14px 14px 0 0;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+#sheet .box{border:0;margin:0;padding:6px}`));
+
+  const icons = { new: 'M12 5v14M5 12h14', orders: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', dine: 'M3 9h18M5 9l-2 11M19 9l2 11M12 9v11', menu: 'M4 6h16M4 12h16M4 18h16', reports: 'M5 20V10M12 20V4M19 20v-7', settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6' };
+  const names = { new: 'New', orders: 'Online', dine: 'Dine-In', menu: 'Menu', reports: 'Reports', settings: 'Settings' };
+  for (const b of document.querySelectorAll('nav button')) b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[b.dataset.tab]}"/></svg>${names[b.dataset.tab]}`;
+
+  // Filters in one row, with date and phone search behind a toggle.
+  const pills = $('pills'), search = $('date').closest('.box'), labels = { '': 'All', 'New Order': 'New', Preparing: 'Preparing', Delivered: 'Delivered', pending: 'Pending', Cancelled: 'Cancelled' };
+  for (const [value, text] of Object.entries(labels)) { const b = pills.querySelector(`[data-filter="${value}"]`); b.innerHTML = text + '<b></b>'; pills.append(b) }
+  search.hidden = true;
+  const toggle = tap('wide', 'Search / Date ▾', () => { search.hidden = !search.hidden; mark() });
+  const mark = () => toggle.textContent = `Search / Date ${search.hidden ? '▾' : '▴'}${$('date').value || $('q').value ? ' • filter on' : ''}`;
+  search.before(toggle);
+
+  function drawOnline() {
+    const all = orders(), date = $('date').value, q = $('q').value.replace(/\D/g, '');
+    const online = all.filter(o => o.orderType !== 'dine-in' && String(o.phone).includes(q) && (!date || new Date(o.ts).toLocaleDateString('en-CA') === date));
+    for (const b of pills.children) {
+      const f = b.dataset.filter;
+      b.querySelector('b').textContent = online.filter(o => !f || (f === 'pending' ? o.paid === 'Pending' && statusOf(o) !== 'Cancelled' : statusOf(o) === f)).length;
+    }
+    mark();
+    for (const card of $('list').querySelectorAll('.ticket')) {
+      const del = card.querySelector('[data-act=delOrder]'), o = all.find(x => x.id === del?.dataset.id);
+      if (!o) continue;
+      const status = card.querySelector('[data-k=status]'), method = card.querySelector('[data-k=method]'), paid = card.querySelector('[data-k=paid]');
+      const phone = String(o.phone).replace(/\D/g, '').slice(-10), state = statusOf(o);
+      const top = el('div', 'top', `<div><b>${esc(o.name || 'Customer')}</b> · ${esc(o.phone)}<small>${esc(card.querySelector('.head+small').textContent)} · ${state}</small><b>${esc(o.addr)}</b>${o.note ? `<div class="danger">${esc(o.note)}</div>` : ''}</div>`);
+      const more = el('details', 'more', '<summary aria-label="More actions">⋮</summary><div></div>');
+      if (state !== 'Cancelled') more.lastChild.append(tap('', 'Cancel order', b => b.dataset.sure ? set(status, 'Cancelled') : (b.dataset.sure = 1, b.textContent = 'Tap again to cancel')));
+      if (state === 'Delivered' || state === 'Preparing') more.lastChild.append(tap('', 'Move back to New', () => set(status, 'New Order')));
+      del.className = 'danger'; del.innerHTML = 'Delete order'; more.lastChild.append(del); top.append(more);
+      const contact = el('div', 'act', `<a class="call" href="tel:${phone}">📞 Call</a><a class="call" href="https://wa.me/91${phone}" target="_blank" rel="noopener">💬 WhatsApp</a>`);
+      for (const old of [card.querySelector('.head'), card.querySelector('.head+small')]) old?.remove();
+      // The old name, address and note lines are replaced by the header above.
+      for (const old of [...card.children]) { if (old.matches('.line,.mark')) break; old.remove() }
+      card.prepend(top, contact);
+      const row = el('div', 'act');
+      for (const [act, text] of [['printKot', 'KOT'], ['printBill', 'Bill'], ['editOrder', '+ Edit Dishes']]) {
+        const b = card.querySelector(`[data-act=${act}]`); b.textContent = text; b.className = ''; row.append(b);
+      }
+      card.querySelector('.printrow').remove();
+      const pay = el('div', 'pay', `<b>${rs(o.total)}</b>`), pills2 = el('span', '');
+      pills2.append(tap('chip', esc(o.method), () => set(method, o.method === 'Cash' ? 'UPI' : 'Cash')), ' ', tap('chip ' + (o.paid === 'Paid' ? 'done' : 'due'), o.paid, () => set(paid, o.paid === 'Paid' ? 'Pending' : 'Paid')));
+      pay.append(pills2);
+      const next = { 'New Order': ['Start Preparing', 'Preparing'], Preparing: ['Mark Delivered', 'Delivered'], Cancelled: ['Reopen order', 'New Order'] }[state];
+      const go = tap('go wide', next ? next[0] : 'Delivered ✓', () => set(status, next[1]));
+      go.disabled = !next;
+      card.querySelector('.mark').remove();
+      status.closest('label').classList.add('gone'); method.closest('.row').classList.add('gone');
+      card.append(row, pay, go);
+    }
+  }
+
+  // Dine-In: a two-column grid, with each bill opening in a bottom sheet.
+  const grid = el('div', ''), sheet = el('div', '', '<div></div>'), paidBox = el('details', 'box');
+  grid.id = 'grid'; sheet.id = 'sheet'; sheet.hidden = true;
+  $('tables').after(grid, paidBox); document.body.append(sheet);
+  let openId = null;
+  const close = () => { openId = null; sheet.hidden = true };
+  sheet.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (e.target === sheet || b?.dataset.close) close();
+    else if (['tableAdd', 'tableNew'].includes(b?.dataset.act)) setTimeout(close);
+  });
+
+  function drawSheet() {
+    const source = openId && [...$('tables').querySelectorAll('.occupied')].find(c => c.querySelector('[data-k=persons]').dataset.id === openId);
+    if (!source) return close();
+    const card = source.cloneNode(true), kitchen = card.querySelector('[data-k=kitchen]'), now = kitchen.value;
+    const shut = tap('', '✕', () => {}); shut.dataset.close = 1;
+    const more = el('details', 'more', '<summary aria-label="More actions">⋮</summary><div></div>');
+    more.lastChild.append(card.querySelector('[data-act=tableClear]'));
+    card.querySelector('.badge').replaceWith(more, shut);
+    kitchen.closest('label').classList.add('gone');
+    kitchen.closest('label').after(tap('chip wide k ' + now, `Kitchen: ${now} (tap to change)`, () => set(kitchen, now === 'Served' ? 'Preparing' : 'Served')));
+    sheet.firstChild.replaceChildren(card); sheet.hidden = false;
+  }
+
+  function drawDine() {
+    const open = orders().filter(o => o.orderType === 'dine-in' && !o.closedAt);
+    grid.replaceChildren(...Array.from({ length: 10 }, (_, i) => i + 1).flatMap(n => {
+      const bills = open.filter(o => o.tableNumber === n).sort((a, b) => (a.seat || '').localeCompare(b.seat || ''));
+      if (!bills.length) return el('div', 'tile', `<div><b>Table ${n}</b><small>Empty</small></div><button data-act="tableNew" data-id="${n}">+ Add</button>`);
+      return bills.map((t, i) => {
+        const tile = el('div', 'tile busy');
+        const body = tap('open', `<div><b>Table ${n}${t.seat ? ' · ' + t.seat : ''}</b><span class="k ${t.kitchen === 'Served' ? 'Served' : ''}">${esc(t.kitchen)}</span></div><div><small>${esc(t.persons || '?')} persons</small><b>${rs(t.total)}</b></div>`, () => { openId = t.id; drawSheet() });
+        tile.append(body);
+        if (i === bills.length - 1) tile.append(el('button', '', '+ Seat'));
+        Object.assign(tile.querySelector('button:not(.open)')?.dataset || {}, { act: 'tableNew', id: n });
+        return tile;
+      });
+    }));
+    const paid = [...$('tables').querySelectorAll(':scope>.box')].find(b => b.querySelector('h2')?.textContent === 'Paid today');
+    paidBox.hidden = !paid;
+    if (paid) paidBox.replaceChildren(el('summary', '', '<b>Paid today</b>'), ...[...paid.querySelectorAll('.line')].map(l => l.cloneNode(true)));
+    if (openId) drawSheet();
+  }
+
+  new MutationObserver(drawOnline).observe($('list'), { childList: true });
+  new MutationObserver(drawDine).observe($('tables'), { childList: true });
+}
+
+// The browser preview inside Claude keeps records elsewhere, so it keeps the old layout.
+if (!window.claude) start();
