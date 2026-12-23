@@ -3,6 +3,7 @@ const style = document.createElement('style');
 style.textContent = `
 .find{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--card);padding:6px 0;scroll-margin-top:env(safe-area-inset-top,0px)}
 #online{z-index:30}
+.cathead span{text-transform:uppercase}.cathead span small{text-transform:none}
 body.searching{padding-bottom:50vh}
 `;
 document.head.append(style);

@@ -1,5 +1,6 @@
 // Online menu and incoming customer orders. The counter keeps working if this cannot load.
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured, keyOf } from './firebase-config.js';
+import { autoPrint, hasOrder } from './autoprint.js';
 
 const QUEUE = 'menuQueue';
 const read = () => { try { return JSON.parse(localStorage.getItem(QUEUE)) || {} } catch { return {} } };
@@ -54,7 +55,11 @@ export function createCloud({ getMenu, onAdopt, onOrder, status }) {
     flush();
     stopListening = api.onChildAdded(api.ref(database, ORDERS_PATH), async snap => {
       // Remove from the queue only after the order is safely saved on this phone.
-      if (await onOrder(snap.key, snap.val())) { api.remove(snap.ref).catch(() => {}); syncTables() }
+      const value = snap.val(), known = hasOrder(snap.key);
+      if (await onOrder(snap.key, value)) {
+        if (!known) autoPrint(snap.key, value);
+        api.remove(snap.ref).catch(() => {}); syncTables();
+      }
     }, () => { stopListening = null; status('This account cannot read online orders. Check the UID in the database rules.', user) });
   }
 
