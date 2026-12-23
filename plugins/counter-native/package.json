@@ -1,0 +1,7 @@
+{
+  "name": "counter-native",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Incoming-call autofill and backup saving for Order Counter",
+  "capacitor": { "android": { "src": "android" } }
+}

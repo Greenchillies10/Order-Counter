@@ -25,137 +25,229 @@ input,select{width:100%;margin-bottom:8px}.row input,.row select{width:auto;flex
 .ticket{border-top:5px solid var(--gold)}.Delivered{border-top-color:var(--leaf)}.Cancelled{border-top-color:var(--red);opacity:.7}
 small{color:var(--mute);display:block}
 .ticket h2 a{color:inherit}.mark{background:#ffe08a;color:#17261c;font-weight:600;padding:6px 10px;border-radius:6px;margin:6px 0}.sum{display:flex;justify-content:space-between;font-size:1.3rem;font-weight:800}
-.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}td:nth-child(3){white-space:nowrap}td button{padding:4px 8px;margin:2px}.cat{color:var(--leaf);font-weight:800;padding-top:14px}.pic{display:block;width:48px;height:48px;object-fit:cover;border-radius:6px;background:var(--line)}.total{font-size:1.8rem;font-weight:800;margin:8px 0}#msg{color:var(--red);min-height:1.4em}[hidden]{display:none!important}
-.cols>*{min-width:0}.line>span:first-child{min-width:0;overflow-wrap:anywhere}td,h2,.ticket b{overflow-wrap:anywhere}
-button,input,select{min-height:44px}
+.total{font-size:1.8rem;font-weight:800;margin:8px 0}#msg{color:var(--red);min-height:1.4em}[hidden]{display:none!important}
+.cat{color:var(--leaf);font-weight:800;padding:14px 0 4px;border-bottom:1px solid var(--line)}
+.dish{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}.dish .dn{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}.dish .pr{white-space:nowrap}
+button.ic{width:40px;padding:0;flex:none;display:inline-grid;place-items:center}.ic svg,.key svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.key{display:flex;gap:12px;flex-wrap:wrap;color:var(--mute);font-size:.85rem}.key span{display:flex;align-items:center;gap:4px}
+.cols>*{min-width:0}.line>span:first-child{min-width:0;overflow-wrap:anywhere}h2,.ticket b{overflow-wrap:anywhere}
+button,input,select{min-height:44px}button:disabled{opacity:.5}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.danger{color:var(--red)}
+#suggest{margin:-4px 0 8px}#suggest button{display:block;width:100%;text-align:left;margin-bottom:4px}
+.wide{width:100%;margin-bottom:8px}
+#call{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:600px;margin:auto;display:flex;gap:8px;background:var(--card);border:2px solid var(--leaf);border-radius:10px;padding:10px;box-shadow:0 4px 18px #0004}#call .go{flex:1}
+.switch{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600}.switch input{width:28px;height:28px;min-height:0;margin:0;flex:none}
 @media(max-width:600px){
 main{padding:10px}
-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}nav button{padding:8px 2px;font-size:.9rem}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}nav button{padding:8px 0;font-size:.8rem}
 .box{padding:12px}.cols{grid-template-columns:minmax(0,1fr);gap:0}
 .row input,.row select{flex:1 1 140px}
-table,tbody{display:block}thead{display:none}
-tr{display:grid;grid-template-columns:48px minmax(0,1fr) auto;column-gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
-td,th{display:block;border:0;padding:0}
-td:nth-child(1){grid-row:span 2}td:nth-child(2){grid-column:2;font-weight:600}td:nth-child(3){grid-column:2;grid-row:2}
-td:nth-child(4){grid-column:3;grid-row:1/span 2}
-.cat{grid-column:1/-1;padding-top:6px}
-#items td:nth-child(4){grid-column:1/-1;grid-row:3;display:flex;gap:6px;margin-top:6px}
-#items td button{flex:1;margin:0;font-size:.9rem}
-input[type=file]{padding:8px}
 }
 </style>
 <main>
 <h1>Order Counter</h1>
-<nav><button data-tab="new">New order</button><button data-tab="orders">Orders</button><button data-tab="menu">Menu</button><button data-tab="reports">Reports</button></nav>
+<nav><button data-tab="new">New order</button><button data-tab="orders">Orders</button><button data-tab="menu">Menu</button><button data-tab="reports">Reports</button><button data-tab="settings">Settings</button></nav>
 <div id="msg" role="status">Loading…</div>
 
 <section id="new" class="cols">
- <div class="box"><h2>Order</h2>
-  <input id="phone" type="tel" list="phones" autocomplete="off" placeholder="Phone number"><input id="name" list="names" autocomplete="off" placeholder="Customer name (optional)"><input id="addr" list="addrs" autocomplete="off" placeholder="Delivery address"><datalist id="phones"></datalist><datalist id="names"></datalist><datalist id="addrs"></datalist>
-  <div id="cart"></div><div class="total" id="total"></div>
-  <select id="method"><option>Cash</option><option>UPI</option><option>Card</option><option>Other</option></select>
-  <select id="paid"><option>Pending</option><option>Paid</option></select>
-  <button class="go" id="place">Place order</button></div>
+ <div class="box"><h2 id="orderTitle">Order</h2>
+  <button class="wide" id="resume" hidden></button>
+  <input id="phone" type="tel" inputmode="numeric" autocomplete="off" placeholder="Phone number (10 digits)" aria-label="Phone number"><div id="suggest"></div>
+  <button class="wide" id="recent" hidden>Pick from Recent Calls</button>
+  <input id="name" list="names" autocomplete="off" placeholder="Customer name (optional)"><datalist id="names"></datalist>
+  <select id="places" aria-label="Saved locations"></select><input id="addr" autocomplete="off" placeholder="Delivery address">
+  <div id="cart"></div><div class="total" id="total"></div><div id="paidNote" class="danger"></div>
+  <select id="method" aria-label="Payment method"><option>Cash</option><option>UPI</option></select>
+  <select id="paid" aria-label="Payment status"><option>Pending</option><option>Paid</option></select>
+  <div class="row"><button class="go" id="place">Place order</button><button id="cancelEdit" hidden>Cancel edit</button></div></div>
  <div class="box"><h2>Menu</h2><input id="find" placeholder="Search dishes"><div id="pick"></div></div>
 </section>
 
 <section id="orders" hidden>
- <div class="row box"><input id="q" type="tel" placeholder="Search by phone number"><select id="filter"><option value="">All orders</option><option value="pending">Payment pending</option><option>New Order</option><option>Delivered</option><option>Cancelled</option></select></div>
+ <div class="box"><div class="row"><input id="date" type="date" aria-label="Orders on date"><button id="allDates">All dates</button></div>
+  <div class="row" style="margin-top:8px"><input id="q" type="tel" placeholder="Search by phone number"><select id="filter" aria-label="Filter orders"><option value="">All Orders</option><option value="New Order">New Orders</option><option>Delivered</option><option>Cancelled</option><option value="pending">Payment Pending</option></select></div></div>
  <div id="list"></div>
 </section>
 
 <section id="menu" hidden>
- <div class="box"><h2 id="formTitle">Add a dish</h2><input id="dish" placeholder="Dish name"><input id="price" type="number" min="1" placeholder="Price (₹)"><input id="cat" list="cats" placeholder="Category, e.g. Biryani or Drinks"><datalist id="cats"></datalist><label id="photoBox">Photo<input id="photo" type="file" accept="image/*"></label><div class="row"><button class="go" id="save">Save dish</button><button id="clear">Clear</button></div></div>
- <div class="box"><h2>Menu card</h2><div class="row"><button class="go" id="import">Import menu card</button></div><label id="bulkBox">Add many photos at once. Name each file after its dish, like Chicken 65.jpg<input id="bulk" type="file" accept="image/*" multiple></label></div>
- <div class="box"><h2>All dishes</h2><input id="findItem" type="search" aria-label="Search existing dishes" placeholder="Search existing dishes"><div id="items"></div></div>
+ <div class="box"><h2 id="formTitle">Add a dish</h2><input id="dish" placeholder="Dish name"><input id="price" type="number" min="1" placeholder="Price (₹)"><input id="cat" list="cats" placeholder="Category, e.g. Biryani or Drinks"><datalist id="cats"></datalist><div class="row"><button class="go" id="save">Save dish</button><button id="clear">Clear</button></div></div>
+ <div class="box"><h2>Menu card</h2><button class="go" id="import">Import menu card</button></div>
+ <div class="box"><h2>All dishes</h2><input id="findItem" type="search" aria-label="Search existing dishes" placeholder="Search existing dishes"><div class="key" id="key"></div><div id="items"></div></div>
 </section>
 
 <section id="reports" hidden><div class="box"><label>Date<input id="day" type="date"></label><div id="stats"></div></div></section>
+
+<section id="settings" hidden>
+ <div class="box"><h2>Incoming calls</h2><label class="switch">Caller autofill<input id="caller" type="checkbox" role="switch"></label><small id="callerNote"></small><button id="appSettings" hidden>Open app settings</button></div>
+ <div class="box"><h2>Your data</h2><div class="row"><button class="go" id="export">Export data</button><button id="importData">Import data</button></div><input id="file" type="file" accept=".json,application/json" hidden><small>Export saves your dishes and orders to a file. Import adds them back and keeps what is already here.</small><div id="confirm" hidden><p id="confirmText"></p><div class="row"><button class="go" id="confirmYes">Import</button><button id="confirmNo">Cancel</button></div></div></div>
+</section>
 </main>
+<div id="call" role="status" hidden><button class="go" id="callUse"></button><button id="callX" aria-label="Dismiss">✕</button></div>
 <script type="module">
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const rs=n=>'₹'+Number(n).toLocaleString('en-IN'), dayOf=t=>new Date(t).toLocaleDateString('en-CA');
-const STAT=['New Order','Preparing','Out for Delivery','Delivered','Cancelled'];
-let menu=[],orders=[],cart={},editing=null,db=null,assets=null;
+const STAT=['New Order','Delivered','Cancelled'], PAY=['Cash','UPI'];
+// Orders saved as Preparing or Out for Delivery count as New Order.
+const statusOf=o=>STAT.includes(o.status)?o.status:'New Order';
+let menu=[],orders=[],cart={},editing=null,editId=null,held=[],auto={name:'',addr:''},db=null;
 const cat=m=>m.c||'Other';
-const table=(list,cell)=>{let last;return '<div class="wrap"><table><thead><tr><th>Photo</th><th>Dish</th><th>Price</th><th></th></tr></thead><tbody>'+[...list].sort((a,b)=>cat(a).localeCompare(cat(b))||a.n.localeCompare(b.n)).map(m=>{const head=cat(m)===last?'':`<tr><th colspan="4" class="cat">${esc(last=cat(m))}</th></tr>`;const src=m.img?(m.img.startsWith('data:')?m.img:'/_blob/'+m.img):'';return head+`<tr><td>${src?`<img class="pic" src="${esc(src)}" alt="">`:'<span class="pic"></span>'}</td><td>${esc(m.n)}${m.on?'':'<small>Unavailable</small>'}</td><td>${rs(m.p)}</td><td>${cell(m)}</td></tr>`}).join('')+'</tbody></table></div>'};
-async function shrink(file){
- const b=await createImageBitmap(file),k=Math.min(1,320/Math.max(b.width,b.height)),c=document.createElement('canvas');
- c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);
- if(!db)return c.toDataURL('image/jpeg',.7);
- const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.8));return (await assets.upload(blob)).id
-}
 const say=t=>$('msg').textContent=t||'';
 const local={get:k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch{return[]}}};
+const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const ICON={off:svg('M12 3a9 9 0 100 18 9 9 0 000-18zM5.6 5.6l12.8 12.8'),on:svg('M4 12l5 5L20 6'),edit:svg('M4 20h4L19 9l-4-4L4 16zM13 7l4 4'),del:svg('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5')};
+const btn=(act,id,label,extra='')=>`<button data-act="${act}" data-id="${esc(id)}" ${extra}>${label}</button>`;
+const ic=(act,id,icon,label)=>btn(act,id,ICON[icon],`class="ic" aria-label="${esc(label)}" title="${esc(label)}"`);
+const opts=(a,v)=>a.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
 
 async function put(col,obj){
  const {id,...data}=obj;
  try{
   if(db) await db.doc(col+'/'+id).set(data);
-  else{const a=col==='menu'?menu:orders,i=a.findIndex(x=>x.id===id);i<0?a.unshift(obj):a[i]=obj;localStorage.setItem(col,JSON.stringify(a));draw()}
+  else{const a=[...(col==='menu'?menu:orders)],i=a.findIndex(x=>x.id===id);i<0?a.unshift(obj):a[i]=obj;localStorage.setItem(col,JSON.stringify(a));col==='menu'?menu=a:orders=a;draw()}
   say();return true
- }catch{say('Could not save. Check your connection and access, then try again.');return false}
+ }catch{say('Could not save. The storage may be full. Export your data, then try again.');return false}
 }
-async function remove(id){
- try{if(db)await db.doc('menu/'+id).delete();else{menu=menu.filter(m=>m.id!==id);localStorage.setItem('menu',JSON.stringify(menu));draw()}}
- catch{say('Could not remove the dish. Try again.')}
+async function remove(col,id){
+ try{
+  if(db)await db.doc(col+'/'+id).delete();
+  else{const a=(col==='menu'?menu:orders).filter(x=>x.id!==id);localStorage.setItem(col,JSON.stringify(a));col==='menu'?menu=a:orders=a;draw()}
+  return true
+ }catch{say('Could not delete. Try again.');return false}
 }
-const btn=(act,id,label)=>`<button data-act="${act}" data-id="${esc(id)}">${label}</button>`;
-const opts=(a,v)=>a.map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('');
 
+const list=(dishes,cell)=>{let last;return [...dishes].sort((a,b)=>cat(a).localeCompare(cat(b))||a.n.localeCompare(b.n)).map(m=>{const head=cat(m)===last?'':`<div class="cat">${esc(last=cat(m))}</div>`;return head+`<div class="dish"><span class="dn">${esc(m.n)}${m.on?'':'<small>Unavailable</small>'}</span><span class="pr">${rs(m.p)}</span>${cell(m)}</div>`}).join('')};
+
+const cartTotal=()=>Object.values(cart).reduce((t,c)=>t+c.p*c.q,0);
 function drawCart(){
- let t=0;
- $('cart').innerHTML=Object.entries(cart).map(([id,c])=>{t+=c.p*c.q;return `<div class="line"><span>${esc(c.n)}<small>${rs(c.p)} × ${c.q} = ${rs(c.p*c.q)}</small></span><span>${btn('less',id,'−')} ${c.q} ${btn('add',id,'+')}</span></div>`}).join('')||'<small>Add dishes from the menu.</small>';
- $('total').textContent='Total '+rs(t);return t
+ $('cart').innerHTML=Object.entries(cart).map(([k,c])=>`<div class="line"><span>${esc(c.n)}<small>${rs(c.p)} × ${c.q} = ${rs(c.p*c.q)}</small></span><span>${btn('less',k,'−')} ${c.q} ${btn('more',k,'+')}</span></div>`).join('')||'<small>Add dishes from the menu.</small>';
+ $('total').textContent='Total '+rs(cartTotal());
+ const old=orders.find(o=>o.id===editId);
+ $('paidNote').textContent=old&&old.paid==='Paid'&&cartTotal()>old.total?`${rs(old.total)} was already paid. Set payment to Pending if the extra ${rs(cartTotal()-old.total)} is not collected.`:''
 }
+function addDish(m){
+ const k=Object.keys(cart).find(k=>cart[k].n===m.n&&cart[k].p===m.p);
+ if(k)cart[k].q++;else cart[crypto.randomUUID()]={n:m.n,p:m.p,q:1};drawCart()
+}
+
 function draw(){
- const f=$('find').value.toLowerCase(), found=menu.filter(m=>(m.n+' '+cat(m)).toLowerCase().includes(f));
- const g=$('findItem').value.trim().toLowerCase(), shown=menu.filter(m=>(m.n+' '+cat(m)).toLowerCase().includes(g));
+ const match=id=>{const f=$(id).value.trim().toLowerCase();return menu.filter(m=>(m.n+' '+cat(m)).toLowerCase().includes(f))};
+ const found=match('find'),shown=match('findItem');
  $('cats').innerHTML=[...new Set(menu.map(cat))].map(c=>`<option value="${esc(c)}">`).join('');
  const empty=`<small>No dishes yet. Add them under Menu.</small>${menu.length?'':btn('sample','','Add sample dishes')}`;
- $('pick').innerHTML=found.length?table(found,m=>m.on?btn('add',m.id,'Add'):''):(menu.length?'<small>No matching dish.</small>':empty);
- $('items').innerHTML=shown.length?table(shown,m=>btn('toggle',m.id,m.on?'Mark unavailable':'Mark available')+btn('edit',m.id,'Edit')+btn('del',m.id,'Remove')):(menu.length?'<small>No matching dish.</small>':empty);
- const q=$('q').value.replace(/\D/g,''), fl=$('filter').value;
- $('list').innerHTML=orders.filter(o=>o.phone.replace(/\D/g,'').includes(q)&&(!fl||(fl==='pending'?o.paid==='Pending'&&o.status!=='Cancelled':o.status===fl))).map(o=>`<div class="box ticket ${o.status.split(' ')[0]}">
- <h2><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></h2><small>${new Date(o.ts).toLocaleString('en-IN')}</small><div><b>${esc(o.addr)}</b></div>${o.name?`<small>${esc(o.name)}</small>`:''}
- ${o.items.map(i=>`<div class="line"><span>${i.q} × ${esc(i.n)}</span><span>${rs(i.p*i.q)}</span></div>`).join('')}
+ const none=menu.length?'<small>No matching dish.</small>':empty;
+ $('pick').innerHTML=found.length?list(found,m=>m.on?btn('add',m.id,'Add'):''):none;
+ $('items').innerHTML=shown.length?list(shown,m=>ic('toggle',m.id,m.on?'off':'on',m.on?'Mark as Unavailable':'Mark as Available')+ic('edit',m.id,'edit','Edit')+ic('del',m.id,'del','Remove')):none;
+
+ const q=$('q').value.replace(/\D/g,''),fl=$('filter').value,d=$('date').value;
+ const rows=orders.filter(o=>o.phone.replace(/\D/g,'').includes(q)&&(!d||dayOf(o.ts)===d)&&(!fl||(fl==='pending'?o.paid==='Pending'&&statusOf(o)!=='Cancelled':statusOf(o)===fl))).sort((a,b)=>b.ts-a.ts);
+ $('list').innerHTML=rows.map(o=>`<div class="box ticket ${statusOf(o).split(' ')[0]}">
+ <div class="head"><h2><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></h2>${ic('delOrder',o.id,'del','Delete order')}</div><small>${new Date(o.ts).toLocaleString('en-IN')}</small><div><b>${esc(o.addr)}</b></div>${o.name?`<small>${esc(o.name)}</small>`:''}
+ ${o.items.map(i=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${rs(i.p*i.q)}</span></div>`).join('')}
  <div class="mark sum"><span>Total</span><span>${rs(o.total)}</span></div>
- <label>Status<select data-k="status" data-id="${esc(o.id)}">${opts(STAT,o.status)}</select></label>
- <div class="row"><select aria-label="Payment method" data-k="method" data-id="${esc(o.id)}">${opts(['Cash','UPI','Card','Other'],o.method)}</select><select aria-label="Payment status" data-k="paid" data-id="${esc(o.id)}">${opts(['Pending','Paid'],o.paid)}</select></div></div>`).join('')||'<small>No orders match.</small>';
- const live=orders.filter(o=>o.status!=='Cancelled'), today=live.filter(o=>dayOf(o.ts)===$('day').value), sum=a=>a.reduce((s,o)=>s+o.total,0), pend=live.filter(o=>o.paid==='Pending');
- $('stats').innerHTML=[['Orders that day',today.length],['Sales that day',rs(sum(today))],['Collected from that day’s orders',rs(sum(today.filter(o=>o.paid==='Paid')))],['Total revenue collected (all dates)',rs(sum(live.filter(o=>o.paid==='Paid')))],['Pending payments',pend.length+' orders, '+rs(sum(pend))],['Undelivered orders',live.filter(o=>o.status!=='Delivered').length]].map(([a,b])=>`<div class="line"><span>${a}</span><b>${b}</b></div>`).join('');
- suggest();
- drawCart()
+ ${btn('editOrder',o.id,'Edit order / add dishes','class="wide"')}
+ <label>Status<select data-k="status" data-id="${esc(o.id)}">${opts(STAT,statusOf(o))}</select></label>
+ <div class="row"><select aria-label="Payment method" data-k="method" data-id="${esc(o.id)}">${opts(PAY.includes(o.method)?PAY:[...PAY,o.method],o.method)}</select><select aria-label="Payment status" data-k="paid" data-id="${esc(o.id)}">${opts(['Pending','Paid'],o.paid)}</select></div></div>`).join('')||'<small>No orders match.</small>';
+
+ const day=orders.filter(o=>statusOf(o)!=='Cancelled'&&dayOf(o.ts)===$('day').value),sum=a=>a.reduce((s,o)=>s+o.total,0);
+ $('stats').innerHTML=[['Total Orders',day.length],['Total Amount',rs(sum(day))],['Pending Payment',rs(sum(day.filter(o=>o.paid==='Pending')))]].map(([a,b])=>`<div class="line"><span>${a}</span><b>${b}</b></div>`).join('');
+ $('names').innerHTML=[...new Set(orders.map(o=>o.name).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('');
+ drawPlaces();drawCart()
 }
-function suggest(){
- for(const[id,k,list,min]of[['phone','phone','phones',3],['name','name','names',2],['addr','addr','addrs',2]]){
-  const v=$(id).value.trim().toLowerCase();
-  const hits=v.length<min?[]:[...new Set(orders.map(o=>o[k]))].filter(x=>x&&x.toLowerCase().includes(v));
-  $(list).innerHTML=hits.map(x=>`<option value="${esc(x)}"></option>`).join('')
+
+// ---- customer details
+const tenDigits=v=>{let d=String(v).replace(/\D/g,'');if(d.length===12&&d.startsWith('91'))d=d.slice(2);if(d.length===11&&d[0]==='0')d=d.slice(1);return d.slice(0,10)};
+const newest=()=>[...orders].sort((a,b)=>b.ts-a.ts);
+const customer=phone=>newest().find(o=>tenDigits(o.phone)===phone);
+function drawPlaces(){
+ const phone=$('phone').value;
+ const mine=newest().filter(o=>tenDigits(o.phone)===phone).map(o=>o.addr);
+ const all=[...new Set([...mine,...newest().map(o=>o.addr)])].filter(Boolean);
+ $('places').innerHTML='<option value="">Choose a saved location</option>'+all.map(a=>`<option value="${esc(a)}">${esc(a)}</option>`).join('');
+ $('places').value=all.includes($('addr').value)?$('addr').value:'';
+ $('places').hidden=!all.length
+}
+function phoneChanged(){
+ const v=$('phone').value=tenDigits($('phone').value);
+ const hit=v.length===10&&customer(v);
+ for(const k of ['name','addr']){
+  // Remove what was filled in for the previous number, but keep anything typed by hand.
+  if(auto[k]&&$(k).value===auto[k]){$(k).value='';auto[k]=''}
+  if(hit&&!$(k).value&&hit[k]){$(k).value=auto[k]=hit[k]}
  }
+ const hits=v.length<3||v.length===10?[]:[...new Set(newest().map(o=>tenDigits(o.phone)))].filter(p=>p.includes(v)).slice(0,5);
+ $('suggest').innerHTML=hits.map(p=>{const o=customer(p);return btn('pickPhone',p,esc(p)+(o.name?' · '+esc(o.name):''))}).join('');
+ drawPlaces()
 }
-['phone','name','addr'].forEach(i=>$(i).addEventListener('input',suggest));
-function resetDish(){editing=null;$('dish').value=$('price').value=$('cat').value=$('photo').value='';$('formTitle').textContent='Add a dish'}
+function usePhone(p){$('phone').value=p;phoneChanged()}
+$('phone').addEventListener('input',phoneChanged);
+// Stops the keyboard closing before the tap on a suggestion lands.
+$('suggest').addEventListener('mousedown',e=>e.preventDefault());
+$('places').onchange=()=>{if($('places').value){$('addr').value=$('places').value;auto.addr=''}};
+$('addr').addEventListener('input',drawPlaces);
+
+// ---- order form: new orders, edits and held drafts
+const snapshot=()=>({editId,cart,auto,phone:$('phone').value,name:$('name').value,addr:$('addr').value,method:$('method').value,paid:$('paid').value});
+const BLANK=()=>({editId:null,cart:{},auto:{name:'',addr:''},phone:'',name:'',addr:'',method:'Cash',paid:'Pending'});
+const hasDraft=()=>!!(editId||Object.keys(cart).length||$('phone').value||$('name').value||$('addr').value);
+function load(s){
+ ({editId,cart,auto}=s);
+ for(const k of ['phone','name','addr','paid'])$(k).value=s[k];
+ $('method').innerHTML=opts(PAY.includes(s.method)?PAY:[...PAY,s.method],s.method);
+ $('suggest').innerHTML='';
+ $('orderTitle').textContent=editId?'Edit order':'Order';$('place').textContent=editId?'Save changes':'Place order';$('cancelEdit').hidden=!editId;
+ const last=held.at(-1);
+ $('resume').hidden=!last;
+ if(last)$('resume').textContent=`Resume held ${last.editId?'edit':'order'}${last.phone?' for '+last.phone:''}`;
+ drawPlaces();drawCart()
+}
+function startWith(next){if(hasDraft())held.push(snapshot());load(next);say();show('new');scrollTo(0,0)}
+const finish=()=>load(held.pop()||BLANK());
+$('resume').onclick=()=>{const s=held.pop();if(hasDraft())held.unshift(snapshot());load(s)};
+$('cancelEdit').onclick=()=>{finish();show('orders')};
+function editOrder(o){
+ if(editId===o.id)return show('new');
+ const i=held.findIndex(h=>h.editId===o.id);
+ if(i>=0)return startWith(held.splice(i,1)[0]);
+ startWith({editId:o.id,cart:Object.fromEntries(o.items.map(x=>[crypto.randomUUID(),{n:x.n,p:x.p,q:x.q}])),auto:{name:'',addr:''},phone:tenDigits(o.phone),name:o.name,addr:o.addr,method:o.method,paid:o.paid})
+}
+$('place').onclick=async()=>{
+ const phone=$('phone').value,name=$('name').value.trim(),addr=$('addr').value.trim(),items=Object.values(cart);
+ if(!/^\d{10}$/.test(phone))return say('The phone number must be exactly 10 digits.');
+ if(!addr||!items.length)return say('Add a delivery address and at least one dish.');
+ const old=orders.find(o=>o.id===editId);
+ if(editId&&!old)return say('That order was deleted. Tap Cancel edit.');
+ $('place').disabled=true;
+ const order={...(old||{id:crypto.randomUUID(),status:'New Order',ts:Date.now()}),phone,name,addr,items,total:cartTotal(),method:$('method').value,paid:$('paid').value};
+ if(await put('orders',order)){finish();show('orders')}
+ $('place').disabled=false
+};
+
+function resetDish(){editing=null;$('dish').value=$('price').value=$('cat').value='';$('formTitle').textContent='Add a dish'}
 function show(t){document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t))}
 
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.tab)return show(b.dataset.tab);
- const {act,id}=b.dataset, m=menu.find(x=>x.id===id);
- if(act==='add'){if(cart[id])cart[id].q++;else if(m)cart[id]={n:m.n,p:m.p,q:1};drawCart()}
+ const {act,id}=b.dataset,m=menu.find(x=>x.id===id),o=orders.find(x=>x.id===id);
+ // Deleting takes a second tap on the same button.
+ const sure=()=>{if(b.dataset.sure)return true;b.dataset.sure=1;const was=b.innerHTML;b.textContent='Sure?';b.classList.add('danger');setTimeout(()=>{delete b.dataset.sure;b.innerHTML=was;b.classList.remove('danger')},3000);return false};
+ if(act==='add'&&m)addDish(m);
+ if(act==='more'){cart[id].q++;drawCart()}
  if(act==='less'){if(--cart[id].q<1)delete cart[id];drawCart()}
+ if(act==='pickPhone')usePhone(id);
  if(act==='toggle')put('menu',{...m,on:!m.on});
- if(act==='edit'){editing=m;$('dish').value=m.n;$('price').value=m.p;$('cat').value=m.c||'';$('photo').value='';$('formTitle').textContent='Edit dish';$('dish').focus()}
- if(act==='del'){if(b.textContent==='Confirm remove')remove(id);else b.textContent='Confirm remove'}
+ if(act==='edit'){editing=m;$('dish').value=m.n;$('price').value=m.p;$('cat').value=m.c||'';$('formTitle').textContent='Edit dish';scrollTo(0,0);$('dish').focus()}
+ if(act==='del'&&sure())remove('menu',id);
+ if(act==='editOrder'&&o)editOrder(o);
+ if(act==='delOrder'&&sure()&&await remove('orders',id)){held=held.filter(h=>h.editId!==id);if(editId===id)finish();else load(snapshot())}
  if(act==='sample')for(const[n,p,c]of[['Chicken biryani',180,'Biryani'],['Veg meals',90,'Meals'],['Porotta',15,'Breads'],['Beef fry',160,'Curries and fries'],['Lime juice',30,'Drinks']])await put('menu',{id:crypto.randomUUID(),n,p,c,on:true});
 });
 $('save').onclick=async()=>{
  const n=$('dish').value.trim(),p=+$('price').value;
  if(!n||!(p>0))return say('Enter a dish name and a price above zero.');
- const old=editing,file=$('photo').files[0];let img=old?.img||'';
+ const old=editing;
  $('save').disabled=true;
- try{if(file)img=await shrink(file)}catch{$('save').disabled=false;return say('Could not add that photo. Try a JPG or PNG.')}
- if(await put('menu',{id:old?.id||crypto.randomUUID(),n,p,c:$('cat').value.trim(),img,on:old?old.on:true}))resetDish();
+ if(await put('menu',{id:old?.id||crypto.randomUUID(),n,p,c:$('cat').value.trim(),on:old?old.on:true}))resetDish();
  $('save').disabled=false
 };
 $('clear').onclick=resetDish;
@@ -180,7 +272,7 @@ Salads:Veg Salad=80,Chicken Salad=90,Fruit Salad=60`;
 function cardDishes(){
  const out=[];
  for(const row of CARD.split('\n')){
-  const [c,list]=row.split(':'), add=(n,p)=>out.push({id:(c+' '+n).toLowerCase().replace(/[^a-z0-9]+/g,'-'),n,p:+p,c,img:'',on:true});
+  const [c,list]=row.split(':'), add=(n,p)=>out.push({id:(c+' '+n).toLowerCase().replace(/[^a-z0-9]+/g,'-'),n,p:+p,c,on:true});
   for(const item of list.split(',')){
    const [n,price]=item.split('='), [a,b]=price.split('/');
    if(n.includes('Rice/Noodles'))for(const k of ['Rice','Noodles'])add(n.replace('Rice/Noodles',k)+(c.includes('non-veg')?' (Non-veg)':''),a);
@@ -199,41 +291,115 @@ $('import').onclick=async()=>{
  for(const d of todo){$('import').textContent=`Importing ${done+1} of ${todo.length}`;if(!await put('menu',d))break;done++}
  $('import').textContent=done<todo.length?'Import the rest':'Menu card imported';$('import').disabled=false
 };
-$('bulk').onchange=async()=>{
- const norm=s=>s.toLowerCase().replace(/[^a-z0-9]/g,''), missed=[];let added=0;
- for(const file of $('bulk').files){
-  const key=norm(file.name.replace(/\.[^.]+$/,'')), hits=menu.filter(m=>norm(m.n)===key||norm(m.n.replace(/\(.*\)/,''))===key);
-  if(!hits.length){missed.push(file.name);continue}
-  try{const img=await shrink(file);for(const m of hits)if(await put('menu',{...m,img}))added++}catch{missed.push(file.name)}
- }
- $('bulk').value='';say(`Photos added to ${added} dishes.`+(missed.length?' Not added: '+missed.join(', '):''))
-};
-$('place').onclick=async()=>{
- const phone=$('phone').value.trim(),name=$('name').value.trim(),addr=$('addr').value.trim(),items=Object.values(cart);
- if(phone.replace(/\D/g,'').length<10||!addr||!items.length)return say('Add a 10-digit phone number, address and at least one dish.');
- $('place').disabled=true;
- if(await put('orders',{id:crypto.randomUUID(),phone,name,addr,items,total:drawCart(),method:$('method').value,paid:$('paid').value,status:'New Order',ts:Date.now()})){
-  cart={};$('phone').value=$('name').value=$('addr').value='';$('method').value='Cash';$('paid').value='Pending';drawCart();show('orders')}
- $('place').disabled=false
-};
-const fill=o=>{$('phone').value=o.phone;$('name').value=o.name;$('addr').value=o.addr};
-$('phone').oninput=()=>{const o=orders.find(o=>o.phone===$('phone').value.trim());if(o)fill(o)};
-$('name').onchange=()=>{const v=$('name').value.trim().toLowerCase(),found=orders.filter(o=>o.name.toLowerCase()===v);if(found.length&&new Set(found.map(o=>o.phone)).size===1&&!$('phone').value)fill(found[0])};
-document.addEventListener('change',e=>{const{k,id}=e.target.dataset;if(k)put('orders',{...orders.find(o=>o.id===id),[k]:e.target.value})});
-['find','findItem','q','filter','day'].forEach(i=>$(i).addEventListener('input',draw));
 
-for(const i of ['filter']){
- try{const v=localStorage.getItem('last-'+i);if(v!==null&&[...$(i).options].some(o=>o.value===v))$(i).value=v}catch{}
- $(i).addEventListener('change',()=>{try{localStorage.setItem('last-'+i,$(i).value)}catch{}})
+// ---- export and import
+const native=window.Capacitor?.isNativePlatform?.()?window.Capacitor.Plugins.CounterNative:null;
+$('export').onclick=async()=>{
+ const data=JSON.stringify({app:'order-counter',version:1,menu:menu.map(({img,...m})=>m),orders}),name=`order-counter-${dayOf(Date.now())}.json`;
+ try{
+  if(native)await native.saveFile({name,data});
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+  say(`Exported ${orders.length} orders and ${menu.length} dishes.`)
+ }catch(e){if(!/cancelled/.test(e?.message))say('Could not export. Try again.')}
+};
+let incoming=null;
+const text=v=>String(v??''), num=v=>Number.isFinite(+v)?+v:0;
+$('importData').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+ const f=$('file').files[0];$('file').value='';if(!f)return;
+ try{
+  const d=JSON.parse(await f.text());
+  if(d.app!=='order-counter')throw 0;
+  incoming={
+   menu:d.menu.filter(m=>m.id&&m.n).map(m=>({id:text(m.id),n:text(m.n),p:num(m.p),c:text(m.c),on:m.on!==false})),
+   orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),items:o.items.map(i=>({n:text(i.n),p:num(i.p),q:num(i.q)})),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts)}))};
+  $('confirmText').textContent=`Import ${incoming.orders.length} orders and ${incoming.menu.length} dishes? Matching records are replaced by the ones in the file.`;
+  $('confirm').hidden=false;say()
+ }catch{say('That file is not an Order Counter export.')}
+};
+$('confirmNo').onclick=()=>{incoming=null;$('confirm').hidden=true};
+$('confirmYes').onclick=async()=>{
+ $('confirmYes').disabled=true;let ok=true;
+ for(const col of ['menu','orders']){for(const r of incoming[col]){if(!(ok=await put(col,r)))break}if(!ok)break}
+ $('confirmYes').disabled=false;
+ if(ok){$('confirm').hidden=true;say('Import finished.')}
+};
+
+// ---- incoming calls (Android app only)
+let callNumber='';
+const callerOn=()=>{try{return localStorage.getItem('callerid')==='on'}catch{return false}};
+function setCaller(on,note){
+ try{localStorage.setItem('callerid',on?'on':'off')}catch{}
+ $('caller').checked=on;$('callerNote').textContent=note;
+ if(!on)$('call').hidden=true
 }
+function offer(raw){
+ const p=tenDigits(raw);
+ if(!callerOn()||p.length!==10)return;
+ callNumber=p;
+ const o=customer(p);
+ $('callUse').textContent=`Create Order with ${p}${o?.name?' ('+o.name+')':''}`;
+ $('call').hidden=false
+}
+function newOrderFor(p){
+ if(!editId&&$('phone').value===p)return show('new');
+ // Anything already typed is held, never overwritten.
+ if(!editId&&!hasDraft()){usePhone(p);return show('new')}
+ startWith(BLANK());usePhone(p)
+}
+$('callUse').onclick=()=>{$('call').hidden=true;newOrderFor(callNumber)};
+$('callX').onclick=()=>$('call').hidden=true;
+const latest=async()=>(await native.latestCall()).number;
+const granted=async()=>(await native.checkPermissions()).calls==='granted';
+const DENIED='Permission was not given, so caller autofill is off. You can allow Phone and Call logs in the app settings.';
+const ONTEXT='On. Keep the app open in the background to see calls as they arrive.';
+async function enable(ask){
+ try{
+  let ok=await granted();
+  if(!ok&&ask)ok=(await native.requestPermissions()).calls==='granted';
+  if(!ok){setCaller(false,DENIED);$('appSettings').hidden=false;return}
+  await native.start();setCaller(true,ONTEXT);$('appSettings').hidden=true
+ }catch{setCaller(false,'Caller autofill could not start on this phone.')}
+}
+$('caller').onchange=async()=>{
+ if($('caller').checked)return enable(true);
+ setCaller(false,'Off.');
+ try{await native.stop()}catch{}
+};
+$('appSettings').onclick=()=>native.openSettings();
+$('recent').onclick=async()=>{
+ if(!callerOn())return say('Turn on Caller autofill in Settings to use recent calls.');
+ try{
+  if(!await granted()){setCaller(false,DENIED);$('appSettings').hidden=false;return say(DENIED)}
+  const p=tenDigits(await latest()||'');
+  if(p.length!==10)return say('No 10-digit number in your latest call.');
+  say();
+  // Tapping this button is a request to fill the current order, unless it already has another number.
+  if($('phone').value&&$('phone').value!==p){offer(p);return}
+  usePhone(p)
+ }catch{say('Could not read the call log.')}
+};
+if(native){
+ $('recent').hidden=false;
+ native.addListener('call',async c=>{
+  if(c.number)return offer(c.number);
+  if(c.state==='ended')setTimeout(async()=>{try{offer(await latest())}catch{}},1500)
+ });
+ if(callerOn())enable(false);else setCaller(false,'Off. Turning it on asks for permission to read phone state and call logs.')
+}else{$('caller').disabled=true;$('callerNote').textContent='Works only in the installed Android app.'}
+
+document.addEventListener('change',e=>{const{k,id}=e.target.dataset,o=orders.find(o=>o.id===id);if(k&&o)put('orders',{...o,[k]:e.target.value})});
+['find','findItem','q','filter','date','day'].forEach(i=>$(i).addEventListener('input',draw));
+$('allDates').onclick=()=>{$('date').value='';draw()};
+try{const v=localStorage.getItem('last-filter');if(v!==null&&[...$('filter').options].some(o=>o.value===v))$('filter').value=v}catch{}
+$('filter').addEventListener('change',()=>{try{localStorage.setItem('last-filter',$('filter').value)}catch{}});
+$('key').innerHTML=[['off','Mark as Unavailable'],['edit','Edit'],['del','Remove']].map(([i,l])=>`<span>${ICON[i]}${l}</span>`).join('');
 $('day').value=dayOf(Date.now());show('new');draw();
 if('serviceWorker' in navigator&&!window.Capacitor)navigator.serviceWorker.register('sw.js').catch(()=>{});
 navigator.storage?.persist?.().catch(()=>{});
 db=await window.claude?.use('db')||null;
-assets=await window.claude?.use('assets')||null;
-$('photoBox').hidden=$('bulkBox').hidden=!!db&&!assets;
 if(db){
- const fail=()=>say('Could not load records. Reload the page.'), rows=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+ const fail=()=>say('Could not load records. Reload the page.'),rows=s=>s.docs.map(d=>({...d.data(),id:d.id}));
  db.collection('menu').limit(1000).onSnapshot(s=>{menu=rows(s);say();draw()},fail);
  db.collection('orders').orderBy('ts','desc').limit(1000).onSnapshot(s=>{orders=rows(s);draw()},fail);
 }else{menu=local.get('menu');orders=local.get('orders');say('Records are saved on this device only.');draw()}
