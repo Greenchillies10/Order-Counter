@@ -28,6 +28,7 @@ small{color:var(--mute);display:block}
 .total{font-size:1.8rem;font-weight:800;margin:8px 0}#msg{color:var(--red);min-height:1.4em}[hidden]{display:none!important}
 .cat{color:var(--leaf);font-weight:800;padding:14px 0 4px;border-bottom:1px solid var(--line)}
 .dish{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}.dish .dn{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}.dish .pr{white-space:nowrap}
+.dish.sel{border:2px solid var(--leaf);border-radius:8px;background:color-mix(in srgb,var(--leaf) 12%,transparent);padding:6px;margin:3px 0}.step{display:flex;align-items:center;gap:4px;flex:none}.step b{min-width:1.6em;text-align:center}
 button.ic{width:40px;padding:0;flex:none;display:inline-grid;place-items:center}.ic svg,.key svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .key{display:flex;gap:12px;flex-wrap:wrap;color:var(--mute);font-size:.85rem}.key span{display:flex;align-items:center;gap:4px}
 .cols>*{min-width:0}.line>span:first-child{min-width:0;overflow-wrap:anywhere}h2,.ticket b{overflow-wrap:anywhere}
@@ -138,7 +139,7 @@ const categories=()=>[...new Set(inOrder().map(cat))];
 const label=m=>menu.filter(x=>x.n===m.n).length>1?`${m.n} (${cat(m)})`:m.n;
 const catHead=c=>`<div class="cat">${esc(c)}${catOff(c)?' <small>Unavailable</small>':''}</div>`;
 const catOff=c=>{const d=menu.filter(m=>cat(m)===c);return d.length>0&&d.every(m=>m.coff)};
-const list=(dishes,cell,head=catHead)=>categories().map(c=>{const rows=dishes.filter(m=>cat(m)===c).sort((a,b)=>(a.o??Infinity)-(b.o??Infinity));return rows.length?head(c)+rows.map(m=>`<div class="dish"><span class="dn">${esc(m.n)}${m.coff?'<small>Category unavailable</small>':m.on?'':'<small>Out of Stock</small>'}</span><span class="pr">${m.p>0?rs(m.p):'No price'}</span>${cell(m)}</div>`).join(''):''}).join('');
+const list=(dishes,cell,head=catHead,mark=()=>'')=>categories().map(c=>{const rows=dishes.filter(m=>cat(m)===c).sort((a,b)=>(a.o??Infinity)-(b.o??Infinity));return rows.length?head(c)+rows.map(m=>`<div class="dish${mark(m)}"><span class="dn">${esc(m.n)}${m.coff?'<small>Category unavailable</small>':m.on?'':'<small>Out of Stock</small>'}</span><span class="pr">${m.p>0?rs(m.p):'No price'}</span>${cell(m)}</div>`).join(''):''}).join('');
 let renaming=null,renameText='';
 const menuHead=c=>renaming===c
  ?`<div class="cat ch"><input id="catName" aria-label="Category name" value="${esc(renameText)}">${btn('catSave',c,'Save','class="go"')}${btn('catCancel',c,'Cancel')}</div>`
@@ -169,7 +170,19 @@ function drawCats(pick=$('cat').value){
  $('newCat').hidden=$('cat').value!=='+'
 }
 const cartTotal=()=>Object.values(cart).reduce((t,c)=>t+c.p*c.q,0);
+// The cart lines for a menu dish, matched the same way addDish matches them.
+const inCart=m=>Object.keys(cart).filter(k=>cart[k].n===label(m)&&cart[k].p===m.p);
+function drawPick(){
+ const f=$('find').value.trim().toLowerCase(),found=menu.filter(m=>(m.n+' '+cat(m)).toLowerCase().includes(f));
+ const cell=m=>{
+  const keys=inCart(m),q=keys.reduce((t,k)=>t+cart[k].q,0),k=keys.at(-1);
+  if(!q)return m.on&&!m.coff?btn('add',m.id,'Add'):'';
+  return `<span class="step">${btn('less',k,'−',`class="ic" aria-label="Remove one ${esc(m.n)}"`)}<b>${q}</b>${btn('more',k,'+',`class="ic" aria-label="Add one ${esc(m.n)}"`)}</span>`
+ };
+ $('pick').innerHTML=found.length?list(found,cell,catHead,m=>inCart(m).length?' sel':''):menu.length?'<small>No matching dish.</small>':'<small>No dishes yet. Add them under Menu.</small>';
+}
 function drawCart(){
+ drawPick();
  $('cart').innerHTML=Object.entries(cart).map(([k,c])=>`<div class="line"><span>${esc(c.n)}<small>${rs(c.p)} × ${c.q} = ${rs(c.p*c.q)}</small></span><span>${btn('less',k,'−')} ${c.q} ${btn('more',k,'+')}</span></div>`).join('')||'<small>Add dishes from the menu.</small>';
  $('total').textContent='Total '+rs(cartTotal());
  const old=orders.find(o=>o.id===editId);
@@ -182,11 +195,10 @@ function addDish(m){
 
 function draw(){
  const match=id=>{const f=$(id).value.trim().toLowerCase();return menu.filter(m=>(m.n+' '+cat(m)).toLowerCase().includes(f))};
- const found=match('find'),shown=match('findItem');
+ const shown=match('findItem');
  drawCats();
  const empty='<small>No dishes yet. Add them under Menu.</small>';
  const none=menu.length?'<small>No matching dish.</small>':empty;
- $('pick').innerHTML=found.length?list(found,m=>m.on&&!m.coff?btn('add',m.id,'Add'):''):none;
  $('items').innerHTML=shown.length?list(shown,m=>ic('toggle',m.id,m.on?'off':'on',m.on?'Mark Out of Stock':'Mark In Stock')+ic('edit',m.id,'edit','Edit')+ic('del',m.id,'del','Remove'),menuHead):none;
 
  const q=$('q').value.replace(/\D/g,''),d=$('date').value,fl=filter;
