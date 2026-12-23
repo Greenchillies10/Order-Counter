@@ -37,6 +37,7 @@ button,input,select{min-height:44px}button:disabled{opacity:.5}
 .wide{width:100%;margin-bottom:8px}
 #call{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:600px;margin:auto;display:flex;gap:8px;background:var(--card);border:2px solid var(--leaf);border-radius:10px;padding:10px;box-shadow:0 4px 18px #0004}#call .go{flex:1}
 #online{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top,0px));max-width:600px;margin:auto;z-index:2;display:flex;gap:8px;background:var(--card);border:2px solid var(--gold);border-radius:10px;padding:10px;box-shadow:0 4px 18px #0004}#online .go{flex:1}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.pills button{border-radius:22px;padding:6px 14px;font-size:.9rem}.pills .on{background:var(--leaf);color:var(--on);border-color:var(--leaf)}.Preparing{border-top-color:#2f6fb3}input[readonly]{opacity:.6}select:disabled{opacity:.6}
 .switch{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600}.switch input{width:28px;height:28px;min-height:0;margin:0;flex:none}
 @media(max-width:600px){
 main{padding:10px}
@@ -56,7 +57,7 @@ nav{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}nav button{padding:
   <input id="phone" type="tel" inputmode="numeric" autocomplete="off" placeholder="Phone number (10 digits)" aria-label="Phone number"><div id="suggest"></div>
   <button class="wide" id="recent" hidden>Pick from Recent Calls</button>
   <input id="name" list="names" autocomplete="off" placeholder="Customer name (optional)"><datalist id="names"></datalist>
-  <select id="places" aria-label="Saved locations"></select><input id="addr" autocomplete="off" placeholder="Delivery address">
+  <input id="addr" autocomplete="off" placeholder="Delivery address">
   <div id="cart"></div><div class="total" id="total"></div><div id="paidNote" class="danger"></div>
   <select id="method" aria-label="Payment method"><option>Cash</option><option>UPI</option></select>
   <select id="paid" aria-label="Payment status"><option>Pending</option><option>Paid</option></select>
@@ -65,14 +66,14 @@ nav{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}nav button{padding:
 </section>
 
 <section id="orders" hidden>
+ <div class="pills" id="pills" role="group" aria-label="Filter orders"><button data-filter="">All Orders</button><button data-filter="New Order">New Orders</button><button data-filter="Preparing">Preparing</button><button data-filter="Delivered">Delivered</button><button data-filter="Cancelled">Cancelled</button><button data-filter="pending">Payment Pending</button></div>
  <div class="box"><div class="row"><input id="date" type="date" aria-label="Orders on date"><button id="allDates">All dates</button></div>
-  <div class="row" style="margin-top:8px"><input id="q" type="tel" placeholder="Search by phone number"><select id="filter" aria-label="Filter orders"><option value="">All Orders</option><option value="New Order">New Orders</option><option>Delivered</option><option>Cancelled</option><option value="pending">Payment Pending</option></select></div></div>
+  <div class="row" style="margin-top:8px"><input id="q" type="tel" placeholder="Search by phone number"></div></div>
  <div id="list"></div>
 </section>
 
 <section id="menu" hidden>
- <div class="box"><h2 id="formTitle">Add a dish</h2><input id="dish" placeholder="Dish name"><input id="price" type="number" min="1" placeholder="Price (₹)"><input id="cat" list="cats" placeholder="Category, e.g. Biryani or Drinks"><datalist id="cats"></datalist><div class="row"><button class="go" id="save">Save dish</button><button id="clear">Clear</button></div></div>
- <div class="box"><h2>Menu card</h2><button class="go" id="import">Import menu card</button></div>
+ <div class="box"><h2 id="formTitle">Add a dish</h2><input id="dish" placeholder="Dish name"><input id="price" type="number" min="1" placeholder="Price (₹)"><select id="cat" aria-label="Category"></select><input id="newCat" placeholder="New category name" aria-label="New category name" hidden><div class="row"><button class="go" id="save">Save dish</button><button id="clear">Clear</button></div></div>
  <div class="box"><h2>All dishes</h2><input id="findItem" type="search" aria-label="Search existing dishes" placeholder="Search existing dishes"><div class="key" id="key"></div><div id="items"></div></div>
 </section>
 
@@ -91,10 +92,10 @@ nav{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}nav button{padding:
 <script type="module">
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const rs=n=>'₹'+Number(n).toLocaleString('en-IN'), dayOf=t=>new Date(t).toLocaleDateString('en-CA');
-const STAT=['New Order','Delivered','Cancelled'], PAY=['Cash','UPI'];
-// Orders saved as Preparing or Out for Delivery count as New Order.
+const STAT=['New Order','Preparing','Delivered','Cancelled'], PAY=['Cash','UPI'];
+// Orders saved as Out for Delivery count as New Order.
 const statusOf=o=>STAT.includes(o.status)?o.status:'New Order';
-let menu=[],orders=[],cart={},editing=null,editId=null,held=[],auto={name:'',addr:''},db=null,cloud=null;
+let menu=[],orders=[],cart={},editing=null,editId=null,held=[],filter='',auto={name:'',addr:''},db=null,cloud=null;
 const cat=m=>m.c||'Other';
 const say=t=>$('msg').textContent=t||'';
 const local={get:k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch{return[]}}};
@@ -122,30 +123,40 @@ async function remove(col,id){
  }catch{say('Could not delete. Try again.');return false}
 }
 
-const list=(dishes,cell)=>{let last;return [...dishes].sort((a,b)=>cat(a).localeCompare(cat(b))||a.n.localeCompare(b.n)).map(m=>{const head=cat(m)===last?'':`<div class="cat">${esc(last=cat(m))}</div>`;return head+`<div class="dish"><span class="dn">${esc(m.n)}${m.on?'':'<small>Out of Stock</small>'}</span><span class="pr">${rs(m.p)}</span>${cell(m)}</div>`}).join('')};
-
+const inOrder=()=>[...menu].sort((a,b)=>(a.o??Infinity)-(b.o??Infinity));
+const categories=()=>[...new Set(inOrder().map(cat))];
+// "Chicken" appears in several categories, so repeated names carry their category.
+const label=m=>menu.filter(x=>x.n===m.n).length>1?`${m.n} (${cat(m)})`:m.n;
+const list=(dishes,cell)=>categories().map(c=>{const rows=dishes.filter(m=>cat(m)===c).sort((a,b)=>(a.o??Infinity)-(b.o??Infinity));return rows.length?`<div class="cat">${esc(c)}</div>`+rows.map(m=>`<div class="dish"><span class="dn">${esc(m.n)}${m.on?'':'<small>Out of Stock</small>'}</span><span class="pr">${m.p>0?rs(m.p):'No price'}</span>${cell(m)}</div>`).join(''):''}).join('');
+function drawCats(pick=$('cat').value){
+ const all=categories();
+ $('cat').innerHTML='<option value="">Choose a category</option>'+all.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')+'<option value="+">+ New category</option>';
+ $('cat').value=pick==='+'||all.includes(pick)?pick:'';
+ $('newCat').hidden=$('cat').value!=='+'
+}
 const cartTotal=()=>Object.values(cart).reduce((t,c)=>t+c.p*c.q,0);
 function drawCart(){
  $('cart').innerHTML=Object.entries(cart).map(([k,c])=>`<div class="line"><span>${esc(c.n)}<small>${rs(c.p)} × ${c.q} = ${rs(c.p*c.q)}</small></span><span>${btn('less',k,'−')} ${c.q} ${btn('more',k,'+')}</span></div>`).join('')||'<small>Add dishes from the menu.</small>';
  $('total').textContent='Total '+rs(cartTotal());
  const old=orders.find(o=>o.id===editId);
- $('paidNote').textContent=old&&old.paid==='Paid'&&cartTotal()>old.total?`${rs(old.total)} was already paid. Set payment to Pending if the extra ${rs(cartTotal()-old.total)} is not collected.`:''
+ $('paidNote').textContent=old&&old.paid==='Paid'&&cartTotal()>old.total?`${rs(old.total)} was already paid. After saving, set the order to Pending if the extra ${rs(cartTotal()-old.total)} is not collected.`:''
 }
 function addDish(m){
- const k=Object.keys(cart).find(k=>cart[k].n===m.n&&cart[k].p===m.p);
- if(k)cart[k].q++;else cart[crypto.randomUUID()]={n:m.n,p:m.p,q:1};drawCart()
+ const n=label(m),k=Object.keys(cart).find(k=>cart[k].n===n&&cart[k].p===m.p);
+ if(k)cart[k].q++;else cart[crypto.randomUUID()]={n,p:m.p,q:1};drawCart()
 }
 
 function draw(){
  const match=id=>{const f=$(id).value.trim().toLowerCase();return menu.filter(m=>(m.n+' '+cat(m)).toLowerCase().includes(f))};
  const found=match('find'),shown=match('findItem');
- $('cats').innerHTML=[...new Set(menu.map(cat))].map(c=>`<option value="${esc(c)}">`).join('');
- const empty=`<small>No dishes yet. Add them under Menu.</small>${menu.length?'':btn('sample','','Add sample dishes')}`;
+ drawCats();
+ const empty='<small>No dishes yet. Add them under Menu.</small>';
  const none=menu.length?'<small>No matching dish.</small>':empty;
  $('pick').innerHTML=found.length?list(found,m=>m.on?btn('add',m.id,'Add'):''):none;
  $('items').innerHTML=shown.length?list(shown,m=>ic('toggle',m.id,m.on?'off':'on',m.on?'Mark Out of Stock':'Mark In Stock')+ic('edit',m.id,'edit','Edit')+ic('del',m.id,'del','Remove')):none;
 
- const q=$('q').value.replace(/\D/g,''),fl=$('filter').value,d=$('date').value;
+ const q=$('q').value.replace(/\D/g,''),d=$('date').value,fl=filter;
+ document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('on',b.dataset.filter===filter));
  const rows=orders.filter(o=>o.phone.replace(/\D/g,'').includes(q)&&(!d||dayOf(o.ts)===d)&&(!fl||(fl==='pending'?o.paid==='Pending'&&statusOf(o)!=='Cancelled':statusOf(o)===fl))).sort((a,b)=>b.ts-a.ts);
  $('list').innerHTML=rows.map(o=>`<div class="box ticket ${statusOf(o).split(' ')[0]}">
  <div class="head"><h2><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></h2>${ic('delOrder',o.id,'del','Delete order')}</div><small>${new Date(o.ts).toLocaleString('en-IN')}${o.online?' · Online order':''}</small>${o.note?`<div class="danger">${esc(o.note)}</div>`:''}<div><b>${esc(o.addr)}</b></div>${o.name?`<small>${esc(o.name)}</small>`:''}
@@ -158,21 +169,13 @@ function draw(){
  const day=orders.filter(o=>statusOf(o)!=='Cancelled'&&dayOf(o.ts)===$('day').value),sum=a=>a.reduce((s,o)=>s+o.total,0);
  $('stats').innerHTML=[['Total Orders',day.length],['Total Amount',rs(sum(day))],['Pending Payment',rs(sum(day.filter(o=>o.paid==='Pending')))]].map(([a,b])=>`<div class="line"><span>${a}</span><b>${b}</b></div>`).join('');
  $('names').innerHTML=[...new Set(orders.map(o=>o.name).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('');
- drawPlaces();drawCart()
+ drawCart()
 }
 
 // ---- customer details
 const tenDigits=v=>{let d=String(v).replace(/\D/g,'');if(d.length===12&&d.startsWith('91'))d=d.slice(2);if(d.length===11&&d[0]==='0')d=d.slice(1);return d.slice(0,10)};
 const newest=()=>[...orders].sort((a,b)=>b.ts-a.ts);
 const customer=phone=>newest().find(o=>tenDigits(o.phone)===phone);
-function drawPlaces(){
- const phone=$('phone').value;
- const mine=newest().filter(o=>tenDigits(o.phone)===phone).map(o=>o.addr);
- const all=[...new Set([...mine,...newest().map(o=>o.addr)])].filter(Boolean);
- $('places').innerHTML='<option value="">Choose a saved location</option>'+all.map(a=>`<option value="${esc(a)}">${esc(a)}</option>`).join('');
- $('places').value=all.includes($('addr').value)?$('addr').value:'';
- $('places').hidden=!all.length
-}
 function phoneChanged(){
  const v=$('phone').value=tenDigits($('phone').value);
  const hit=v.length===10&&customer(v);
@@ -183,14 +186,11 @@ function phoneChanged(){
  }
  const hits=v.length<3||v.length===10?[]:[...new Set(newest().map(o=>tenDigits(o.phone)))].filter(p=>p.includes(v)).slice(0,5);
  $('suggest').innerHTML=hits.map(p=>{const o=customer(p);return btn('pickPhone',p,esc(p)+(o.name?' · '+esc(o.name):''))}).join('');
- drawPlaces()
 }
 function usePhone(p){$('phone').value=p;phoneChanged()}
 $('phone').addEventListener('input',phoneChanged);
 // Stops the keyboard closing before the tap on a suggestion lands.
 $('suggest').addEventListener('mousedown',e=>e.preventDefault());
-$('places').onchange=()=>{if($('places').value){$('addr').value=$('places').value;auto.addr=''}};
-$('addr').addEventListener('input',drawPlaces);
 
 // ---- order form: new orders, edits and held drafts
 const snapshot=()=>({editId,cart,auto,phone:$('phone').value,name:$('name').value,addr:$('addr').value,method:$('method').value,paid:$('paid').value});
@@ -201,11 +201,14 @@ function load(s){
  for(const k of ['phone','name','addr','paid'])$(k).value=s[k];
  $('method').innerHTML=opts(PAY.includes(s.method)?PAY:[...PAY,s.method],s.method);
  $('suggest').innerHTML='';
- $('orderTitle').textContent=editId?'Edit order':'Order';$('place').textContent=editId?'Save changes':'Place order';$('cancelEdit').hidden=!editId;
+ for(const k of ['phone','name','addr'])$(k).readOnly=!!editId;
+ $('method').disabled=$('paid').disabled=!!editId;
+ $('recent').hidden=!native||!!editId;
+ $('orderTitle').textContent=editId?'Edit order: add or remove dishes':'Order';$('place').textContent=editId?'Save changes':'Place order';$('cancelEdit').hidden=!editId;
  const last=held.at(-1);
  $('resume').hidden=!last;
  if(last)$('resume').textContent=`Resume held ${last.editId?'edit':'order'}${last.phone?' for '+last.phone:''}`;
- drawPlaces();drawCart()
+ drawCart()
 }
 function startWith(next){if(hasDraft())held.push(snapshot());load(next);say();show('new');scrollTo(0,0)}
 const finish=()=>load(held.pop()||BLANK());
@@ -219,22 +222,24 @@ function editOrder(o){
 }
 $('place').onclick=async()=>{
  const phone=$('phone').value,name=$('name').value.trim(),addr=$('addr').value.trim(),items=Object.values(cart);
- if(!/^\d{10}$/.test(phone))return say('The phone number must be exactly 10 digits.');
- if(!addr||!items.length)return say('Add a delivery address and at least one dish.');
  const old=orders.find(o=>o.id===editId);
  if(editId&&!old)return say('That order was deleted. Tap Cancel edit.');
+ if(!editId&&!/^\d{10}$/.test(phone))return say('The phone number must be exactly 10 digits.');
+ if(!editId&&!addr)return say('Add a delivery location.');
+ if(!items.length)return say('Add at least one dish.');
  $('place').disabled=true;
- const order={...(old||{id:crypto.randomUUID(),status:'New Order',ts:Date.now()}),phone,name,addr,items,total:cartTotal(),method:$('method').value,paid:$('paid').value};
+ const order=old?{...old,items,total:cartTotal()}:{id:crypto.randomUUID(),status:'New Order',ts:Date.now(),phone,name,addr,items,total:cartTotal(),method:$('method').value,paid:$('paid').value};
  if(await put('orders',order)){finish();show('orders')}
  $('place').disabled=false
 };
 
-function resetDish(){editing=null;$('dish').value=$('price').value=$('cat').value='';$('formTitle').textContent='Add a dish'}
+function resetDish(){editing=null;$('dish').value=$('price').value=$('newCat').value='';drawCats('');$('formTitle').textContent='Add a dish'}
 function show(t){document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t))}
 
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.tab)return show(b.dataset.tab);
+ if(b.dataset.filter!==undefined){filter=b.dataset.filter;try{localStorage.setItem('last-filter',filter)}catch{}return draw()}
  const {act,id}=b.dataset,m=menu.find(x=>x.id===id),o=orders.find(x=>x.id===id);
  // Deleting takes a second tap on the same button.
  const sure=()=>{if(b.dataset.sure)return true;b.dataset.sure=1;const was=b.innerHTML;b.textContent='Sure?';b.classList.add('danger');setTimeout(()=>{delete b.dataset.sure;b.innerHTML=was;b.classList.remove('danger')},3000);return false};
@@ -242,67 +247,94 @@ document.addEventListener('click',async e=>{
  if(act==='more'){cart[id].q++;drawCart()}
  if(act==='less'){if(--cart[id].q<1)delete cart[id];drawCart()}
  if(act==='pickPhone')usePhone(id);
- if(act==='toggle')put('menu',{...m,on:!m.on});
- if(act==='edit'){editing=m;$('dish').value=m.n;$('price').value=m.p;$('cat').value=m.c||'';$('formTitle').textContent='Edit dish';scrollTo(0,0);$('dish').focus()}
+ if(act==='toggle'){if(!m.on&&!(m.p>0))say('Set a price with Edit before marking this in stock.');else put('menu',{...m,on:!m.on})}
+ if(act==='edit'){editing=m;$('dish').value=m.n;$('price').value=m.p||'';drawCats(cat(m));$('newCat').value='';$('formTitle').textContent='Edit dish';scrollTo(0,0);$('dish').focus()}
  if(act==='del'&&sure())remove('menu',id);
  if(act==='editOrder'&&o)editOrder(o);
  if(act==='delOrder'&&sure()&&await remove('orders',id)){held=held.filter(h=>h.editId!==id);if(editId===id)finish();else load(snapshot())}
- if(act==='sample')for(const[n,p,c]of[['Chicken biryani',180,'Biryani'],['Veg meals',90,'Meals'],['Porotta',15,'Breads'],['Beef fry',160,'Curries and fries'],['Lime juice',30,'Drinks']])await put('menu',{id:crypto.randomUUID(),n,p,c,on:true});
 });
+$('cat').onchange=()=>{$('newCat').hidden=$('cat').value!=='+';if($('cat').value==='+')$('newCat').focus()};
 $('save').onclick=async()=>{
  const n=$('dish').value.trim(),p=+$('price').value;
+ let c=$('cat').value==='+'?$('newCat').value.trim():$('cat').value;
  if(!n||!(p>0))return say('Enter a dish name and a price above zero.');
+ if(!c)return say('Choose a category or name a new one.');
+ c=categories().find(x=>x.toLowerCase()===c.toLowerCase())||c;
  const old=editing;
+ // A new or moved dish goes to the end of its category.
+ let o=old&&cat(old)===c?old.o:undefined;
+ if(o===undefined){const all=inOrder(),last=all.filter(m=>cat(m)===c).at(-1);if(last){const next=all[all.indexOf(last)+1];o=next?.o!==undefined?(last.o+next.o)/2:(last.o||0)+1000}else o=Math.max(0,...all.map(m=>m.o||0))+1000}
  $('save').disabled=true;
- if(await put('menu',{id:old?.id||crypto.randomUUID(),n,p,c:$('cat').value.trim(),on:old?old.on:true}))resetDish();
+ if(await put('menu',{id:old?.id||crypto.randomUUID(),n,p,c,o,on:old?(old.p>0?old.on:true):true}))resetDish();
  $('save').disabled=false
 };
 $('clear').onclick=resetDish;
-const CARD=`Soup:Sweet Corn=70/80,Clear=70/80,Hot N Sour=70/80,Manchow=80/90,Mushroom=70,Veg/Chicken=70/80,Tomato=70
-Fried rice and noodles (veg):Veg Rice/Noodles=90,Paneer Rice/Noodles=120,Gobi Rice/Noodles=100,Potato Rice/Noodles=100,Mushroom Rice/Noodles=100,Singapore Rice/Noodles=130,Hong Kong Rice/Noodles=140,Schezwan Rice/Noodles=110,Schezwan Paneer Rice/Noodles=140,Schezwan Mushroom Rice/Noodles=120,Schezwan Gobi Rice/Noodles=120,Mixed Rice/Noodles=140,Special Rice/Noodles=130,Special Mushroom Rice/Noodles=140,Special Paneer Rice/Noodles=140,Special Gobi Rice/Noodles=140,Ghee Rice=100,Dal Rice=100,Dal Tadka Rice=110,Steam Rice=50,Jeera Rice=100,Curd Rice=60
-Fried rice and noodles (non-veg):Chicken Rice/Noodles=120,Beef Rice/Noodles=130,Egg Rice/Noodles=100,Egg Schezwan Rice/Noodles=120,Fish Rice/Noodles=160,Prawn Rice/Noodles=160,Special Rice/Noodles=150,Schezwan Rice/Noodles=140,Singapore Rice/Noodles=150,Hong Kong Rice/Noodles=160,Mixed Rice/Noodles=150,Fried Chicken Rice/Noodles=140
-Biriyani:Malabar Chicken Biriyani=140,Beef Biriyani=140,Egg Biriyani=100,Paneer Biriyani=140,Mushroom Biriyani=120
-Maggi:Veg Maggi=50,Egg Maggi=60,Chicken Maggi=70
-Wrap and roll:Paneer=80/90,Gobi=80/90,Potato=80/90,Mushroom=80/90,Chicken=80/90,Chicken Nuggets=80/90,Chilly Chicken=80/90,Pepper Chicken=80/90,Garlic Chicken=80/90
-Shawarma:Shawarma Roll=90,Shawarma Plate=120,Spl. Plate=150,Spl. Roll=120,Paneer Shawarma=90,Mushroom Shawarma=90
-Starters:Fried Chicken (1pc)=90,Chicken Stripes=120,Chicken Nuggets=80,Peri Peri Fries=70,French Fries=60,Masala Fries=70,Potato Wedges=70,Smiley=60,Chicken Popcorn=80
-Sandwiches:Veg Sandwich=80,Paneer Sandwich=90,Mushroom Sandwich=90,Corn Sandwich=90,Egg Sandwich=90,Chicken Sandwich=100,Chilly Chicken Sandwich=120
-Burgers:Veg Burger=80,Paneer Burger=90,Fried Chicken Burger=90
-Pasta:Veg Pasta=110,Paneer Pasta=130,Mushroom Pasta=130,Chicken Pasta=140,Corn Pasta=120,Pumpkin Pasta=130
-Mushroom and paneer:Chilly=100/120,Garlic=100/120,Ginger=100/120,Pepper=100/120,Manchurian=100/120,65=120/140
-Gobi and potato:Chilly=100,Garlic=100,Ginger=100,Pepper=100,Manchurian=100,65=110
-Beef:Garlic Beef=160,Ginger Beef=160,Pepper Beef=160,Beef Manchurian=160
-Chicken:Chilly Chicken=180,Garlic Chicken=180,Ginger Chicken=180,Pepper Chicken=180,Chicken Manchurian=180,Chicken 65=180,Chicken Lollipop=180,Lollipop Manchurian=190,Dilkey Chicken=180,Dragon Chicken=180
-Indian gravy:Dal Fry=80,Green Peas Masala=100,Gobi Masala=120,Paneer Butter Masala=160,Mushroom Masala=140,Aloo Gobi Masala=140,Mix Veg Masala=160,Kadai Paneer=160,Kadai Mushroom=140,Chicken Masala=180,Butter Chicken Masala=180,Kadai Chicken=180,Hyderabadi Chicken=180,Chettinad Chicken=180
-Egg:Egg Masala=100,Egg Keema Masala=100,Bread Omlette=25,Egg Omelette=30,Half Boil=15,Full Boil=15,Boiled Egg=15,Egg Burji=40,Chicken Paneer Burji=80
-Salads:Veg Salad=80,Chicken Salad=90,Fruit Salad=60`;
+// Green Chillies menu card, in the order printed: page 1, page 2, page 3.
+const MENU_VERSION='gc-1';
+const priced=(names,p)=>names.split(',').map(n=>n+'='+p).join(',');
+const SOUP='Sweet Corn=70,Clear Soup=70,Hot n Sour=70,Manchow=80';
+const VEG='Veg=90,Paneer=120,Gobi=100,Potato=100,Mushroom=100,Singapore=130,Hong Kong=140,Schezwan=110,Schezwan Paneer=140,Schezwan Mushroom=120,Schezwan Gobi=120,Mixed=140,Special=130,Special Mushroom=140,Special Paneer=140,Special Gobi=140';
+const NONVEG='Chicken=120,Beef=130,Egg=100,Egg Schezwan=120,Fish=160,Prawn=160,Special=150,Schezwan=140,Singapore=150,Hong Kong=160,Mixed=150,Fried Chicken=140';
+const FILLINGS='Paneer,Gobi,Potato,Mushroom,Chicken,Chicken Nuggets,Chilly Chicken,Pepper Chicken,Garlic Chicken';
+const STYLES='Chilly,Garlic,Ginger,Pepper,Manchurian';
+const FLAVOURS='Blueberry,Blackcurrant,Butterscotch,Banana,Chikku,Chocolate,Litchi,Muskmelon,Pineapple';
+const CARD=[
+['Veg Soup',SOUP+',Mushroom=70,Veg=70,Tomato=70'],
+['Non-Veg Soup','Sweet Corn=80,Clear Soup=80,Hot n Sour=80,Manchow=90,Chicken=80'],
+['Veg Fried Rice',VEG],
+['Veg Noodles',VEG],
+['Rice','Ghee Rice=100,Dal Rice=100,Dal Tadka Rice=110,Steam Rice=50,Jeera Rice=100,Curd Rice=60'],
+['Non-Veg Fried Rice',NONVEG],
+['Non-Veg Noodles',NONVEG],
+['Biriyani','Malabar Chicken=140,Beef=140,Egg=100,Paneer=140,Mushroom=120'],
+['Maggi','Veg=50,Egg=60,Chicken=70'],
+['Wraps',priced(FILLINGS,80)],
+['Rolls',priced(FILLINGS,90)],
+['Shawarma','Shawarma Roll=90,Shawarma Plate=120,Special Plate=150,Special Roll=120,Paneer Shawarma=90,Mushroom Shawarma=90'],
+['Starters','Fried Chicken (1 pc)=90,Chicken Strips=120,Chicken Nuggets=80,Peri Peri Fries=70,French Fries=60,Masala Fries=70,Potato Wedges=70,Smiley=60,Chicken Popcorn=80'],
+['Sandwiches','Veg=80,Paneer=90,Mushroom=90,Corn=90,Egg=90,Chicken=100,Chilly Chicken=120'],
+['Burgers','Veg=80,Paneer=90,Fried Chicken=90'],
+['Pasta','Veg=110,Paneer=130,Mushroom=130,Chicken=140,Corn=120,Pumpkin=130'],
+['Mushroom',priced(STYLES,100)+',Mushroom 65=120'],
+['Paneer',priced(STYLES,120)+',Paneer 65=140'],
+['Gobi',priced(STYLES,100)+',Gobi 65=110'],
+['Potato',priced(STYLES,100)+',Potato 65=110'],
+['Beef','Garlic Beef=160,Ginger Beef=160,Pepper Beef=160,Beef Manchurian=160'],
+['Chicken','Chilly Chicken=180,Garlic Chicken=180,Ginger Chicken=180,Pepper Chicken=180,Chicken Manchurian=180,Chicken 65=180,Chicken Lollipop=180,Lollipop Manchurian=190,Dilkey Chicken=180,Dragon Chicken=180'],
+['Indian Gravy','Dal Fry=80,Green Peas Masala=100,Gobi Masala=120,Paneer Butter Masala=160,Mushroom Masala=140,Aloo Gobi Masala=140,Mix Veg Masala=160,Kadai Paneer=160,Kadai Mushroom=140,Chicken Masala=180,Butter Chicken Masala=180,Kadai Chicken=180,Hyderabadi Chicken=180,Chettinad Chicken=180'],
+['Egg','Egg Masala=100,Egg Keema Masala=100,Bread Omelette=25,Egg Omelette=30,Half Boil=15,Full Boil=15,Boiled Egg=15,Egg Burji=40,Chicken Paneer Burji=80'],
+['Salads','Veg Salad=80,Chicken Salad=90,Fruit Salad=60'],
+['Breads','Kuboos=8,Chapathi=20,Butter Chapathi=25,Rumali=30,Chilly Parotta=100,Chicken Chilly Parotta=110'],
+['Tandoori','Quarter=120,Half=230,Full=450'],
+['Al Faham','Quarter=140,Half=270,Full=530'],
+['Fresh Juice','Apple=50,Banana=50,Chikku=50,Carrot=50,Grape=50,Lemon=20,Mosambi=50,Muskmelon=40,Orange=50,Papaya=40,Pineapple=50,Pomegranate=50,Watermelon=40,Mint Lime=30,Pineapple Lime=30,Grape Lime=30,Rose Milk=50,Lassi=40,Flavour Lassi=60'],
+['Mocktails','Mint Lime Mojito=50,Blue Crush=50,Green Apple Crush=50,Any Flavour=50'],
+['Shakes','Apple=70,'+priced(FLAVOURS,60)+',Papaya=50,Strawberry=60,Vanilla=60,Green Apple=60,Mango=60,Oreo=80,KitKat=80,Snickers=80,Dairy Milk=80'],
+['Ice Cream',priced('Apple,'+FLAVOURS+',Papaya,Strawberry,Vanilla,Green Apple,Mango',80)+',Oreo=100,KitKat=100,Snickers=100,Dairy Milk=100'],
+['Cold Beverages','Cold Boost=60,Cold Horlicks=60,Cold Coffee=60'],
+['Cold Beverages with Ice Cream','Cold Boost=80,Cold Horlicks=80,Cold Coffee=80'],
+// The card prints no prices for these, so they stay unavailable until a price is entered.
+['Extra Charge','Mayonnaise=0,Cheese=0,Veg Patty=0,Paneer Patty=0']];
 function cardDishes(){
- const out=[];
- for(const row of CARD.split('\n')){
-  const [c,list]=row.split(':'), add=(n,p)=>out.push({id:(c+' '+n).toLowerCase().replace(/[^a-z0-9]+/g,'-'),n,p:+p,c,on:true});
-  for(const item of list.split(',')){
-   const [n,price]=item.split('='), [a,b]=price.split('/');
-   if(n.includes('Rice/Noodles'))for(const k of ['Rice','Noodles'])add(n.replace('Rice/Noodles',k)+(c.includes('non-veg')?' (Non-veg)':''),a);
-   else if(c==='Soup'){add(n+' Soup'+(b?' (Veg)':''),a);if(b)add(n+' Soup (Non-veg)',b)}
-   else if(c==='Wrap and roll'){add(n+' Wrap',a);add(n+' Roll',b)}
-   else if(c==='Mushroom and paneer'){add(n==='65'?'Mushroom 65':n+' Mushroom',a);add(n==='65'?'Paneer 65':n+' Paneer',b)}
-   else if(c==='Gobi and potato')for(const k of ['Gobi','Potato'])add(n==='65'?k+' 65':n+' '+k,a);
-   else add(n,a)
-  }
- }
- return out
+ let o=0;
+ return CARD.flatMap(([c,list])=>list.split(',').map(item=>{const [n,p]=item.split('=');return{id:'gc-'+(c+' '+n).toLowerCase().replace(/[^a-z0-9]+/g,'-'),n,p:+p,c,on:+p>0,o:(o+=1000)}}))
 }
-$('import').onclick=async()=>{
- $('import').disabled=true;
- const todo=cardDishes().filter(d=>!menu.some(m=>m.id===d.id));let done=0;
- for(const d of todo){$('import').textContent=`Importing ${done+1} of ${todo.length}`;if(!await put('menu',d))break;done++}
- $('import').textContent=done<todo.length?'Import the rest':'Menu card imported';$('import').disabled=false
-};
+// Removes every earlier dish and loads the card. Runs once.
+function loadCard(){
+ try{
+  if(localStorage.getItem('menuVersion')===MENU_VERSION)return;
+  const fresh=cardDishes();
+  localStorage.setItem('menu',JSON.stringify(fresh));
+  localStorage.removeItem('menuQueue');
+  localStorage.setItem('menuReplace','1');
+  localStorage.setItem('menuVersion',MENU_VERSION);
+ }catch{say('Could not load the new menu. The storage may be full.')}
+}
 
 // ---- export and import
 const native=window.Capacitor?.isNativePlatform?.()?window.Capacitor.Plugins.CounterNative:null;
 $('export').onclick=async()=>{
- const data=JSON.stringify({app:'order-counter',version:1,menu:menu.map(({img,...m})=>m),orders}),name=`order-counter-${dayOf(Date.now())}.json`;
+ const data=JSON.stringify({app:'order-counter',version:1,menuVersion:MENU_VERSION,menu:menu.map(({img,...m})=>m),orders}),name=`order-counter-${dayOf(Date.now())}.json`;
  try{
   if(native)await native.saveFile({name,data});
   else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -318,9 +350,9 @@ $('file').onchange=async()=>{
   const d=JSON.parse(await f.text());
   if(d.app!=='order-counter')throw 0;
   incoming={
-   menu:d.menu.filter(m=>m.id&&m.n).map(m=>({id:text(m.id),n:text(m.n),p:num(m.p),c:text(m.c),on:m.on!==false})),
+   menu:(d.menuVersion===MENU_VERSION?d.menu:[]).filter(m=>m.id&&m.n).map(m=>({id:text(m.id),n:text(m.n),p:num(m.p),c:text(m.c),on:m.on!==false,o:num(m.o)})),
    orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),items:o.items.map(i=>({n:text(i.n),p:num(i.p),q:num(i.q)})),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts),online:!!o.online,note:text(o.note)}))};
-  $('confirmText').textContent=`Import ${incoming.orders.length} orders and ${incoming.menu.length} dishes? Matching records are replaced by the ones in the file.`;
+  $('confirmText').textContent=`Import ${incoming.orders.length} orders and ${incoming.menu.length} dishes? Matching records are replaced by the ones in the file.`+(d.menuVersion===MENU_VERSION?'':' The older menu in this file is skipped.');
   $('confirm').hidden=false;say()
  }catch{say('That file is not an Order Counter export.')}
 };
@@ -411,7 +443,7 @@ async function receiveOrder(key,v){
  if(phone.length!==10||!v.items)return false;
  // Prices come from this phone's menu, never from the customer's browser.
  const unknown=[];
- const items=Object.values(v.items).map(i=>{const m=menu.find(m=>cloudKey(m.id)===String(i.id));if(!m)unknown.push(text(i.n));return{n:m?m.n:text(i.n),p:m?m.p:num(i.p),q:Math.min(50,Math.max(1,Math.round(num(i.q))))}});
+ const items=Object.values(v.items).map(i=>{const m=menu.find(m=>cloudKey(m.id)===String(i.id));if(!m)unknown.push(text(i.n));return{n:m?label(m):text(i.n),p:m?m.p:num(i.p),q:Math.min(50,Math.max(1,Math.round(num(i.q))))}});
  const total=items.reduce((t,i)=>t+i.p*i.q,0),notes=[];
  if(total!==num(v.total))notes.push(`Customer was shown ${rs(num(v.total))}. Confirm the total.`);
  if(unknown.length)notes.push('Not on this menu: '+unknown.join(', '));
@@ -422,7 +454,7 @@ async function receiveOrder(key,v){
 const cloudKey=id=>String(id).replace(/[.#$\[\]\/]/g,'_');
 const hideOnline=()=>{arrived=0;$('online').hidden=true};
 $('onlineX').onclick=hideOnline;
-$('onlineView').onclick=()=>{hideOnline();$('date').value='';$('q').value='';$('filter').value='New Order';draw();show('orders')};
+$('onlineView').onclick=()=>{hideOnline();$('date').value='';$('q').value='';filter='New Order';draw();show('orders')};
 async function startCloud(){
  try{
   const {createCloud}=await import('./cloud.js');
@@ -446,10 +478,9 @@ $('publish').onclick=async()=>{
 };
 
 document.addEventListener('change',e=>{const{k,id}=e.target.dataset,o=orders.find(o=>o.id===id);if(k&&o)put('orders',{...o,[k]:e.target.value})});
-['find','findItem','q','filter','date','day'].forEach(i=>$(i).addEventListener('input',draw));
+['find','findItem','q','date','day'].forEach(i=>$(i).addEventListener('input',draw));
 $('allDates').onclick=()=>{$('date').value='';draw()};
-try{const v=localStorage.getItem('last-filter');if(v!==null&&[...$('filter').options].some(o=>o.value===v))$('filter').value=v}catch{}
-$('filter').addEventListener('change',()=>{try{localStorage.setItem('last-filter',$('filter').value)}catch{}});
+try{const v=localStorage.getItem('last-filter');if(v!==null&&document.querySelector(`[data-filter="${CSS.escape(v)}"]`))filter=v}catch{}
 $('key').innerHTML=[['off','Mark Out of Stock'],['edit','Edit'],['del','Remove']].map(([i,l])=>`<span>${ICON[i]}${l}</span>`).join('');
 $('day').value=dayOf(Date.now());show('new');draw();
 if('serviceWorker' in navigator&&!window.Capacitor)navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -459,5 +490,5 @@ if(db){
  const fail=()=>say('Could not load records. Reload the page.'),rows=s=>s.docs.map(d=>({...d.data(),id:d.id}));
  db.collection('menu').limit(1000).onSnapshot(s=>{menu=rows(s);say();draw()},fail);
  db.collection('orders').orderBy('ts','desc').limit(1000).onSnapshot(s=>{orders=rows(s);draw()},fail);
-}else{menu=local.get('menu');orders=local.get('orders');say('Records are saved on this device only.');draw();startCloud()}
+}else{loadCard();menu=local.get('menu');orders=local.get('orders');say('Records are saved on this device only.');draw();startCloud()}
 </script>

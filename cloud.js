@@ -4,7 +4,10 @@ import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured, keyOf } from
 const QUEUE = 'menuQueue';
 const read = () => { try { return JSON.parse(localStorage.getItem(QUEUE)) || {} } catch { return {} } };
 const write = q => { try { localStorage.setItem(QUEUE, JSON.stringify(q)) } catch {} };
-const publicDish = m => ({ n: m.n, p: m.p, c: m.c || 'Other', inStock: m.on !== false });
+// Dishes without a price stay off the customer page.
+const publicDish = m => m.p > 0 ? { n: m.n, p: m.p, c: m.c || 'Other', inStock: m.on !== false, o: m.o ?? 1e12 } : null;
+const replacing = () => { try { return !!localStorage.getItem('menuReplace') } catch { return false } };
+const replaced = () => { try { localStorage.removeItem('menuReplace') } catch {} };
 
 export function createCloud({ getMenu, onOrder, status }) {
   let api = null, database = null, auth = null, user = null, stopListening = null;
@@ -20,12 +23,13 @@ export function createCloud({ getMenu, onOrder, status }) {
       }).catch(() => status('The online menu was not updated. Check the database rules.', user));
     }
   }
-  const whole = () => Object.fromEntries(getMenu().map(m => [keyOf(m.id), publicDish(m)]));
+  const whole = () => Object.fromEntries(getMenu().filter(publicDish).map(m => [keyOf(m.id), publicDish(m)]));
+  async function publishAll() { await api.set(api.ref(database, MENU_PATH), whole()); write({}); replaced() }
 
   async function listen() {
     const menuRef = api.ref(database, MENU_PATH);
     try {
-      if (!(await api.get(menuRef)).exists() && getMenu().length) await api.set(menuRef, whole());
+      if (getMenu().length && (replacing() || !(await api.get(menuRef)).exists())) await publishAll();
     } catch { status('Could not reach the online menu. It will retry when you reopen the app.', user) }
     flush();
     stopListening = api.onChildAdded(api.ref(database, ORDERS_PATH), async snap => {
@@ -55,7 +59,7 @@ export function createCloud({ getMenu, onOrder, status }) {
     start,
     save: m => queue(m.id, publicDish(m)),
     remove: id => queue(id, null),
-    async publishAll() { await api.set(api.ref(database, MENU_PATH), whole()); write({}) },
+    publishAll,
     signIn: (email, password) => auth ? api.signInWithEmailAndPassword(auth, email, password) : Promise.reject(new Error('offline')),
     signOut: () => api.signOut(auth)
   };
