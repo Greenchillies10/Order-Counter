@@ -9,24 +9,60 @@
       ".write": "auth != null && auth.uid === 'PASTE_YOUR_ADMIN_UID'",
       "$order": {
         ".write": "!data.exists() && newData.exists()",
-        ".validate": "newData.hasChildren(['name','phone','location','payment','items','total','createdAt'])",
-        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
-        "phone": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{10}$/)" },
-        "location": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
-        "payment": { ".validate": "newData.val() === 'Cash' || newData.val() === 'UPI'" },
-        "total": { ".validate": "newData.isNumber()" },
-        "createdAt": { ".validate": "newData.val() === now" },
+        ".validate": "newData.child('orderType').val() === 'dine-in' ? newData.hasChildren(['tableNumber','persons','items','total','timestamp']) : newData.hasChildren(['name','phone','location','payment','items','total','createdAt'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+        },
+        "phone": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{10}$/)"
+        },
+        "location": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
+        },
+        "payment": {
+          ".validate": "newData.val() === 'Cash' || newData.val() === 'UPI'"
+        },
+        "total": {
+          ".validate": "newData.isNumber()"
+        },
+        "createdAt": {
+          ".validate": "newData.val() === now"
+        },
         "items": {
           "$i": {
             ".validate": "newData.hasChildren(['id','n','p','q'])",
-            "id": { ".validate": "newData.isString() && newData.val().length <= 120" },
-            "n": { ".validate": "newData.isString() && newData.val().length <= 100" },
-            "p": { ".validate": "newData.isNumber()" },
-            "q": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50" },
-            "$other": { ".validate": false }
+            "id": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "n": {
+              ".validate": "newData.isString() && newData.val().length <= 100"
+            },
+            "p": {
+              ".validate": "newData.isNumber()"
+            },
+            "q": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50"
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         },
-        "$other": { ".validate": false }
+        "orderType": {
+          ".validate": "newData.val() === 'online' || newData.val() === 'dine-in'"
+        },
+        "tableNumber": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
+        },
+        "persons": {
+          ".validate": "newData.val() === '1' || newData.val() === '2' || newData.val() === '3' || newData.val() === '4+'"
+        },
+        "timestamp": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     }
   }

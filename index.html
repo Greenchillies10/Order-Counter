@@ -38,17 +38,18 @@ button,input,select{min-height:44px}button:disabled{opacity:.5}
 #call{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:600px;margin:auto;display:flex;gap:8px;background:var(--card);border:2px solid var(--leaf);border-radius:10px;padding:10px;box-shadow:0 4px 18px #0004}#call .go{flex:1}
 #online{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top,0px));max-width:600px;margin:auto;z-index:2;display:flex;gap:8px;background:var(--card);border:2px solid var(--gold);border-radius:10px;padding:10px;box-shadow:0 4px 18px #0004}#online .go{flex:1}
 .pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.pills button{border-radius:22px;padding:6px 14px;font-size:.9rem}.pills .on{background:var(--leaf);color:var(--on);border-color:var(--leaf)}.Preparing{border-top-color:#2f6fb3}input[readonly]{opacity:.6}select:disabled{opacity:.6}
+.cat.ch{display:flex;align-items:center;gap:6px}.cat.ch>span{flex:1;min-width:0;overflow-wrap:anywhere}.cat.ch input{flex:1;min-width:0;margin:0}.empty{border-top:5px solid var(--line)}.occupied{border-top:5px solid var(--gold)}.badge{border:1px solid var(--line);border-radius:20px;padding:2px 10px;font-weight:600;font-size:.9rem}.occupied .badge{background:var(--gold);border-color:var(--gold);color:#17261c}.sub{font-weight:800;margin-top:10px}button.mini{min-height:36px;padding:2px 10px;margin-left:8px}
 .switch{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600}.switch input{width:28px;height:28px;min-height:0;margin:0;flex:none}
 @media(max-width:600px){
 main{padding:10px}
-nav{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}nav button{padding:8px 0;font-size:.8rem}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:8px 0;font-size:.8rem}
 .box{padding:12px}.cols{grid-template-columns:minmax(0,1fr);gap:0}
 .row input,.row select{flex:1 1 140px}
 }
 </style>
 <main>
 <h1>Order Counter</h1>
-<nav><button data-tab="new">New order</button><button data-tab="orders">Orders</button><button data-tab="menu">Menu</button><button data-tab="reports">Reports</button><button data-tab="settings">Settings</button></nav>
+<nav><button data-tab="new">New order</button><button data-tab="orders">Online Orders</button><button data-tab="dine">Dine-In</button><button data-tab="menu">Menu</button><button data-tab="reports">Reports</button><button data-tab="settings">Settings</button></nav>
 <div id="msg" role="status">Loading…</div>
 
 <section id="new" class="cols">
@@ -71,6 +72,8 @@ nav{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}nav button{padding:
   <div class="row" style="margin-top:8px"><input id="q" type="tel" placeholder="Search by phone number"></div></div>
  <div id="list"></div>
 </section>
+
+<section id="dine" hidden><div id="tables"></div></section>
 
 <section id="menu" hidden>
  <div class="box"><h2 id="formTitle">Add a dish</h2><input id="dish" placeholder="Dish name"><input id="price" type="number" min="1" placeholder="Price (₹)"><select id="cat" aria-label="Category"></select><input id="newCat" placeholder="New category name" aria-label="New category name" hidden><div class="row"><button class="go" id="save">Save dish</button><button id="clear">Clear</button></div></div>
@@ -95,7 +98,7 @@ const rs=n=>'₹'+Number(n).toLocaleString('en-IN'), dayOf=t=>new Date(t).toLoca
 const STAT=['New Order','Preparing','Delivered','Cancelled'], PAY=['Cash','UPI'];
 // Orders saved as Out for Delivery count as New Order.
 const statusOf=o=>STAT.includes(o.status)?o.status:'New Order';
-let menu=[],orders=[],cart={},editing=null,editId=null,held=[],filter='',auto={name:'',addr:''},db=null,cloud=null;
+let menu=[],orders=[],cart={},editing=null,editId=null,table=null,held=[],filter='',auto={name:'',addr:''},db=null,cloud=null;
 const cat=m=>m.c||'Other';
 const say=t=>$('msg').textContent=t||'';
 const local={get:k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch{return[]}}};
@@ -127,7 +130,32 @@ const inOrder=()=>[...menu].sort((a,b)=>(a.o??Infinity)-(b.o??Infinity));
 const categories=()=>[...new Set(inOrder().map(cat))];
 // "Chicken" appears in several categories, so repeated names carry their category.
 const label=m=>menu.filter(x=>x.n===m.n).length>1?`${m.n} (${cat(m)})`:m.n;
-const list=(dishes,cell)=>categories().map(c=>{const rows=dishes.filter(m=>cat(m)===c).sort((a,b)=>(a.o??Infinity)-(b.o??Infinity));return rows.length?`<div class="cat">${esc(c)}</div>`+rows.map(m=>`<div class="dish"><span class="dn">${esc(m.n)}${m.on?'':'<small>Out of Stock</small>'}</span><span class="pr">${m.p>0?rs(m.p):'No price'}</span>${cell(m)}</div>`).join(''):''}).join('');
+const catHead=c=>`<div class="cat">${esc(c)}${catOff(c)?' <small>Unavailable</small>':''}</div>`;
+const catOff=c=>{const d=menu.filter(m=>cat(m)===c);return d.length>0&&d.every(m=>m.coff)};
+const list=(dishes,cell,head=catHead)=>categories().map(c=>{const rows=dishes.filter(m=>cat(m)===c).sort((a,b)=>(a.o??Infinity)-(b.o??Infinity));return rows.length?head(c)+rows.map(m=>`<div class="dish"><span class="dn">${esc(m.n)}${m.coff?'<small>Category unavailable</small>':m.on?'':'<small>Out of Stock</small>'}</span><span class="pr">${m.p>0?rs(m.p):'No price'}</span>${cell(m)}</div>`).join(''):''}).join('');
+let renaming=null,renameText='';
+const menuHead=c=>renaming===c
+ ?`<div class="cat ch"><input id="catName" aria-label="Category name" value="${esc(renameText)}">${btn('catSave',c,'Save','class="go"')}${btn('catCancel',c,'Cancel')}</div>`
+ :`<div class="cat ch"><span>${esc(c)}${catOff(c)?'<small>Unavailable</small>':''}</span>${ic('catToggle',c,catOff(c)?'on':'off',catOff(c)?'Mark category Available':'Mark category Unavailable')}${ic('catEdit',c,'edit','Edit category name')}${ic('catDel',c,'del','Delete category')}</div>`;
+document.addEventListener('input',e=>{if(e.target.id==='catName')renameText=e.target.value});
+async function updateCategory(c,change){for(const m of menu.filter(x=>cat(x)===c))if(!await put('menu',{...m,...change}))return false;return true}
+async function categoryAction(act,c,sure){
+ if(act==='catToggle')await updateCategory(c,{coff:!catOff(c)});
+ if(act==='catEdit'){renaming=c;renameText=c;draw();$('catName').focus()}
+ if(act==='catCancel'){renaming=null;draw()}
+ if(act==='catSave'){
+  const n=renameText.trim();
+  if(!n)return say('Enter a category name.');
+  if(categories().some(x=>x!==c&&x.toLowerCase()===n.toLowerCase()))return say('Another category already has that name.');
+  renaming=null;
+  if(n===c)return draw();
+  await updateCategory(c,{c:n})
+ }
+ if(act==='catDel'){
+  const dishes=menu.filter(m=>cat(m)===c);
+  if(sure(`Delete ${dishes.length}?`))for(const m of dishes)if(!await remove('menu',m.id))break
+ }
+}
 function drawCats(pick=$('cat').value){
  const all=categories();
  $('cat').innerHTML='<option value="">Choose a category</option>'+all.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')+'<option value="+">+ New category</option>';
@@ -152,12 +180,12 @@ function draw(){
  drawCats();
  const empty='<small>No dishes yet. Add them under Menu.</small>';
  const none=menu.length?'<small>No matching dish.</small>':empty;
- $('pick').innerHTML=found.length?list(found,m=>m.on?btn('add',m.id,'Add'):''):none;
- $('items').innerHTML=shown.length?list(shown,m=>ic('toggle',m.id,m.on?'off':'on',m.on?'Mark Out of Stock':'Mark In Stock')+ic('edit',m.id,'edit','Edit')+ic('del',m.id,'del','Remove')):none;
+ $('pick').innerHTML=found.length?list(found,m=>m.on&&!m.coff?btn('add',m.id,'Add'):''):none;
+ $('items').innerHTML=shown.length?list(shown,m=>ic('toggle',m.id,m.on?'off':'on',m.on?'Mark Out of Stock':'Mark In Stock')+ic('edit',m.id,'edit','Edit')+ic('del',m.id,'del','Remove'),menuHead):none;
 
  const q=$('q').value.replace(/\D/g,''),d=$('date').value,fl=filter;
  document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('on',b.dataset.filter===filter));
- const rows=orders.filter(o=>o.phone.replace(/\D/g,'').includes(q)&&(!d||dayOf(o.ts)===d)&&(!fl||(fl==='pending'?o.paid==='Pending'&&statusOf(o)!=='Cancelled':statusOf(o)===fl))).sort((a,b)=>b.ts-a.ts);
+ const rows=orders.filter(o=>o.orderType!=='dine-in'&&o.phone.replace(/\D/g,'').includes(q)&&(!d||dayOf(o.ts)===d)&&(!fl||(fl==='pending'?o.paid==='Pending'&&statusOf(o)!=='Cancelled':statusOf(o)===fl))).sort((a,b)=>b.ts-a.ts);
  $('list').innerHTML=rows.map(o=>`<div class="box ticket ${statusOf(o).split(' ')[0]}">
  <div class="head"><h2><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></h2>${ic('delOrder',o.id,'del','Delete order')}</div><small>${new Date(o.ts).toLocaleString('en-IN')}${o.online?' · Online order':''}</small>${o.note?`<div class="danger">${esc(o.note)}</div>`:''}<div><b>${esc(o.addr)}</b></div>${o.name?`<small>${esc(o.name)}</small>`:''}
  ${o.items.map(i=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${rs(i.p*i.q)}</span></div>`).join('')}
@@ -166,10 +194,11 @@ function draw(){
  <label>Status<select data-k="status" data-id="${esc(o.id)}">${opts(STAT,statusOf(o))}</select></label>
  <div class="row"><select aria-label="Payment method" data-k="method" data-id="${esc(o.id)}">${opts(PAY.includes(o.method)?PAY:[...PAY,o.method],o.method)}</select><select aria-label="Payment status" data-k="paid" data-id="${esc(o.id)}">${opts(['Pending','Paid'],o.paid)}</select></div></div>`).join('')||'<small>No orders match.</small>';
 
- const day=orders.filter(o=>statusOf(o)!=='Cancelled'&&dayOf(o.ts)===$('day').value),sum=a=>a.reduce((s,o)=>s+o.total,0);
+ // A table's bill counts once it is paid, on the day it was paid.
+ const day=orders.filter(o=>statusOf(o)!=='Cancelled'&&(o.orderType!=='dine-in'||o.closedAt)&&dayOf(o.closedAt||o.ts)===$('day').value),sum=a=>a.reduce((s,o)=>s+o.total,0);
  $('stats').innerHTML=[['Total Orders',day.length],['Total Amount',rs(sum(day))],['Pending Payment',rs(sum(day.filter(o=>o.paid==='Pending')))]].map(([a,b])=>`<div class="line"><span>${a}</span><b>${b}</b></div>`).join('');
  $('names').innerHTML=[...new Set(orders.map(o=>o.name).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('');
- drawCart()
+ drawTables();drawCart()
 }
 
 // ---- customer details
@@ -192,28 +221,71 @@ $('phone').addEventListener('input',phoneChanged);
 // Stops the keyboard closing before the tap on a suggestion lands.
 $('suggest').addEventListener('mousedown',e=>e.preventDefault());
 
+// ---- dine-in tables
+const TABLES=Array.from({length:10},(_,i)=>i+1);
+const openTable=n=>orders.find(o=>o.orderType==='dine-in'&&o.tableNumber===n&&!o.closedAt);
+const sumItems=a=>a.reduce((t,i)=>t+i.p*i.q,0);
+const time=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
+function addToTable(n,items,{persons='1',ts=Date.now(),key}={}){
+ const t=openTable(n),keys=key?[key]:[];
+ if(t)return put('orders',{...t,extras:[...(t.extras||[]),{ts,items}],total:t.total+sumItems(items),kitchen:'Preparing',keys:[...(t.keys||[]),...keys]});
+ return put('orders',{id:key||crypto.randomUUID(),orderType:'dine-in',tableNumber:n,persons,ts,items,extras:[],total:sumItems(items),kitchen:'Preparing',paid:'Pending',method:'',status:'New Order',phone:'',name:'',addr:'',keys})
+}
+function drawTables(){
+ $('tables').innerHTML=TABLES.map(n=>{
+  const t=openTable(n),title=`Table ${n}`;
+  if(!t)return `<div class="box empty"><div class="head"><h2>${title}</h2><span class="badge">Empty</span></div>${btn('tableAdd',n,'Add order','class="wide"')}</div>`;
+  const lines=(items,b)=>items.map((i,k)=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${rs(i.p*i.q)}${btn('tableLess',n,'−',`class="mini" data-b="${b}" data-i="${k}" aria-label="Remove one ${esc(i.n)}"`)}</span></div>`).join('');
+  const extras=(t.extras||[]).map((x,b)=>x.items.length?`<small>Ordered at ${time(x.ts)}</small>${lines(x.items,b)}`:'').join('');
+  return `<div class="box occupied"><div class="head"><h2>${title}</h2><span class="badge">Occupied</span></div>
+  <small>First order at ${time(t.ts)}${dayOf(t.ts)!==dayOf(Date.now())?' on '+new Date(t.ts).toLocaleDateString('en-IN'):''}</small>
+  <label>Number of persons<select data-k="persons" data-id="${esc(t.id)}">${opts(['1','2','3','4+'],t.persons)}</select></label>
+  <label>Kitchen status<select data-k="kitchen" data-id="${esc(t.id)}">${opts(['Preparing','Served'],t.kitchen)}</select></label>
+  <div class="sub">Initial Order</div>${lines(t.items,-1)}
+  ${extras?'<div class="sub">Additional</div>'+extras:''}
+  <div class="mark sum"><span>Grand Total</span><span>${rs(t.total)}</span></div>
+  ${btn('tableAdd',n,'Add dishes','class="wide"')}
+  <div><b>Bill: Unpaid</b></div><div class="row">${btn('payCash',n,'Paid — Cash','class="go"')}${btn('payUPI',n,'Paid — UPI','class="go"')}${btn('tableClear',n,'Clear without bill')}</div></div>`
+ }).join('')
+}
+async function tableAction(act,n,b,sure){
+ if(act==='tableAdd'){const i=held.findIndex(h=>h.table===n);return table===n?show('new'):startWith(i>=0?held.splice(i,1)[0]:{...BLANK(),table:n})}
+ const t=openTable(n);if(!t||!sure())return;
+ if(act==='payCash'||act==='payUPI'){const method=act==='payCash'?'Cash':'UPI';if(await put('orders',{...t,paid:'Paid',method,status:'Delivered',closedAt:Date.now()}))say(`Table ${n}: ${rs(t.total)} paid by ${method}.`)}
+ if(act==='tableClear')await put('orders',{...t,status:'Cancelled',closedAt:Date.now()});
+ if(act==='tableLess'){
+  const batch=+b.dataset.b,copy=structuredClone(t),items=batch<0?copy.items:copy.extras[batch].items,i=+b.dataset.i;
+  if(!items[i])return;
+  if(--items[i].q<1)items.splice(i,1);
+  copy.total=sumItems([copy,...copy.extras].flatMap(x=>x.items));
+  if(!copy.total){copy.status='Cancelled';copy.closedAt=Date.now()}
+  await put('orders',copy)
+ }
+}
+
 // ---- order form: new orders, edits and held drafts
-const snapshot=()=>({editId,cart,auto,phone:$('phone').value,name:$('name').value,addr:$('addr').value,method:$('method').value,paid:$('paid').value});
-const BLANK=()=>({editId:null,cart:{},auto:{name:'',addr:''},phone:'',name:'',addr:'',method:'Cash',paid:'Pending'});
-const hasDraft=()=>!!(editId||Object.keys(cart).length||$('phone').value||$('name').value||$('addr').value);
+const snapshot=()=>({editId,table,cart,auto,phone:$('phone').value,name:$('name').value,addr:$('addr').value,method:$('method').value,paid:$('paid').value});
+const BLANK=()=>({editId:null,table:null,cart:{},auto:{name:'',addr:''},phone:'',name:'',addr:'',method:'Cash',paid:'Pending'});
+const hasDraft=()=>!!(editId||table||Object.keys(cart).length||$('phone').value||$('name').value||$('addr').value);
 function load(s){
- ({editId,cart,auto}=s);
+ ({editId,table,cart,auto}=s);
  for(const k of ['phone','name','addr','paid'])$(k).value=s[k];
  $('method').innerHTML=opts(PAY.includes(s.method)?PAY:[...PAY,s.method],s.method);
  $('suggest').innerHTML='';
  for(const k of ['phone','name','addr'])$(k).readOnly=!!editId;
  $('method').disabled=$('paid').disabled=!!editId;
- $('recent').hidden=!native||!!editId;
- $('orderTitle').textContent=editId?'Edit order: add or remove dishes':'Order';$('place').textContent=editId?'Save changes':'Place order';$('cancelEdit').hidden=!editId;
+ $('recent').hidden=!native||!!editId||!!table;
+ for(const k of ['phone','name','addr','method','paid'])$(k).hidden=!!table;
+ $('orderTitle').textContent=table?`Table ${table}: add dishes`:editId?'Edit order: add or remove dishes':'Order';$('place').textContent=table?`Add to Table ${table}`:editId?'Save changes':'Place order';$('cancelEdit').hidden=!editId&&!table;
  const last=held.at(-1);
  $('resume').hidden=!last;
- if(last)$('resume').textContent=`Resume held ${last.editId?'edit':'order'}${last.phone?' for '+last.phone:''}`;
+ if(last)$('resume').textContent=last.table?`Resume Table ${last.table}`:`Resume held ${last.editId?'edit':'order'}${last.phone?' for '+last.phone:''}`;
  drawCart()
 }
 function startWith(next){if(hasDraft())held.push(snapshot());load(next);say();show('new');scrollTo(0,0)}
 const finish=()=>load(held.pop()||BLANK());
 $('resume').onclick=()=>{const s=held.pop();if(hasDraft())held.unshift(snapshot());load(s)};
-$('cancelEdit').onclick=()=>{finish();show('orders')};
+$('cancelEdit').onclick=()=>{const to=table?'dine':'orders';finish();show(to)};
 function editOrder(o){
  if(editId===o.id)return show('new');
  const i=held.findIndex(h=>h.editId===o.id);
@@ -222,13 +294,19 @@ function editOrder(o){
 }
 $('place').onclick=async()=>{
  const phone=$('phone').value,name=$('name').value.trim(),addr=$('addr').value.trim(),items=Object.values(cart);
+ if(table){
+  if(!items.length)return say('Add at least one dish.');
+  $('place').disabled=true;
+  if(await addToTable(table,items)){finish();show('dine')}
+  return $('place').disabled=false
+ }
  const old=orders.find(o=>o.id===editId);
  if(editId&&!old)return say('That order was deleted. Tap Cancel edit.');
  if(!editId&&!/^\d{10}$/.test(phone))return say('The phone number must be exactly 10 digits.');
  if(!editId&&!addr)return say('Add a delivery location.');
  if(!items.length)return say('Add at least one dish.');
  $('place').disabled=true;
- const order=old?{...old,items,total:cartTotal()}:{id:crypto.randomUUID(),status:'New Order',ts:Date.now(),phone,name,addr,items,total:cartTotal(),method:$('method').value,paid:$('paid').value};
+ const order=old?{...old,items,total:cartTotal()}:{id:crypto.randomUUID(),orderType:'online',status:'New Order',ts:Date.now(),phone,name,addr,items,total:cartTotal(),method:$('method').value,paid:$('paid').value};
  if(await put('orders',order)){finish();show('orders')}
  $('place').disabled=false
 };
@@ -242,7 +320,9 @@ document.addEventListener('click',async e=>{
  if(b.dataset.filter!==undefined){filter=b.dataset.filter;try{localStorage.setItem('last-filter',filter)}catch{}return draw()}
  const {act,id}=b.dataset,m=menu.find(x=>x.id===id),o=orders.find(x=>x.id===id);
  // Deleting takes a second tap on the same button.
- const sure=()=>{if(b.dataset.sure)return true;b.dataset.sure=1;const was=b.innerHTML;b.textContent='Sure?';b.classList.add('danger');setTimeout(()=>{delete b.dataset.sure;b.innerHTML=was;b.classList.remove('danger')},3000);return false};
+ const sure=(ask='Sure?')=>{if(b.dataset.sure)return true;b.dataset.sure=1;const was=b.innerHTML;b.textContent=ask;b.classList.remove('ic');b.classList.add('danger');setTimeout(()=>{delete b.dataset.sure;b.innerHTML=was;b.classList.remove('danger');if(was.startsWith('<svg'))b.classList.add('ic')},3000);return false};
+ if(act?.startsWith('cat'))return categoryAction(act,id,sure);
+ if(act?.startsWith('table')||act?.startsWith('pay'))return tableAction(act,+id,b,sure);
  if(act==='add'&&m)addDish(m);
  if(act==='more'){cart[id].q++;drawCart()}
  if(act==='less'){if(--cart[id].q<1)delete cart[id];drawCart()}
@@ -265,7 +345,7 @@ $('save').onclick=async()=>{
  let o=old&&cat(old)===c?old.o:undefined;
  if(o===undefined){const all=inOrder(),last=all.filter(m=>cat(m)===c).at(-1);if(last){const next=all[all.indexOf(last)+1];o=next?.o!==undefined?(last.o+next.o)/2:(last.o||0)+1000}else o=Math.max(0,...all.map(m=>m.o||0))+1000}
  $('save').disabled=true;
- if(await put('menu',{id:old?.id||crypto.randomUUID(),n,p,c,o,on:old?(old.p>0?old.on:true):true}))resetDish();
+ if(await put('menu',{id:old?.id||crypto.randomUUID(),n,p,c,o,on:old?(old.p>0?old.on:true):true,coff:catOff(c)}))resetDish();
  $('save').disabled=false
 };
 $('clear').onclick=resetDish;
@@ -319,16 +399,13 @@ function cardDishes(){
  let o=0;
  return CARD.flatMap(([c,list])=>list.split(',').map(item=>{const [n,p]=item.split('=');return{id:'gc-'+(c+' '+n).toLowerCase().replace(/[^a-z0-9]+/g,'-'),n,p:+p,c,on:+p>0,o:(o+=1000)}}))
 }
-// Removes every earlier dish and loads the card. Runs once.
+// The printed card is only used to fill an empty app. An existing menu is never replaced.
 function loadCard(){
  try{
   if(localStorage.getItem('menuVersion')===MENU_VERSION)return;
-  const fresh=cardDishes();
-  localStorage.setItem('menu',JSON.stringify(fresh));
-  localStorage.removeItem('menuQueue');
-  localStorage.setItem('menuReplace','1');
+  if(!local.get('menu').length){localStorage.setItem('menu',JSON.stringify(cardDishes()));localStorage.setItem('menuSeeded','1')}
   localStorage.setItem('menuVersion',MENU_VERSION);
- }catch{say('Could not load the new menu. The storage may be full.')}
+ }catch{say('Could not load the menu. The storage may be full.')}
 }
 
 // ---- export and import
@@ -343,6 +420,7 @@ $('export').onclick=async()=>{
 };
 let incoming=null;
 const text=v=>String(v??''), num=v=>Number.isFinite(+v)?+v:0;
+const cleanItems=a=>(a||[]).map(i=>({n:text(i.n),p:num(i.p),q:num(i.q)}));
 $('importData').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
  const f=$('file').files[0];$('file').value='';if(!f)return;
@@ -350,8 +428,8 @@ $('file').onchange=async()=>{
   const d=JSON.parse(await f.text());
   if(d.app!=='order-counter')throw 0;
   incoming={
-   menu:(d.menuVersion===MENU_VERSION?d.menu:[]).filter(m=>m.id&&m.n).map(m=>({id:text(m.id),n:text(m.n),p:num(m.p),c:text(m.c),on:m.on!==false,o:num(m.o)})),
-   orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),items:o.items.map(i=>({n:text(i.n),p:num(i.p),q:num(i.q)})),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts),online:!!o.online,note:text(o.note)}))};
+   menu:(d.menuVersion===MENU_VERSION?d.menu:[]).filter(m=>m.id&&m.n).map(m=>({id:text(m.id),n:text(m.n),p:num(m.p),c:text(m.c),on:m.on!==false,o:num(m.o),coff:!!m.coff})),
+   orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),items:cleanItems(o.items),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts),online:!!o.online,note:text(o.note),...(o.orderType==='dine-in'?{orderType:'dine-in',tableNumber:num(o.tableNumber),persons:text(o.persons),kitchen:text(o.kitchen),extras:(o.extras||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items)})),keys:(o.keys||[]).map(text),...(o.closedAt?{closedAt:num(o.closedAt)}:{})}:{orderType:'online'})}))};
   $('confirmText').textContent=`Import ${incoming.orders.length} orders and ${incoming.menu.length} dishes? Matching records are replaced by the ones in the file.`+(d.menuVersion===MENU_VERSION?'':' The older menu in this file is skipped.');
   $('confirm').hidden=false;say()
  }catch{say('That file is not an Order Counter export.')}
@@ -381,9 +459,9 @@ function offer(raw){
  $('call').hidden=false
 }
 function newOrderFor(p){
- if(!editId&&$('phone').value===p)return show('new');
+ if(!editId&&!table&&$('phone').value===p)return show('new');
  // Anything already typed is held, never overwritten.
- if(!editId&&!hasDraft()){usePhone(p);return show('new')}
+ if(!hasDraft()){usePhone(p);return show('new')}
  startWith(BLANK());usePhone(p)
 }
 $('callUse').onclick=()=>{$('call').hidden=true;newOrderFor(callNumber)};
@@ -436,29 +514,49 @@ function chime(){
   [0,.25,.5].forEach((t,i)=>{const o=audio.createOscillator(),g=audio.createGain(),at=audio.currentTime+t;o.frequency.value=[880,1175,1568][i];g.gain.setValueAtTime(.4,at);g.gain.exponentialRampToValueAtTime(.001,at+.22);o.connect(g).connect(audio.destination);o.start(at);o.stop(at+.23)})
  }catch{}
 }
-let arrived=0;
+let arrived=0,arrivedAt='';
+function announce(text,where){arrived++;arrivedAt=where;$('onlineView').textContent=arrived>1?`${arrived} new orders. View`:`${text}. View`;$('online').hidden=false;chime()}
 async function receiveOrder(key,v){
- if(orders.some(o=>o.id===key))return true;
- const phone=tenDigits(v?.phone||'');
- if(phone.length!==10||!v.items)return false;
+ if(orders.some(o=>o.id===key||o.keys?.includes(key)))return true;
+ if(!v?.items)return false;
  // Prices come from this phone's menu, never from the customer's browser.
  const unknown=[];
  const items=Object.values(v.items).map(i=>{const m=menu.find(m=>cloudKey(m.id)===String(i.id));if(!m)unknown.push(text(i.n));return{n:m?label(m):text(i.n),p:m?m.p:num(i.p),q:Math.min(50,Math.max(1,Math.round(num(i.q))))}});
- const total=items.reduce((t,i)=>t+i.p*i.q,0),notes=[];
+ const total=sumItems(items),ts=num(v.timestamp||v.createdAt)||Date.now();
+ if(v.orderType==='dine-in'){
+  const n=num(v.tableNumber);
+  if(!TABLES.includes(n))return false;
+  const more=!!openTable(n);
+  const ok=await addToTable(n,items,{persons:['1','2','3','4+'].includes(v.persons)?v.persons:'1',ts,key});
+  if(ok)announce(`Table ${n}: ${more?'more dishes':'new order'}, ${rs(total)}`,'dine');
+  return ok
+ }
+ const phone=tenDigits(v.phone||'');
+ if(phone.length!==10)return false;
+ const notes=[];
  if(total!==num(v.total))notes.push(`Customer was shown ${rs(num(v.total))}. Confirm the total.`);
  if(unknown.length)notes.push('Not on this menu: '+unknown.join(', '));
- const ok=await put('orders',{id:key,phone,name:text(v.name).slice(0,60),addr:text(v.location).slice(0,200),items,total,method:v.payment==='UPI'?'UPI':'Cash',paid:'Pending',status:'New Order',ts:num(v.createdAt)||Date.now(),online:true,note:notes.join(' ')});
- if(ok){arrived++;$('onlineView').textContent=arrived>1?`${arrived} new online orders. View`:`New online order: ${text(v.name).slice(0,30)}, ${rs(total)}. View`;$('online').hidden=false;chime()}
+ const ok=await put('orders',{id:key,orderType:'online',phone,name:text(v.name).slice(0,60),addr:text(v.location).slice(0,200),items,total,method:v.payment==='UPI'?'UPI':'Cash',paid:'Pending',status:'New Order',ts,online:true,note:notes.join(' ')});
+ if(ok)announce(`New online order: ${text(v.name).slice(0,30)}, ${rs(total)}`,'orders');
  return ok
+}
+// A fresh install takes the menu that is already online, so reinstalling never overwrites it.
+function adoptMenu(remote,pending){
+ const next=new Map(Object.entries(remote).map(([id,d])=>[id,{id,n:text(d.n),p:num(d.p),c:text(d.c),o:num(d.o),on:(d.on??d.inStock)!==false,coff:!!d.catOff}]));
+ for(const d of cardDishes())if(!(d.p>0)&&!next.has(d.id))next.set(d.id,d);
+ for(const m of menu)if(cloudKey(m.id) in pending)next.set(cloudKey(m.id),m);
+ for(const[id,v]of Object.entries(pending))if(v===null)next.delete(id);
+ const merged=[...next.values()];
+ localStorage.setItem('menu',JSON.stringify(merged));menu=merged;draw()
 }
 const cloudKey=id=>String(id).replace(/[.#$\[\]\/]/g,'_');
 const hideOnline=()=>{arrived=0;$('online').hidden=true};
 $('onlineX').onclick=hideOnline;
-$('onlineView').onclick=()=>{hideOnline();$('date').value='';$('q').value='';filter='New Order';draw();show('orders')};
+$('onlineView').onclick=()=>{hideOnline();if(arrivedAt==='dine')return show('dine');$('date').value='';$('q').value='';filter='New Order';draw();show('orders')};
 async function startCloud(){
  try{
   const {createCloud}=await import('./cloud.js');
-  cloud=createCloud({getMenu:()=>menu,onOrder:receiveOrder,status:(note,user)=>{
+  cloud=createCloud({getMenu:()=>menu,onAdopt:adoptMenu,onOrder:receiveOrder,status:(note,user)=>{
    $('cloudNote').textContent=note;
    $('signIn').hidden=!!user||!/^Sign in/.test(note);$('signedIn').hidden=!user
   }});

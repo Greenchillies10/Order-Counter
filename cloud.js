@@ -5,11 +5,11 @@ const QUEUE = 'menuQueue';
 const read = () => { try { return JSON.parse(localStorage.getItem(QUEUE)) || {} } catch { return {} } };
 const write = q => { try { localStorage.setItem(QUEUE, JSON.stringify(q)) } catch {} };
 // Dishes without a price stay off the customer page.
-const publicDish = m => m.p > 0 ? { n: m.n, p: m.p, c: m.c || 'Other', inStock: m.on !== false, o: m.o ?? 1e12 } : null;
+const publicDish = m => m.p > 0 ? { n: m.n, p: m.p, c: m.c || 'Other', o: m.o ?? 1e12, on: m.on !== false, catOff: !!m.coff, inStock: m.on !== false && !m.coff } : null;
 const replacing = () => { try { return !!localStorage.getItem('menuReplace') } catch { return false } };
 const replaced = () => { try { localStorage.removeItem('menuReplace') } catch {} };
 
-export function createCloud({ getMenu, onOrder, status }) {
+export function createCloud({ getMenu, onAdopt, onOrder, status }) {
   let api = null, database = null, auth = null, user = null, stopListening = null;
 
   // Menu changes wait here until the server confirms them, so none are lost while offline.
@@ -29,7 +29,10 @@ export function createCloud({ getMenu, onOrder, status }) {
   async function listen() {
     const menuRef = api.ref(database, MENU_PATH);
     try {
-      if (getMenu().length && (replacing() || !(await api.get(menuRef)).exists())) await publishAll();
+      const remote = (await api.get(menuRef)).val();
+      if (remote && localStorage.getItem('menuSeeded')) onAdopt(remote, read());
+      localStorage.removeItem('menuSeeded');
+      if (getMenu().length && (replacing() || !remote)) await publishAll();
     } catch { status('Could not reach the online menu. It will retry when you reopen the app.', user) }
     flush();
     stopListening = api.onChildAdded(api.ref(database, ORDERS_PATH), async snap => {
