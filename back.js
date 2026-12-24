@@ -21,6 +21,7 @@ if (App) {
   };
   App.addListener('backButton', () => {
     if (dialog.open) return dialog.close();
+    if (window.editGuard?.()) return;
     const menu = document.querySelector('details.more[open]');
     if (menu) return menu.removeAttribute('open');
     const sheet = document.getElementById('sheet');

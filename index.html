@@ -53,7 +53,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 .find{display:flex;gap:6px;margin-bottom:6px}.find input{flex:1;min-width:0;margin:0}.find button{width:44px;padding:0;flex:none}
 .acc>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-height:44px}.acc>summary::before{content:'▶';color:var(--leaf)}.acc[open]>summary::before{content:'▼'}
 .acc>summary h2{flex:1;min-width:0;margin:0}.acc>summary .badge{font-size:.75rem;text-align:right;max-width:45%}.acc[open]>summary{margin-bottom:8px}
-.lock{display:flex;gap:6px;margin-bottom:10px}.lock input{flex:1;min-width:0;margin:0}.times label{flex:1;min-width:0;white-space:nowrap}#settings hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+.lock{display:flex;gap:6px;margin-bottom:10px}.lock input{flex:1;min-width:0;margin:0}.rep{border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px}.rep summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;min-height:32px}.sun label{flex:0 1 36%;align-self:center;font-size:.85rem;white-space:normal}.times label{flex:1 1 100%;min-width:0;white-space:nowrap}#settings hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .join{margin-bottom:8px}.join>summary{cursor:pointer;list-style:none;text-align:center;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:10px;font-weight:600}.join .row{margin-top:6px}
 </style>
 <main>
@@ -101,10 +101,11 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
    <hr><label class="switch">Enable Shop Hours<input id="hoursOn" type="checkbox" role="switch"></label>
    <div class="row times"><label>Opens <b id="openAP"></b><input id="openTime" type="time"></label><label>Closes <b id="closeAP"></b><input id="closeTime" type="time"></label></div>
    <hr><label for="shopPhone">Shop Contact Phone</label><div class="lock"><input id="shopPhone" type="tel" maxlength="20" autocomplete="off" placeholder="Optional. Shows a Call Shop button" readonly><button type="button" data-edit="shopPhone">Edit</button><button type="button" class="go" data-ok="shopPhone" hidden>Confirm</button><button type="button" data-no="shopPhone" hidden>Cancel</button></div>
-   <hr><label class="switch">Sunday Special Area Orders<input id="sunSpecial" type="checkbox" role="switch"></label>
-   <label for="sunPlace">Sunday Allowed Place Name</label><div class="lock"><input id="sunPlace" maxlength="100" autocomplete="off" placeholder="Area allowed on Sunday" readonly><button type="button" data-edit="sunPlace">Edit</button><button type="button" class="go" data-ok="sunPlace" hidden>Confirm</button><button type="button" data-no="sunPlace" hidden>Cancel</button></div>
+   <hr><label for="editLimit">Order Edit Time Limit (minutes)</label><div class="lock"><input id="editLimit" type="number" min="0" inputmode="numeric" readonly><button type="button" data-edit="editLimit">Edit</button><button type="button" class="go" data-ok="editLimit" hidden>Confirm</button><button type="button" data-no="editLimit" hidden>Cancel</button></div>
+   <hr><label class="switch">Sunday Special Orders<input id="sunSpecial" type="checkbox" role="switch"></label>
+   <div class="lock sun"><label for="sunPlace">Sunday Allowed Place Name</label><input id="sunPlace" maxlength="100" autocomplete="off" placeholder="Area allowed on Sunday" readonly><button type="button" data-edit="sunPlace">Edit</button><button type="button" class="go" data-ok="sunPlace" hidden>Confirm</button><button type="button" data-no="sunPlace" hidden>Cancel</button></div>
    <label class="switch">Open Online Orders on Sunday (All Areas)<input id="sunAll" type="checkbox" role="switch"></label></div>
-  <hr><label>Order Edit Time Limit (minutes)<input id="editLimit" type="number" min="0" inputmode="numeric"></label></details>
+  </details>
  <details class="box acc"><summary><h2>80mm Bluetooth Printing</h2><span class="badge" id="bPrint"></span></summary><label class="switch">Direct Bluetooth Print (80mm)<input id="bt" type="checkbox" role="switch"></label><small>On: prints in one tap, on the built-in printer chosen below, otherwise through RawBT. Off: opens Android's print screen, where you can also save a PDF.</small>
   <div id="direct" hidden><label>Built-in ESC/POS printer<select id="printer"></select></label><div class="row"><button id="pairBt">Pair a new printer</button><button id="findBt">Show paired printers</button></div><button class="wide" id="testBt">Test print</button><small>Pair the printer in Android's Bluetooth screen once, come back, tap Show paired printers and choose it.</small></div></details>
  <details class="box acc"><summary><h2>Incoming Calls &amp; Alerts</h2><span class="badge" id="bCalls"></span></summary><label class="switch">Caller autofill<input id="caller" type="checkbox" role="switch"></label><small id="callerNote"></small><button id="appSettings" hidden>Open app settings</button></details>
@@ -252,7 +253,8 @@ function draw(){
  for(const b of $('presets').children)b.classList.toggle('on',b.dataset.period==='month'?monthly:!monthly&&$('day').value===(b.dataset.period==='today'?today:yesterday));
  const day=orders.filter(o=>statusOf(o)!=='Cancelled'&&(o.orderType!=='dine-in'||o.closedAt)&&(monthly?dayOf(o.closedAt||o.ts).slice(0,7)===dayOf(Date.now()).slice(0,7):dayOf(o.closedAt||o.ts)===$('day').value)),sum=a=>a.reduce((s,o)=>s+o.total,0);
  const sold=a=>a.flatMap(allItems).filter(i=>i.n!=='Delivery Charge').reduce((s,i)=>s+i.q,0);
- $('stats').innerHTML=[['Online Orders Report',day.filter(o=>o.orderType!=='dine-in')],['Dine-In Report',day.filter(o=>o.orderType==='dine-in')],['Combined Grand Total',day]].map(([title,a])=>`<div class="sub">${title}</div>`+[['Orders',a.length],['Items sold',sold(a)],['Revenue',rs(sum(a))],...[['Cash Collected','Paid','Cash'],['UPI Collected','Paid','UPI']].map(([k,p,m])=>[k,rs(sum(a.filter(o=>o.paid===p&&o.method===m)))]),['Pending Payment',rs(sum(a.filter(o=>o.paid!=='Paid')))]].map(([k,v])=>`<div class="line"><span>${k}</span><b>${v}</b></div>`).join('')).join('');
+ const opened=new Set([...$('stats').querySelectorAll('details[open]')].map(d=>d.dataset.t));
+ $('stats').innerHTML=[['Online Orders Report',day.filter(o=>o.orderType!=='dine-in')],['Dine-In Report',day.filter(o=>o.orderType==='dine-in')],['Combined Grand Total',day]].map(([title,a])=>`<details class="rep" data-t="${title}"${opened.has(title)?' open':''}><summary><b>${title}</b><span class="badge">${a.length} order${a.length===1?'':'s'} · ${rs(sum(a))}</span></summary>`+[['Orders',a.length],['Items sold',sold(a)],...[['Cash Collected','Paid','Cash'],['UPI Collected','Paid','UPI']].map(([k,p,m])=>[k,rs(sum(a.filter(o=>o.paid===p&&o.method===m)))]),['Pending Payment',rs(sum(a.filter(o=>o.paid!=='Paid')))],['Revenue',rs(sum(a))]].map(([k,v])=>`<div class="line"><span>${k}</span><b>${v}</b></div>`).join('')+'</details>').join('');
  const by=new Map();
  for(const i of day.flatMap(allItems))if(i.n!=='Delivery Charge'){const t=by.get(i.n)||{q:0,r:0};t.q+=i.q;t.r+=i.p*i.q;by.set(i.n,t)}
  $('soldList').innerHTML=[...by].sort((a,b)=>b[1].q-a[1].q||b[1].r-a[1].r).map(([n,t])=>`<div class="line"><span>${t.q} × ${esc(n)}</span><b>${rs(t.r)}</b></div>`).join('')||'<small>Nothing sold in this period.</small>';
@@ -305,18 +307,20 @@ const sumItems=a=>a.reduce((t,i)=>t+i.p*i.q,0);
 const time=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
 function addToTable(n,seat,items,{persons='1',ts=Date.now(),key,joined=[]}={}){
  const t=openBill(n,seat),keys=key?[key]:[];
- if(t)return put('orders',{...t,extras:[...(t.extras||[]),{ts,items}],total:t.total+sumItems(items),kitchen:'Preparing',keys:[...(t.keys||[]),...keys]});
+ if(t)return put('orders',{...t,extras:[...(t.extras||[]).map(x=>({...x,kitchen:x.kitchen||t.kitchen})),{ts,items,kitchen:'Preparing'}],total:t.total+sumItems(items),keys:[...(t.keys||[]),...keys]});
  return put('orders',{id:key||crypto.randomUUID(),orderType:'dine-in',tableNumber:n,seat,persons,ts,items,extras:[],total:sumItems(items),kitchen:'Preparing',paid:'Pending',method:'',status:'New Order',phone:'',name:'',addr:'',keys,...(joined.length?{joinedTables:joined}:{})})
 }
 function joinBox(t,data){
  const n=t.tableNumber,joined=joinedOf(t),free=TABLES.filter(m=>m!==n&&isFree(m));
  const add=joined.length>1?'<small>Two tables are already joined.</small>':free.map(m=>btn('tableJoinAdd',n,`+ Table ${m}`,`${data} data-join="${m}"`)).join('')||'<small>No empty tables.</small>';
- return `<details class="join"><summary>Join Table</summary><div class="row">${add}${joined.map(m=>btn('tableUnjoin',n,`Unjoin Table ${m}`,`${data} data-join="${m}"`)).join('')}</div></details>`
+ const first=!t.seat&&!(t.extras||[]).some(x=>x.items.length);
+ if(!first&&!joined.length)return'';
+ return `<details class="join"><summary>${first?'Join Table':'Joined Tables'}</summary><div class="row">${first?add:''}${joined.map(m=>btn('tableUnjoin',n,`Unjoin Table ${m}`,`${data} data-join="${m}"`)).join('')}</div></details>`
 }
 function billCard(t){
  const n=t.tableNumber,seat=t.seat||'',data=`data-seat="${seat}"`;
  const lines=(items,b)=>items.map((i,k)=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${rs(i.p*i.q)}${btn('tableLess',n,'−',`class="mini" ${data} data-b="${b}" data-i="${k}" aria-label="Remove one ${esc(i.n)}"`)}</span></div>`).join('');
- const extras=(t.extras||[]).map((x,b)=>x.items.length?`<small>Ordered at ${time(x.ts)}</small>${lines(x.items,b)}${btn('printExtra',t.id,'Print Additional KOT',`class="wide" data-b="${b}"`)}`:'').join('');
+ const extras=(t.extras||[]).map((x,b)=>x.items.length?`<small>Ordered at ${time(x.ts)}</small>${lines(x.items,b)}<button type="button" class="chip wide k ${x.kitchen||t.kitchen}" data-kb="${b}" data-id="${esc(t.id)}">Kitchen: ${esc(x.kitchen||t.kitchen)}</button>${btn('printExtra',t.id,'Print Additional KOT',`class="wide" data-b="${b}"`)}`:'').join('');
  const persons=PERSONS.includes(t.persons)?PERSONS:[...PERSONS,t.persons||'Not set'];
  return `<div class="box occupied"><div class="head"><h2>${billName(t)}</h2><span class="badge">Occupied</span></div>
   <small>First order at ${time(t.ts)}${dayOf(t.ts)!==dayOf(Date.now())?' on '+new Date(t.ts).toLocaleDateString('en-IN'):''}</small>
@@ -490,6 +494,35 @@ $('place').onclick=async()=>{
 function resetDish(){editing=null;$('dish').value=$('price').value=$('newCat').value='';drawCats('');$('formTitle').textContent='Add a dish'}
 function show(t){document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t))}
 
+// ---- cancel edit?
+const openLocks=()=>[...document.querySelectorAll('#settings .lock input:not([readonly])')];
+const isEditing=()=>!!editId||!!table||openLocks().length>0;
+const asker=document.createElement('dialog');asker.id='discard';
+asker.innerHTML='<h2>Cancel Edit?</h2><p>Your unsaved changes will be discarded.</p><div class="row"><button type="button" data-yes>Yes, Cancel Edit</button><button type="button" class="go">Keep Editing</button></div>';
+document.body.append(asker);
+let onYes=null,bypass=false;
+const ask=run=>{onYes=run;asker.showModal()};
+asker.onclick=e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;asker.close();if('yes'in b.dataset)onYes()};
+function discard(){if(editId||table)finish();for(const i of openLocks())[...i.parentElement.querySelectorAll('button')].at(-1).click()}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('nav button[data-tab],#cancelEdit,.acc>summary');
+ if(!b||bypass||!isEditing()||(b.dataset.tab&&!$(b.dataset.tab).hidden)||(b.tagName==='SUMMARY'&&!openLocks().length))return;
+ e.preventDefault();e.stopPropagation();
+ ask(()=>{if(b.id!=='cancelEdit')discard();bypass=true;b.click();bypass=false});
+},true);
+window.editGuard=()=>{
+ if(asker.open){asker.close();return true}
+ if(!isEditing())return false;
+ ask(()=>{const order=editId||table,to=table?'dine':'orders';discard();if(order)show(to)});
+ return true;
+};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-kb]');if(!b)return;
+ const t=orders.find(o=>o.id===b.dataset.id);if(!t)return;
+ const extras=t.extras.map((x,i)=>i===+b.dataset.kb?{...x,kitchen:(x.kitchen||t.kitchen)==='Served'?'Preparing':'Served'}:x);
+ put('orders',{...t,extras});
+});
+
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.tab)return show(b.dataset.tab);
@@ -607,7 +640,7 @@ $('file').onchange=async()=>{
   if(d.app!=='order-counter')throw 0;
   incoming={
    menu:(d.menuVersion===MENU_VERSION?d.menu:[]).filter(m=>m.id&&m.n).map(m=>({id:text(m.id),n:text(m.n),p:num(m.p),c:text(m.c),on:m.on!==false,o:num(m.o),coff:!!m.coff})),
-   orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),items:cleanItems(o.items),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts),online:!!o.online,note:text(o.note),added:(o.added||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items)})),...(o.orderType==='dine-in'?{orderType:'dine-in',tableNumber:num(o.tableNumber),seat:text(o.seat),persons:text(o.persons),kitchen:text(o.kitchen),...(joinedOf(o).length?{joinedTables:joinedOf(o)}:{}),extras:(o.extras||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items)})),keys:(o.keys||[]).map(text),...(o.closedAt?{closedAt:num(o.closedAt)}:{})}:{orderType:'online',extras:(o.extras||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items)}))})}))};
+   orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),items:cleanItems(o.items),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts),online:!!o.online,note:text(o.note),added:(o.added||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),...(o.orderType==='dine-in'?{orderType:'dine-in',tableNumber:num(o.tableNumber),seat:text(o.seat),persons:text(o.persons),kitchen:text(o.kitchen),...(joinedOf(o).length?{joinedTables:joinedOf(o)}:{}),extras:(o.extras||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),keys:(o.keys||[]).map(text),...(o.closedAt?{closedAt:num(o.closedAt)}:{})}:{orderType:'online',extras:(o.extras||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})}))})}))};
   $('confirmText').textContent=`Import ${incoming.orders.length} orders and ${incoming.menu.length} dishes? Matching records are replaced by the ones in the file.`+(d.menuVersion===MENU_VERSION?'':' The older menu in this file is skipped.');
   $('confirm').hidden=false;say()
  }catch{say('That file is not an Order Counter export.')}
@@ -690,18 +723,22 @@ $('bt').checked=btOn();
 $('bt').onchange=()=>{try{localStorage.setItem('btprint',$('bt').checked?'on':'off')}catch{}};
 
 // ---- saved on this phone
-for(const[id,k,d]of[['editLimit','editLimit','5']]){
- try{$(id).value=localStorage.getItem(k)??d}catch{$(id).value=d}
- $(id).onchange=()=>{try{localStorage.setItem(k,$(id).value.trim()||d)}catch{}};
+const savedLimit=()=>{try{return localStorage.getItem('editLimit')??'5'}catch{return'5'}};
+$('editLimit').value=savedLimit();
+{const row=$('editLimit').parentElement;
+ row.querySelector('[data-edit]').onclick=()=>{lock('editLimit',false);$('editLimit').focus()};
+ row.querySelector('[data-no]').onclick=()=>{$('editLimit').value=savedLimit();lock('editLimit',true)};
+ row.querySelector('[data-ok]').onclick=()=>{try{localStorage.setItem('editLimit',$('editLimit').value.trim()||'5')}catch{return say('Could not save the time limit.')}$('editLimit').value=savedLimit();lock('editLimit',true)};
 }
 // ---- online orders
 let shopConfig={};
 const editingField=id=>!$(id).readOnly;
 // A field being edited keeps what is typed until Confirm or Cancel.
 const showConfig=c=>{shopConfig=c;if(!editingField('shopPhone'))$('shopPhone').value=c.phone||'';if(!editingField('sunPlace'))$('sunPlace').value=c.sundayPlace||'';$('sunSpecial').checked=!!c.sundaySpecial;$('sunAll').checked=!!c.sundayAll;$('hoursOn').checked=!!c.hoursOn;$('openTime').value=c.openTime||'';$('closeTime').value=c.closeTime||'';$('paused').checked=!!c.paused;for(const k of ['open','close']){const v=c[k+'Time'];$(k+'AP').textContent=v?`(${v.slice(0,2)%12||12}:${v.slice(3)} ${v.slice(0,2)<12?'AM':'PM'})`:''}badges()};
+const t12=v=>`${v.slice(0,2)%12||12}:${v.slice(3)} ${v.slice(0,2)<12?'AM':'PM'}`;
 function badges(){
  const c=shopConfig,p=savedPrinter(),get=k=>{try{return localStorage.getItem(k)}catch{return null}},last=get('lastExport');
- $('bStore').textContent=$('signedIn').hidden?'Signed out':c.hoursOn&&c.openTime&&c.closeTime?`${c.openTime}–${c.closeTime}`:'Signed in · no hours';
+ $('bStore').textContent=$('signedIn').hidden?'Signed out':c.hoursOn&&c.openTime&&c.closeTime?`${t12(c.openTime)} – ${t12(c.closeTime)}`:'Signed in · no hours';
  $('bPrint').textContent=!btOn()?'Print screen':p?p.name||'Direct':'RawBT';
  $('bCalls').textContent=callerOn()?'Caller on':'Caller off';
  $('bBackup').textContent=last?'Exported '+new Date(+last).toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'No export yet'

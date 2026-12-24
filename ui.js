@@ -45,6 +45,7 @@ details.more>div{position:absolute;right:0;z-index:3;background:var(--card);bord
 #sheet{position:fixed;inset:0;z-index:10;background:#0008;display:flex;align-items:flex-end}
 #sheet>div{background:var(--card);width:100%;max-width:600px;margin:auto auto 0;max-height:88%;overflow:auto;border-radius:14px 14px 0 0;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
 #sheet .box{border:0;margin:0;padding:6px}
+nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!important;margin:0!important}main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}#sheet{z-index:50!important}#call{z-index:41}#sheet>div{padding-top:0!important}#discard{width:min(92vw,400px);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px}#discard::backdrop{background:#0008}#sheet .stick{position:sticky;top:0;z-index:10;background:var(--card);padding:8px 0 6px;border-bottom:1px solid var(--line)}
 #orders .ticket{padding:14px;border-radius:14px;margin-bottom:10px;box-shadow:0 1px 5px #00000012}.ticket .place{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}.ticket .act{margin:10px 0}`));
 
   const icons = { new: 'M12 5v14M5 12h14', orders: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', dine: 'M3 9h18M5 9l-2 11M19 9l2 11M12 9v11', menu: 'M4 6h16M4 12h16M4 18h16', reports: 'M5 20V10M12 20V4M19 20v-7', settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6' };
@@ -134,9 +135,14 @@ details.more>div{position:absolute;right:0;z-index:3;background:var(--card);bord
     card.querySelector('.badge').replaceWith(more, shut);
     kitchen.closest('label').classList.add('gone');
     kitchen.closest('label').after(tap('chip wide k ' + now, `Kitchen: ${now} (tap to change)`, () => set(kitchen, now === 'Served' ? 'Preparing' : 'Served')));
+    const stick = el('div', 'stick');
+    stick.append(...['.head', ':scope>small', '[data-k=persons]', '[data-k=kitchen]', ':scope>.chip'].map(q => { const n = card.querySelector(q); return n?.closest('label') || n }).filter(Boolean));
+    stick.querySelector('[data-k=kitchen]')?.closest('label').after(card.querySelector(':scope>.chip') || '');
+    card.prepend(stick);
     sheet.firstChild.replaceChildren(card); sheet.hidden = false;
   }
 
+  const cooking = t => [t.kitchen, ...(t.extras || []).filter(x => x.items.length).map(x => x.kitchen || t.kitchen)].includes('Preparing');
   function drawDine() {
     const open = orders().filter(o => o.orderType === 'dine-in' && !o.closedAt);
     grid.replaceChildren(...TABLES.flatMap(n => {
@@ -150,7 +156,7 @@ details.more>div{position:absolute;right:0;z-index:3;background:var(--card);bord
       if (!bills.length) return busyOnly ? [] : el('div', 'tile', `<div><b>Table ${n}</b><small>Empty</small></div><button data-act="tableNew" data-id="${n}">+ Add</button>`);
       return bills.map((t, i) => {
         const tile = el('div', 'tile busy');
-        const body = tap('open', `<div><b>${esc(billName(t))}</b><span class="k ${t.kitchen === 'Served' ? 'Served' : ''}">${esc(t.kitchen)}</span></div><div><small>${esc(t.persons || '?')} persons</small><b>${rs(t.total)}</b></div><div>${timer(t.ts)}</div>`, () => { openId = t.id; drawSheet() });
+        const body = tap('open', `<div><b>${esc(billName(t))}</b><span class="k ${cooking(t) ? '' : 'Served'}">${cooking(t) ? 'Preparing' : 'Served'}</span></div><div><small>${esc(t.persons || '?')} persons</small><b>${rs(t.total)}</b></div><div>${timer(t.ts)}</div>`, () => { openId = t.id; drawSheet() });
         tile.append(body);
         if (i === bills.length - 1 && !host && freeSeats(takenBy(bills.map(b => ({ seat: b.seat || '' })))).length) tile.append(el('button', '', '+ Seat'));
         Object.assign(tile.querySelector('button:not(.open)')?.dataset || {}, { act: 'tableNew', id: n });
