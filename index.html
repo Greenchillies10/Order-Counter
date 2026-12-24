@@ -237,7 +237,7 @@ function draw(){
  document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('on',b.dataset.filter===filter));
  const rows=orders.filter(o=>o.orderType!=='dine-in'&&o.phone.replace(/\D/g,'').includes(q)&&(!d||dayOf(o.ts)===d)&&(!fl||(fl==='pending'?o.paid==='Pending'&&statusOf(o)!=='Cancelled':statusOf(o)===fl))).sort((a,b)=>b.ts-a.ts);
  $('list').innerHTML=rows.map(o=>`<div class="box ticket ${statusOf(o).split(' ')[0]}">
- <div class="head"><h2><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></h2>${ic('delOrder',o.id,'del','Delete order')}</div><small>#${orderNo(o)} · ${new Date(o.ts).toLocaleString('en-IN')}${o.online?' · Online order':''}</small>${o.note?`<div class="danger">${esc(o.note)}</div>`:''}<div><b>${esc(o.addr)}</b></div>${o.name?`<small>${esc(o.name)}</small>`:''}
+ <div class="head"><h2><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></h2>${ic('delOrder',o.id,'del','Delete order')}</div><small>${new Date(o.ts).toLocaleString('en-IN')}${o.online?' · Online order':''}</small>${o.note?`<div class="danger">${esc(o.note)}</div>`:''}<div><b>${esc(o.addr)}</b></div>${o.name?`<small>${esc(o.name)}</small>`:''}
  ${o.items.map(i=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${rs(i.p*i.q)}</span></div>`).join('')}
  <div class="mark sum"><span>Total</span><span>${rs(o.total)}</span></div>
  ${(o.extras||[]).length?'<div class="sub">Additional</div>'+o.extras.map((x,b)=>`<small>Added at ${time(x.ts)}: ${x.items.map(i=>`${i.q} × ${esc(i.n)}`).join(', ')}</small>${btn('printExtra',o.id,'Print Additional KOT',`class="wide" data-b="${-b-1}"`)}`).join(''):''}

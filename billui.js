@@ -24,6 +24,7 @@ const show = rows => {
     const line = el('pre', '', dialog);
     line.textContent = (r.mid ? '' : ' ') + r.t || ' ';
     if (r.mid) line.style.textAlign = 'center';
+    if (r.bold) line.style.fontWeight = 'bold';
     if (r.size) { line.style.fontWeight = 'bold'; line.style.fontSize = r.size === 17 ? '20px' : '11px'; if (r.size === 1) line.style.lineHeight = '2' }
   }
   const close = el('button', 'Close', dialog); close.onclick = () => dialog.close();

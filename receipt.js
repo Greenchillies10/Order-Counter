@@ -64,8 +64,8 @@ export function billRows({ id, time, items, total, method, status, customer, tab
   lr(`Date: ${d.day}-${d.month}-${d.year} ${d.hour}:${d.minute} ${d.dayPeriod.toUpperCase()}`, `No: INV-${no.ddmm}-${String(no.n).padStart(4, '0')}`);
   rule('=');
   if (customer && on('customer')) {
-    add('CUSTOMER');
-    for (const t of [`Customer: ${customer.name || ''}`, `Phone: ${customer.phone || ''}`, `Address: (${customer.addr || ''})`]) wrap(t, B).forEach(l => add(l));
+    add('CUSTOMER'); rows.at(-1).bold = true;
+    for (const [k, v] of [['Customer', customer.name], ['Phone', customer.phone], ['Address', customer.addr]]) wrap(v || '-', B - 11).forEach((l, n) => add((n ? ' '.repeat(11) : k.padEnd(8) + ' : ') + l));
     rule('-');
   }
   const cols = (n, q, r, a) => add(n.padEnd(22) + String(q).padStart(4) + String(r).padStart(9) + String(a).padStart(11));
@@ -107,9 +107,15 @@ export const kot = data => render(kotRows(data));
 export const bill = data => render(billRows(data));
 const render = rows => rows.map(r => r.logo
   ? '\x1ba\x01\x1dv0\x00' + String.fromCharCode(r.logo.w / 8, 0, r.logo.h & 255, r.logo.h >> 8) + atob(r.logo.bits) + '\n\x1ba\x00'
-  : (r.mid ? '\x1ba\x01' : ' ') + (r.size ? '\x1d!' + String.fromCharCode(r.size) : '') + r.t + (r.size ? '\x1d!\x00' : '') + '\n' + (r.mid ? '\x1ba\x00' : '')).join('') + '\n'.repeat(4);
+  : (r.mid ? '\x1ba\x01' : ' ') + (r.size ? '\x1d!' + String.fromCharCode(r.size) : '') + (r.bold ? '\x1bE\x01' : '') + r.t + (r.bold ? '\x1bE\x00' : '') + (r.size ? '\x1d!\x00' : '') + '\n' + (r.mid ? '\x1ba\x00' : '')).join('') + '\n'.repeat(4);
+// Today's orders get their number as soon as they are listed; older ones only show a number they already have.
+window.invoiceNo = (id, ts) => {
+  const day = t => { const d = stamp(t); return d.day + d.month + d.year };
+  const no = load('billNos', {}).map?.[id] || (day(ts) === day(Date.now()) && billNumber(id));
+  return no ? `INV-${no.ddmm}-${String(no.n).padStart(4, '0')}` : '';
+};
 export const tableLine = name => name.replace(/^Table /, 'Table: T').replace(/ \+ /g, ' + T').replace(' — ', ' / ');
 // The Android print screen takes plain text, without printer commands or the logo.
-export const plain = text => text.replace(/\x1ba\x01\x1dv0\x00[\s\S]*?\n\x1ba\x00/g, '').replace(/\x1d![\s\S]|\x1ba[\s\S]/g, '');
+export const plain = text => text.replace(/\x1ba\x01\x1dv0\x00[\s\S]*?\n\x1ba\x00/g, '').replace(/\x1d![\s\S]|\x1b[aE][\s\S]/g, '');
 
 export const base64 = text => btoa('\x1b@' + text);   // ESC @ resets the printer first

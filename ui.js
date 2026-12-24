@@ -44,7 +44,8 @@ details.more>div{position:absolute;right:0;z-index:3;background:var(--card);bord
 .k{border-radius:20px;padding:0 8px;font-size:.8rem;font-weight:600;color:#fff;background:#2f6fb3}.k.Served{background:#14603a}
 #sheet{position:fixed;inset:0;z-index:10;background:#0008;display:flex;align-items:flex-end}
 #sheet>div{background:var(--card);width:100%;max-width:600px;margin:auto auto 0;max-height:88%;overflow:auto;border-radius:14px 14px 0 0;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
-#sheet .box{border:0;margin:0;padding:6px}`));
+#sheet .box{border:0;margin:0;padding:6px}
+#orders .ticket{padding:14px;border-radius:14px;margin-bottom:10px;box-shadow:0 1px 5px #00000012}.ticket .place{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}.ticket .act{margin:10px 0}`));
 
   const icons = { new: 'M12 5v14M5 12h14', orders: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', dine: 'M3 9h18M5 9l-2 11M19 9l2 11M12 9v11', menu: 'M4 6h16M4 12h16M4 18h16', reports: 'M5 20V10M12 20V4M19 20v-7', settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6' };
   const names = { new: 'New', orders: 'Online', dine: 'Dine-In', menu: 'Menu', reports: 'Reports', settings: 'Settings' };
@@ -66,12 +67,14 @@ details.more>div{position:absolute;right:0;z-index:3;background:var(--card);bord
       b.querySelector('b').textContent = online.filter(o => !f || (f === 'pending' ? o.paid === 'Pending' && statusOf(o) !== 'Cancelled' : statusOf(o) === f)).length;
     }
     mark();
+    // Number today's orders oldest first.
+    for (const o of [...online].sort((a, b) => a.ts - b.ts)) if (statusOf(o) !== 'Cancelled') window.invoiceNo?.(o.id, o.ts);
     for (const card of $('list').querySelectorAll('.ticket')) {
       const del = card.querySelector('[data-act=delOrder]'), o = all.find(x => x.id === del?.dataset.id);
       if (!o) continue;
       const status = card.querySelector('[data-k=status]'), method = card.querySelector('[data-k=method]'), paid = card.querySelector('[data-k=paid]');
       const phone = String(o.phone).replace(/\D/g, '').slice(-10), state = statusOf(o);
-      const top = el('div', 'top', `<div><b>${esc(o.name || 'Customer')}</b> · ${esc(o.phone)}<small>${esc(card.querySelector('.head+small').textContent)} · ${state}</small>${state === 'New Order' || state === 'Preparing' ? timer(o.ts) + ' ' : ''}<b>${esc(o.addr)}</b>${o.note ? `<div class="danger">${esc(o.note)}</div>` : ''}</div>`);
+      const top = el('div', 'top', `<div><b>${esc(o.name || 'Customer')}</b> · ${esc(o.phone)}<small>${[new Date(o.ts).toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/[ap]m/, x => x.toUpperCase()), window.invoiceNo?.(o.id, o.ts)].filter(Boolean).join(' · ')}</small><div class="place"><b>${esc(o.addr)}</b>${state === 'New Order' || state === 'Preparing' ? ' ' + timer(o.ts) : ''}</div>${o.note ? `<div class="danger">${esc(o.note)}</div>` : ''}</div>`);
       const more = el('details', 'more', '<summary aria-label="More actions">⋮</summary><div></div>');
       if (state !== 'Cancelled') more.lastChild.append(tap('', 'Cancel order', b => b.dataset.sure ? set(status, 'Cancelled') : (b.dataset.sure = 1, b.textContent = 'Tap again to cancel')));
       if (state === 'Delivered' || state === 'Preparing') more.lastChild.append(tap('', 'Move back to New', () => set(status, 'New Order')));
@@ -87,7 +90,11 @@ details.more>div{position:absolute;right:0;z-index:3;background:var(--card);bord
       }
       card.querySelector('.printrow').remove();
       const pay = el('div', 'pay', `<b>${rs(o.total)}</b>`), pills2 = el('span', '');
-      pills2.append(tap('chip', esc(o.method), () => set(method, o.method === 'Cash' ? 'UPI' : 'Cash')), ' ', tap('chip ' + (o.paid === 'Paid' ? 'done' : 'due'), o.paid, () => set(paid, o.paid === 'Paid' ? 'Pending' : 'Paid')));
+      for (const m of ['Cash', 'UPI']) {
+        const b = tap('chip' + (o.method === m ? ' done' : ''), m, () => { if (o.method !== m) set(method, m) });
+        b.setAttribute('aria-pressed', o.method === m); pills2.append(b, ' ');
+      }
+      pills2.append(tap('chip ' + (o.paid === 'Paid' ? 'done' : 'due'), o.paid, () => set(paid, o.paid === 'Paid' ? 'Pending' : 'Paid')));
       pay.append(pills2);
       const next = { 'New Order': ['Start Preparing', 'Preparing'], Preparing: ['Mark Delivered', 'Delivered'], Cancelled: ['Reopen order', 'New Order'] }[state];
       const go = tap('go wide', next ? next[0] : 'Delivered ✓', () => set(status, next[1]));
