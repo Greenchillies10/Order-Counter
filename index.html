@@ -53,7 +53,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 .find{display:flex;gap:6px;margin-bottom:6px}.find input{flex:1;min-width:0;margin:0}.find button{width:44px;padding:0;flex:none}
 .acc>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-height:44px}.acc>summary::before{content:'▶';color:var(--leaf)}.acc[open]>summary::before{content:'▼'}
 .acc>summary h2{flex:1;min-width:0;margin:0}.acc>summary .badge{font-size:.75rem;text-align:right;max-width:45%}.acc[open]>summary{margin-bottom:8px}
-.lock{display:flex;gap:6px;margin-bottom:10px}.lock input{flex:1;min-width:0;margin:0}.times label{flex:1}
+.lock{display:flex;gap:6px;margin-bottom:10px}.lock input{flex:1;min-width:0;margin:0}.times label{flex:1;min-width:0;white-space:nowrap}#settings hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .join{margin-bottom:8px}.join>summary{cursor:pointer;list-style:none;text-align:center;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:10px;font-weight:600}.join .row{margin-top:6px}
 </style>
 <main>
@@ -90,7 +90,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
  <div class="box"><h2>All dishes</h2><div class="find"><input id="findItem" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="findItem" aria-label="Clear search">×</button></div><div class="key" id="key"></div><div id="items"></div></div>
 </section>
 
-<section id="reports" hidden><div class="box"><label>Date<input id="day" type="date"></label><div id="stats"></div></div></section>
+<section id="reports" hidden><div class="box"><div class="pills" id="presets"><button type="button" data-period="today">Today</button><button type="button" data-period="yesterday">Yesterday</button><button type="button" data-period="month">This Month</button></div><label>Date<input id="day" type="date"></label><div id="stats"></div></div><details class="box"><summary><b>Items Sold Breakdown</b></summary><div id="soldList"></div></details></section>
 
 <section id="settings" hidden>
  <details class="box acc"><summary><h2>Online Store &amp; Hours</h2><span class="badge" id="bStore"></span></summary><small id="cloudNote">Connecting…</small>
@@ -98,17 +98,15 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
   <div class="row" id="signedIn" hidden><button class="go" id="publish">Publish whole menu</button><button id="logout">Sign out</button></div>
   <div id="shopSettings" hidden>
    <label class="switch">Pause Online Orders Temporarily<input id="paused" type="checkbox" role="switch"></label>
-   <label class="switch">Enable Shop Hours<input id="hoursOn" type="checkbox" role="switch"></label>
-   <div class="row times"><label>Shop Opening Time <b id="openAP"></b><input id="openTime" type="time"></label><label>Shop Closing Time <b id="closeAP"></b><input id="closeTime" type="time"></label></div>
-   <label for="shopPhone">Shop Contact Phone</label><div class="lock"><input id="shopPhone" type="tel" maxlength="20" autocomplete="off" placeholder="Optional. Shows a Call Shop button" readonly><button type="button" data-edit="shopPhone">Edit</button><button type="button" class="go" data-ok="shopPhone" hidden>Confirm</button><button type="button" data-no="shopPhone" hidden>Cancel</button></div>
-   <label class="switch">Sunday Special Area Orders<input id="sunSpecial" type="checkbox" role="switch"></label>
+   <hr><label class="switch">Enable Shop Hours<input id="hoursOn" type="checkbox" role="switch"></label>
+   <div class="row times"><label>Opens <b id="openAP"></b><input id="openTime" type="time"></label><label>Closes <b id="closeAP"></b><input id="closeTime" type="time"></label></div>
+   <hr><label for="shopPhone">Shop Contact Phone</label><div class="lock"><input id="shopPhone" type="tel" maxlength="20" autocomplete="off" placeholder="Optional. Shows a Call Shop button" readonly><button type="button" data-edit="shopPhone">Edit</button><button type="button" class="go" data-ok="shopPhone" hidden>Confirm</button><button type="button" data-no="shopPhone" hidden>Cancel</button></div>
+   <hr><label class="switch">Sunday Special Area Orders<input id="sunSpecial" type="checkbox" role="switch"></label>
    <label for="sunPlace">Sunday Allowed Place Name</label><div class="lock"><input id="sunPlace" maxlength="100" autocomplete="off" placeholder="Area allowed on Sunday" readonly><button type="button" data-edit="sunPlace">Edit</button><button type="button" class="go" data-ok="sunPlace" hidden>Confirm</button><button type="button" data-no="sunPlace" hidden>Cancel</button></div>
-   <label class="switch">Open Online Orders on Sunday (All Areas)<input id="sunAll" type="checkbox" role="switch"></label>
-   <label class="switch">Online Delivery Charge<input id="deliveryOn" type="checkbox" role="switch"></label>
-   <label>Delivery Charge Amount (Rs.)<input id="deliveryFee" type="number" min="0" inputmode="numeric"></label></div>
-  <label>Order Edit Time Limit (minutes)<input id="editLimit" type="number" min="0" inputmode="numeric"></label></details>
+   <label class="switch">Open Online Orders on Sunday (All Areas)<input id="sunAll" type="checkbox" role="switch"></label></div>
+  <hr><label>Order Edit Time Limit (minutes)<input id="editLimit" type="number" min="0" inputmode="numeric"></label></details>
  <details class="box acc"><summary><h2>80mm Bluetooth Printing</h2><span class="badge" id="bPrint"></span></summary><label class="switch">Direct Bluetooth Print (80mm)<input id="bt" type="checkbox" role="switch"></label><small>On: prints in one tap, on the built-in printer chosen below, otherwise through RawBT. Off: opens Android's print screen, where you can also save a PDF.</small>
-  <div id="direct" hidden><label>Built-in ESC/POS printer<select id="printer"></select></label><div class="row"><button id="pairBt">Pair a new printer</button><button id="findBt">Show paired printers</button></div><button class="wide" id="testBt">Test print</button><small>Pair the printer in Android's Bluetooth screen once, come back, tap Show paired printers and choose it.</small></div><label>Bill Footer Note<input id="footer" maxlength="100"></label></details>
+  <div id="direct" hidden><label>Built-in ESC/POS printer<select id="printer"></select></label><div class="row"><button id="pairBt">Pair a new printer</button><button id="findBt">Show paired printers</button></div><button class="wide" id="testBt">Test print</button><small>Pair the printer in Android's Bluetooth screen once, come back, tap Show paired printers and choose it.</small></div><hr><label for="footer">Bill Footer Note</label><div class="lock"><input id="footer" maxlength="100" readonly><button type="button" data-edit="footer">Edit</button><button type="button" class="go" data-ok="footer" hidden>Confirm</button><button type="button" data-no="footer" hidden>Cancel</button></div></details>
  <details class="box acc"><summary><h2>Incoming Calls &amp; Alerts</h2><span class="badge" id="bCalls"></span></summary><label class="switch">Caller autofill<input id="caller" type="checkbox" role="switch"></label><small id="callerNote"></small><button id="appSettings" hidden>Open app settings</button></details>
  <details class="box acc"><summary><h2>Backup &amp; Restore</h2><span class="badge" id="bBackup"></span></summary><div class="row"><button class="go" id="export">Export data</button><button id="importData">Import data</button></div><input id="file" type="file" accept=".json,application/json" hidden><small>Export saves your dishes and orders to a file. Import adds them back and keeps what is already here.</small><div id="confirm" hidden><p id="confirmText"></p><div class="row"><button class="go" id="confirmYes">Import</button><button id="confirmNo">Cancel</button></div></div></details>
 </section>
@@ -125,7 +123,7 @@ const rs=n=>'₹'+Number(n).toLocaleString('en-IN'), dayOf=t=>new Date(t).toLoca
 const STAT=['New Order','Preparing','Delivered','Cancelled'], PAY=['Cash','UPI'];
 // Orders saved as Out for Delivery count as New Order.
 const statusOf=o=>STAT.includes(o.status)?o.status:'New Order';
-let menu=[],orders=[],cart={},editing=null,editId=null,table=null,tseat='',seatLocked=false,tpersons='1',seatPicked=false,held=[],filter='',auto={name:'',addr:''},db=null,cloud=null;
+let monthly=false,menu=[],orders=[],cart={},editing=null,editId=null,table=null,tseat='',seatLocked=false,tpersons='1',seatPicked=false,held=[],filter='',auto={name:'',addr:''},db=null,cloud=null;
 const cat=m=>m.c||'Other';
 const say=t=>$('msg').textContent=t||'';
 const local={get:k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch{return[]}}};
@@ -249,9 +247,14 @@ function draw(){
  <div class="row"><select aria-label="Payment method" data-k="method" data-id="${esc(o.id)}">${opts(PAY.includes(o.method)?PAY:[...PAY,o.method],o.method)}</select><select aria-label="Payment status" data-k="paid" data-id="${esc(o.id)}">${opts(['Pending','Paid'],o.paid)}</select></div></div>`).join('')||'<small>No orders match.</small>';
 
  // A table's bill counts once it is paid, on the day it was paid.
- const day=orders.filter(o=>statusOf(o)!=='Cancelled'&&(o.orderType!=='dine-in'||o.closedAt)&&dayOf(o.closedAt||o.ts)===$('day').value),sum=a=>a.reduce((s,o)=>s+o.total,0);
+  const today=dayOf(Date.now()),yesterday=dayOf(new Date().setDate(new Date().getDate()-1));
+ for(const b of $('presets').children)b.classList.toggle('on',b.dataset.period==='month'?monthly:!monthly&&$('day').value===(b.dataset.period==='today'?today:yesterday));
+ const day=orders.filter(o=>statusOf(o)!=='Cancelled'&&(o.orderType!=='dine-in'||o.closedAt)&&(monthly?dayOf(o.closedAt||o.ts).slice(0,7)===dayOf(Date.now()).slice(0,7):dayOf(o.closedAt||o.ts)===$('day').value)),sum=a=>a.reduce((s,o)=>s+o.total,0);
  const sold=a=>a.flatMap(allItems).filter(i=>i.n!=='Delivery Charge').reduce((s,i)=>s+i.q,0);
- $('stats').innerHTML=[['Online Orders Report',day.filter(o=>o.orderType!=='dine-in')],['Dine-In Report',day.filter(o=>o.orderType==='dine-in')],['Combined Grand Total',day]].map(([title,a])=>`<div class="sub">${title}</div>`+[['Orders',a.length],['Items sold',sold(a)],['Revenue',rs(sum(a))],...(title.startsWith('Combined')?[['Pending Payment',rs(sum(a.filter(o=>o.paid==='Pending')))]]:[])].map(([k,v])=>`<div class="line"><span>${k}</span><b>${v}</b></div>`).join('')).join('');
+ $('stats').innerHTML=[['Online Orders Report',day.filter(o=>o.orderType!=='dine-in')],['Dine-In Report',day.filter(o=>o.orderType==='dine-in')],['Combined Grand Total',day]].map(([title,a])=>`<div class="sub">${title}</div>`+[['Orders',a.length],['Items sold',sold(a)],['Revenue',rs(sum(a))],...[['Cash Collected','Paid','Cash'],['UPI Collected','Paid','UPI']].map(([k,p,m])=>[k,rs(sum(a.filter(o=>o.paid===p&&o.method===m)))]),['Pending Payment',rs(sum(a.filter(o=>o.paid!=='Paid')))]].map(([k,v])=>`<div class="line"><span>${k}</span><b>${v}</b></div>`).join('')).join('');
+ const by=new Map();
+ for(const i of day.flatMap(allItems))if(i.n!=='Delivery Charge'){const t=by.get(i.n)||{q:0,r:0};t.q+=i.q;t.r+=i.p*i.q;by.set(i.n,t)}
+ $('soldList').innerHTML=[...by].sort((a,b)=>b[1].q-a[1].q||b[1].r-a[1].r).map(([n,t])=>`<div class="line"><span>${t.q} × ${esc(n)}</span><b>${rs(t.r)}</b></div>`).join('')||'<small>Nothing sold in this period.</small>';
  $('names').innerHTML=[...new Set(orders.map(o=>o.name).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('');
  drawTables();refreshSeat();drawCart()
 }
@@ -685,7 +688,7 @@ $('bt').checked=btOn();
 $('bt').onchange=()=>{try{localStorage.setItem('btprint',$('bt').checked?'on':'off')}catch{}};
 
 // ---- saved on this phone
-for(const[id,k,d]of[['editLimit','editLimit','5'],['footer','billFooter','Thank you for ordering from Green Chillies!']]){
+for(const[id,k,d]of[['editLimit','editLimit','5']]){
  try{$(id).value=localStorage.getItem(k)??d}catch{$(id).value=d}
  $(id).onchange=()=>{try{localStorage.setItem(k,$(id).value.trim()||d)}catch{}};
 }
@@ -693,7 +696,7 @@ for(const[id,k,d]of[['editLimit','editLimit','5'],['footer','billFooter','Thank 
 let shopConfig={};
 const editingField=id=>!$(id).readOnly;
 // A field being edited keeps what is typed until Confirm or Cancel.
-const showConfig=c=>{shopConfig=c;if(!editingField('shopPhone'))$('shopPhone').value=c.phone||'';if(!editingField('sunPlace'))$('sunPlace').value=c.sundayPlace||'';$('sunSpecial').checked=!!c.sundaySpecial;$('sunAll').checked=!!c.sundayAll;$('hoursOn').checked=!!c.hoursOn;$('openTime').value=c.openTime||'';$('closeTime').value=c.closeTime||'';$('paused').checked=!!c.paused;$('deliveryOn').checked=!!c.deliveryOn;$('deliveryFee').value=c.deliveryFee||0;for(const k of ['open','close']){const v=c[k+'Time'];$(k+'AP').textContent=v?`(${v.slice(0,2)%12||12}:${v.slice(3)} ${v.slice(0,2)<12?'AM':'PM'})`:''}badges()};
+const showConfig=c=>{shopConfig=c;if(!editingField('shopPhone'))$('shopPhone').value=c.phone||'';if(!editingField('sunPlace'))$('sunPlace').value=c.sundayPlace||'';$('sunSpecial').checked=!!c.sundaySpecial;$('sunAll').checked=!!c.sundayAll;$('hoursOn').checked=!!c.hoursOn;$('openTime').value=c.openTime||'';$('closeTime').value=c.closeTime||'';$('paused').checked=!!c.paused;for(const k of ['open','close']){const v=c[k+'Time'];$(k+'AP').textContent=v?`(${v.slice(0,2)%12||12}:${v.slice(3)} ${v.slice(0,2)<12?'AM':'PM'})`:''}badges()};
 function badges(){
  const c=shopConfig,p=savedPrinter(),get=k=>{try{return localStorage.getItem(k)}catch{return null}},last=get('lastExport');
  $('bStore').textContent=$('signedIn').hidden?'Signed out':c.hoursOn&&c.openTime&&c.closeTime?`${c.openTime}–${c.closeTime}`:'Signed in · no hours';
@@ -716,7 +719,7 @@ async function receiveOrder(key,v){
  if(!v?.items)return false;
  // Prices come from this phone's menu, never from the customer's browser.
  const unknown=[];
- const items=Object.values(v.items).map(i=>{if(i.id==='delivery')return{n:'Delivery Charge',p:num(shopConfig.deliveryFee),q:1};const m=menu.find(m=>cloudKey(m.id)===String(i.id));if(!m)unknown.push(text(i.n));return{n:m?label(m):text(i.n),p:m?m.p:num(i.p),q:Math.min(50,Math.max(1,Math.round(num(i.q))))}});
+ const items=Object.values(v.items).map(i=>{const m=menu.find(m=>cloudKey(m.id)===String(i.id));if(!m)unknown.push(text(i.n));return{n:m?label(m):text(i.n),p:m?m.p:num(i.p),q:Math.min(50,Math.max(1,Math.round(num(i.q))))}});
  const total=sumItems(items),ts=num(v.timestamp||v.createdAt)||Date.now();
  if(v.orderType==='dine-in'){
   let n=num(v.tableNumber);
@@ -777,8 +780,8 @@ function saveShop(patch){
  cloud.saveConfig(config);showConfig(config);
  say(config.hoursOn&&(!config.openTime||!config.closeTime)?'Set both opening and closing times, or hours are not applied.':config.sundaySpecial&&!config.sundayPlace?'Enter the Sunday place name, or Sunday stays closed.':'Online order settings saved.')
 }
-for(const[id,key]of[['hoursOn','hoursOn'],['sunSpecial','sundaySpecial'],['sunAll','sundayAll'],['paused','paused'],['deliveryOn','deliveryOn'],['deliveryFee','deliveryFee'],['openTime','openTime'],['closeTime','closeTime']])
- $(id).onchange=()=>saveShop({[key]:$(id).type==='checkbox'?$(id).checked:$(id).type==='number'?Math.max(0,+$(id).value||0):$(id).value});
+for(const[id,key]of[['hoursOn','hoursOn'],['sunSpecial','sundaySpecial'],['sunAll','sundayAll'],['paused','paused'],['openTime','openTime'],['closeTime','closeTime']])
+ $(id).onchange=()=>saveShop({[key]:$(id).type==='checkbox'?$(id).checked:$(id).value});
 function lock(id,locked){
  $(id).readOnly=locked;
  for(const b of $(id).parentElement.querySelectorAll('button'))b.hidden=b.dataset.edit?!locked:locked
@@ -790,6 +793,15 @@ for(const[id,key]of[['shopPhone','phone'],['sunPlace','sundayPlace']]){
  row.querySelector('[data-ok]').onclick=()=>{if(!cloud)return say('Online ordering has not loaded. Reopen the app.');const v=key==='phone'?$(id).value.replace(/[^\d+]/g,''):$(id).value.trim();lock(id,true);saveShop({[key]:v})};
 }
 $('settings').addEventListener('change',badges);
+const FOOT='Thank you for ordering from Green Chillies!';
+const savedFoot=()=>{try{return localStorage.getItem('billFooter')||FOOT}catch{return FOOT}};
+$('footer').value=savedFoot();
+{const row=$('footer').parentElement;
+ row.querySelector('[data-edit]').onclick=()=>{lock('footer',false);$('footer').focus()};
+ row.querySelector('[data-no]').onclick=()=>{$('footer').value=savedFoot();lock('footer',true)};
+ row.querySelector('[data-ok]').onclick=()=>{try{localStorage.setItem('billFooter',$('footer').value.trim()||FOOT)}catch{return say('Could not save the footer note.')}$('footer').value=savedFoot();lock('footer',true);say('Footer note saved.')};
+}
+document.querySelectorAll('.acc').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)document.querySelectorAll('.acc').forEach(x=>{if(x!==d)x.open=false})}));
 document.querySelectorAll('.acc').forEach(d=>d.addEventListener('toggle',badges));
 $('publish').onclick=async()=>{
  if(!menu.length)return say('Add dishes before publishing.');
@@ -805,7 +817,9 @@ document.addEventListener('click',e=>{
  if(!set.delete(c))set.add(c);
  draw()
 });
+$('day').addEventListener('input',()=>monthly=false);
 ['find','findItem','q','date','day'].forEach(i=>$(i).addEventListener('input',draw));
+$('presets').onclick=e=>{const p=e.target.dataset.period;if(!p)return;monthly=p==='month';const d=new Date();if(p==='yesterday')d.setDate(d.getDate()-1);$('day').value=dayOf(d);draw()};
 $('allDates').onclick=()=>{$('date').value='';draw()};
 try{const v=localStorage.getItem('last-filter');if(v!==null&&document.querySelector(`[data-filter="${CSS.escape(v)}"]`))filter=v}catch{}
 $('key').innerHTML=[['off','Mark Out of Stock'],['edit','Edit'],['del','Remove']].map(([i,l])=>`<span>${ICON[i]}${l}</span>`).join('');
