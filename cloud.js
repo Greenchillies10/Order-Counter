@@ -3,6 +3,9 @@ import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured, keyOf } from
 import { autoPrint, hasOrder } from './autoprint.js';
 
 const QUEUE = 'menuQueue';
+// Online order settings (call button and Sunday rules), read by the customer page.
+const CONFIG_PATH = 'public_config', CONFIG = 'shopConfig', CONFIG_PENDING = 'shopConfigPending';
+export const readConfig = () => { try { return JSON.parse(localStorage.getItem(CONFIG)) || {} } catch { return {} } };
 const read = () => { try { return JSON.parse(localStorage.getItem(QUEUE)) || {} } catch { return {} } };
 const write = q => { try { localStorage.setItem(QUEUE, JSON.stringify(q)) } catch {} };
 // Dishes without a price stay off the customer page.
@@ -14,8 +17,8 @@ const occupiedTables = () => Object.fromEntries(JSON.parse(localStorage.getItem(
   .filter(o => o.orderType === 'dine-in' && !o.closedAt)
   .map(o => [`table_${o.tableNumber}${o.seat ? '_Seat_' + o.seat : ''}`, { occupied: true, persons: o.persons || '1' }]));
 
-export function createCloud({ getMenu, onAdopt, onOrder, status }) {
-  let api = null, database = null, auth = null, user = null, stopListening = null, sentTables = null;
+export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
+  let api = null, database = null, auth = null, user = null, stopListening = null, stopConfig = null, sentTables = null;
 
   // Writes table_status only when it changes. A paid or cleared table drops out, which deletes it.
   function syncTables() {
@@ -28,6 +31,20 @@ export function createCloud({ getMenu, onAdopt, onOrder, status }) {
       status('Table status was not updated. Publish the new database rules.', user);
       setTimeout(() => { sentTables = null }, 30000);
     });
+  }
+
+  // Settings changed on this phone wait until the server confirms them. Otherwise the online copy wins.
+  const pendingConfig = () => { try { return !!localStorage.getItem(CONFIG_PENDING) } catch { return false } };
+  function flushConfig() {
+    if (!user || !pendingConfig()) return;
+    const sent = readConfig(), json = JSON.stringify(sent);
+    api.set(api.ref(database, CONFIG_PATH), sent).then(() => {
+      if (JSON.stringify(readConfig()) === json) localStorage.removeItem(CONFIG_PENDING);
+    }).catch(() => status('Online order settings were not saved. Publish the new database rules.', user));
+  }
+  function saveConfig(config) {
+    try { localStorage.setItem(CONFIG, JSON.stringify(config)); localStorage.setItem(CONFIG_PENDING, '1') } catch {}
+    flushConfig();
   }
 
   // Menu changes wait here until the server confirms them, so none are lost while offline.
@@ -53,6 +70,13 @@ export function createCloud({ getMenu, onAdopt, onOrder, status }) {
       if (getMenu().length && (replacing() || !remote)) await publishAll();
     } catch { status('Could not reach the online menu. It will retry when you reopen the app.', user) }
     flush();
+    flushConfig();
+    stopConfig?.();
+    stopConfig = api.onValue(api.ref(database, CONFIG_PATH), snap => {
+      if (pendingConfig() || !snap.exists()) return;
+      try { localStorage.setItem(CONFIG, JSON.stringify(snap.val())) } catch {}
+      onConfig(snap.val());
+    }, () => status('Online order settings could not be read. Publish the new database rules.', user));
     stopListening = api.onChildAdded(api.ref(database, ORDERS_PATH), async snap => {
       // Remove from the queue only after the order is safely saved on this phone.
       const value = snap.val(), known = hasOrder(snap.key);
@@ -75,6 +99,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, status }) {
         user = u;
         sentTables = null;
         stopListening?.(); stopListening = null;
+        stopConfig?.(); stopConfig = null;
         status(u ? 'Signed in. Customer orders arrive while the app is open.' : 'Sign in to publish your menu and receive customer orders.', u);
         if (u) listen();
       });
@@ -87,6 +112,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, status }) {
     save: m => queue(m.id, publicDish(m)),
     remove: id => queue(id, null),
     publishAll,
+    saveConfig,
     signIn: (email, password) => auth ? api.signInWithEmailAndPassword(auth, email, password) : Promise.reject(new Error('offline')),
     signOut: () => api.signOut(auth)
   };

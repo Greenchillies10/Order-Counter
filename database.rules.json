@@ -1,5 +1,9 @@
 {
   "rules": {
+    "public_config": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'PASTE_YOUR_ADMIN_UID'"
+    },
     "public_menu": {
       ".read": true,
       ".write": "auth != null && auth.uid === 'PASTE_YOUR_ADMIN_UID'"

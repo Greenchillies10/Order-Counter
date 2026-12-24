@@ -92,7 +92,11 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
  <div class="box"><h2>Incoming calls</h2><label class="switch">Caller autofill<input id="caller" type="checkbox" role="switch"></label><small id="callerNote"></small><button id="appSettings" hidden>Open app settings</button></div>
  <div class="box"><h2>Online orders</h2><small id="cloudNote">Connecting…</small>
   <div id="signIn" hidden><input id="email" type="email" autocomplete="username" placeholder="Admin email" aria-label="Admin email"><input id="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"><button class="go" id="login">Sign in</button></div>
-  <div class="row" id="signedIn" hidden><button class="go" id="publish">Publish whole menu</button><button id="logout">Sign out</button></div></div>
+  <div class="row" id="signedIn" hidden><button class="go" id="publish">Publish whole menu</button><button id="logout">Sign out</button></div>
+  <div id="shopSettings" hidden><label>Shop Contact Phone<input id="shopPhone" type="tel" maxlength="20" autocomplete="off" placeholder="Optional. Shows a Call Shop button" class="wide"></label>
+   <label class="switch">Sunday Special Area Orders<input id="sunSpecial" type="checkbox" role="switch"></label>
+   <label>Sunday Allowed Place Name<input id="sunPlace" maxlength="100" autocomplete="off" placeholder="Area allowed on Sunday" class="wide"></label>
+   <label class="switch">Open Online Orders on Sunday (All Areas)<input id="sunAll" type="checkbox" role="switch"></label></div></div>
  <div class="box"><h2>Printing</h2><label class="switch">Direct Bluetooth Print (80mm)<input id="bt" type="checkbox" role="switch"></label><small>On: prints in one tap, on the built-in printer chosen below, otherwise through RawBT. Off: opens Android's print screen, where you can also save a PDF.</small>
   <div id="direct" hidden><label>Built-in ESC/POS printer<select id="printer"></select></label><div class="row"><button id="pairBt">Pair a new printer</button><button id="findBt">Show paired printers</button></div><button class="wide" id="testBt">Test print</button><small>Pair the printer in Android's Bluetooth screen once, come back, tap Show paired printers and choose it.</small></div></div>
  <div class="box"><h2>Your data</h2><div class="row"><button class="go" id="export">Export data</button><button id="importData">Import data</button></div><input id="file" type="file" accept=".json,application/json" hidden><small>Export saves your dishes and orders to a file. Import adds them back and keeps what is already here.</small><div id="confirm" hidden><p id="confirmText"></p><div class="row"><button class="go" id="confirmYes">Import</button><button id="confirmNo">Cancel</button></div></div></div>
@@ -628,6 +632,7 @@ $('bt').checked=btOn();
 $('bt').onchange=()=>{try{localStorage.setItem('btprint',$('bt').checked?'on':'off')}catch{}};
 
 // ---- online orders
+const showConfig=c=>{$('shopPhone').value=c.phone||'';$('sunPlace').value=c.sundayPlace||'';$('sunSpecial').checked=!!c.sundaySpecial;$('sunAll').checked=!!c.sundayAll};
 let audio=null;
 addEventListener('pointerdown',()=>{try{audio??=new AudioContext();audio.resume()}catch{}},{once:true});
 function chime(){
@@ -678,9 +683,11 @@ $('onlineView').onclick=()=>{hideOnline();if(arrivedAt==='dine')return show('din
 async function startCloud(){
  try{
   const {createCloud}=await import('./cloud.js');
-  cloud=createCloud({getMenu:()=>menu,onAdopt:adoptMenu,onOrder:receiveOrder,status:(note,user)=>{
+  const{readConfig}=await import('./cloud.js');
+  showConfig(readConfig());
+  cloud=createCloud({getMenu:()=>menu,onAdopt:adoptMenu,onConfig:showConfig,onOrder:receiveOrder,status:(note,user)=>{
    $('cloudNote').textContent=note;
-   $('signIn').hidden=!!user||!/^Sign in/.test(note);$('signedIn').hidden=!user
+   $('signIn').hidden=!!user||!/^Sign in/.test(note);$('signedIn').hidden=!user;$('shopSettings').hidden=!user
   }});
   await cloud.start()
  }catch{$('cloudNote').textContent='Online ordering could not load.'}
@@ -692,6 +699,12 @@ $('login').onclick=async()=>{
  $('login').disabled=false
 };
 $('logout').onclick=()=>cloud.signOut();
+$('shopSettings').onchange=()=>{
+ if(!cloud)return say('Online ordering has not loaded. Reopen the app.');
+ const config={phone:$('shopPhone').value.replace(/[^\d+]/g,''),sundaySpecial:$('sunSpecial').checked,sundayPlace:$('sunPlace').value.trim(),sundayAll:$('sunAll').checked};
+ showConfig(config);cloud.saveConfig(config);
+ say(config.sundaySpecial&&!config.sundayPlace?'Enter the Sunday place name, or Sunday stays closed.':'Online order settings saved.')
+};
 $('publish').onclick=async()=>{
  if(!menu.length)return say('Add dishes before publishing.');
  try{await cloud.publishAll();say(`Published ${menu.length} dishes.`)}catch{say('Could not publish the menu. Check the database rules.')}
