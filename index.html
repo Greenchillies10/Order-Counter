@@ -56,6 +56,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 .lock{display:flex;gap:6px;margin-bottom:10px}.lock input{flex:1;min-width:0;margin:0}.rep{border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px}.rep summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;min-height:32px}.sun label{flex:0 1 36%;align-self:center;font-size:.85rem;white-space:normal}.nest{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:8px 0}.nest>summary{cursor:pointer;font-weight:700;min-height:40px;align-content:center}#direct .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}#direct .row button,#testBt{width:100%;margin-inline:0}.times>div{flex:1 1 100%;min-width:0;white-space:nowrap}#settings hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .join{margin-bottom:8px}.join>summary{cursor:pointer;list-style:none;text-align:center;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:10px;font-weight:600}.join .row{margin-top:6px}
 :root{--cart-bottom:72px}body.has-cart main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))!important}body.has-cart #call{bottom:calc(136px + env(safe-area-inset-bottom,0px))}
+.lock input:disabled{opacity:.6;pointer-events:none}.lock.below{flex-wrap:wrap}.lock.below input{flex:1 1 100%}.lock.below button{flex:1}
 </style>
 <main>
 <h1>Order Counter</h1>
@@ -101,15 +102,17 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
  <details class="box acc"><summary><h2>Account / Sign In</h2></summary><small id="cloudNote">Connecting…</small>
   <div id="signIn"><input id="email" type="email" autocomplete="username" placeholder="Admin email" aria-label="Admin email"><input id="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"><button class="go" id="login">Sign in</button></div>
   <div class="row" id="signedIn" hidden><button class="go" id="publish">Publish whole menu</button><button id="logout">Sign out</button></div></details>
+ <details class="box acc"><summary><h2>Apps Script Web App</h2></summary><small id="scriptNote">Sign in under Account / Sign In to change this.</small>
+  <div id="scriptSettings" hidden><label for="scriptUrl">Push Script URL</label><div class="lock below"><input id="scriptUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec" disabled><button type="button" data-edit="scriptUrl">Edit</button><button type="button" class="go" data-ok="scriptUrl" hidden>Confirm</button><button type="button" data-no="scriptUrl" hidden>Cancel</button></div></div></details>
  <details class="box acc"><summary><h2>Online Store &amp; Hours</h2><span class="badge" id="bStore"></span></summary><small id="storeNote">Sign in under Account / Sign In to change these.</small>
   <div id="shopSettings" hidden>
    <label class="switch">Enable Shop Hours<input id="hoursOn" type="checkbox" role="switch"></label>
    <div class="row times"><div><span>Opens <b id="openAP"></b></span><input id="openTime" type="time" aria-label="Opens at"></div><div><span>Closes <b id="closeAP"></b></span><input id="closeTime" type="time" aria-label="Closes at"></div></div>
-   <hr><label for="shopPhone">Shop Contact Phone</label><div class="lock"><input id="shopPhone" type="tel" maxlength="20" autocomplete="off" placeholder="Optional. Shows a Call Shop button" readonly><button type="button" data-edit="shopPhone">Edit</button><button type="button" class="go" data-ok="shopPhone" hidden>Confirm</button><button type="button" data-no="shopPhone" hidden>Cancel</button></div>
-   <hr><label for="editLimit">Order Edit Time Limit (minutes)</label><div class="lock"><input id="editLimit" type="number" min="0" inputmode="numeric" readonly><button type="button" data-edit="editLimit">Edit</button><button type="button" class="go" data-ok="editLimit" hidden>Confirm</button><button type="button" data-no="editLimit" hidden>Cancel</button></div>
+   <hr><label for="shopPhone">Shop Contact Phone</label><div class="lock"><input id="shopPhone" type="tel" maxlength="20" autocomplete="off" placeholder="Optional. Shows a Call Shop button" disabled><button type="button" data-edit="shopPhone">Edit</button><button type="button" class="go" data-ok="shopPhone" hidden>Confirm</button><button type="button" data-no="shopPhone" hidden>Cancel</button></div>
+   <hr><label for="editLimit">Order Edit Time Limit (minutes)</label><div class="lock"><input id="editLimit" type="number" min="0" inputmode="numeric" disabled><button type="button" data-edit="editLimit">Edit</button><button type="button" class="go" data-ok="editLimit" hidden>Confirm</button><button type="button" data-no="editLimit" hidden>Cancel</button></div>
    <hr><label class="switch">Pause Online Orders Temporarily<input id="paused" type="checkbox" role="switch"></label>
    <label class="switch">Sunday Special Orders<input id="sunSpecial" type="checkbox" role="switch"></label>
-   <div class="lock sun"><label for="sunPlace">Sunday Allowed Place Name</label><input id="sunPlace" maxlength="100" autocomplete="off" placeholder="Area allowed on Sunday" readonly><button type="button" data-edit="sunPlace">Edit</button><button type="button" class="go" data-ok="sunPlace" hidden>Confirm</button><button type="button" data-no="sunPlace" hidden>Cancel</button></div>
+   <div class="lock sun"><label for="sunPlace">Sunday Allowed Place Name</label><input id="sunPlace" maxlength="100" autocomplete="off" placeholder="Area allowed on Sunday" disabled><button type="button" data-edit="sunPlace">Edit</button><button type="button" class="go" data-ok="sunPlace" hidden>Confirm</button><button type="button" data-no="sunPlace" hidden>Cancel</button></div>
    <label class="switch">Open Online Orders on Sunday (All Areas)<input id="sunAll" type="checkbox" role="switch"></label></div>
   </details>
  <details class="box acc"><summary><h2>Printing</h2><span class="badge" id="bPrint"></span></summary><details class="nest"><summary>Direct Bluetooth Print (80mm)</summary><label class="switch">Direct Bluetooth Print<input id="bt" type="checkbox" role="switch"></label><small>On: prints in one tap, on the built-in printer chosen below, otherwise through RawBT. Off: opens Android's print screen, where you can also save a PDF.</small>
@@ -531,10 +534,10 @@ $('place').onclick=async()=>{
 };
 
 function resetDish(){editing=null;$('dish').value=$('price').value=$('newCat').value='';drawCats('');$('formTitle').textContent='Add a dish'}
-function show(t){document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));drawBar()}
+function show(t){if(t==='orders'&&$('orders').hidden){filter='New Order';draw()}document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));drawBar()}
 
 // ---- cancel edit?
-const openLocks=()=>[...document.querySelectorAll('#settings .lock input:not([readonly])')];
+const openLocks=()=>[...document.querySelectorAll('#settings .lock input:not(:disabled)')];
 const isEditing=()=>!!editId||!!table||openLocks().length>0;
 const asker=document.createElement('dialog');asker.id='discard';
 asker.innerHTML='<h2>Cancel Edit?</h2><p>Your unsaved changes will be discarded.</p><div class="row"><button type="button" data-yes>Yes, Cancel Edit</button><button type="button" class="go">Keep Editing</button></div>';
@@ -565,7 +568,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.tab)return show(b.dataset.tab);
- if(b.dataset.filter!==undefined){filter=b.dataset.filter;try{localStorage.setItem('last-filter',filter)}catch{}return draw()}
+ if(b.dataset.filter!==undefined){filter=b.dataset.filter;return draw()}
  const {act,id}=b.dataset,m=menu.find(x=>x.id===id),o=orders.find(x=>x.id===id);
  // Deleting takes a second tap on the same button.
  const sure=(ask='Sure?')=>{if(b.dataset.sure)return true;b.dataset.sure=1;const was=b.innerHTML;b.textContent=ask;b.classList.remove('ic');b.classList.add('danger');setTimeout(()=>{delete b.dataset.sure;b.innerHTML=was;b.classList.remove('danger');if(was.startsWith('<svg'))b.classList.add('ic')},3000);return false};
@@ -771,9 +774,9 @@ $('editLimit').value=savedLimit();
 }
 // ---- online orders
 let shopConfig={};
-const editingField=id=>!$(id).readOnly;
+const editingField=id=>!$(id).disabled;
 // A field being edited keeps what is typed until Confirm or Cancel.
-const showConfig=c=>{shopConfig=c;if(!editingField('shopPhone'))$('shopPhone').value=c.phone||'';if(!editingField('sunPlace'))$('sunPlace').value=c.sundayPlace||'';$('sunSpecial').checked=!!c.sundaySpecial;$('sunAll').checked=!!c.sundayAll;$('hoursOn').checked=!!c.hoursOn;$('openTime').value=c.openTime||'';$('closeTime').value=c.closeTime||'';$('paused').checked=!!c.paused;for(const k of ['open','close']){const v=c[k+'Time'];$(k+'AP').textContent=v?`(${v.slice(0,2)%12||12}:${v.slice(3)} ${v.slice(0,2)<12?'AM':'PM'})`:''}badges()};
+const showConfig=c=>{shopConfig=c;if(!editingField('shopPhone'))$('shopPhone').value=c.phone||'';if(!editingField('sunPlace'))$('sunPlace').value=c.sundayPlace||'';if(!editingField('scriptUrl'))$('scriptUrl').value=c.scriptUrl||'';$('sunSpecial').checked=!!c.sundaySpecial;$('sunAll').checked=!!c.sundayAll;$('hoursOn').checked=!!c.hoursOn;$('openTime').value=c.openTime||'';$('closeTime').value=c.closeTime||'';$('paused').checked=!!c.paused;for(const k of ['open','close']){const v=c[k+'Time'];$(k+'AP').textContent=v?`(${v.slice(0,2)%12||12}:${v.slice(3)} ${v.slice(0,2)<12?'AM':'PM'})`:''}badges()};
 const t12=v=>`${v.slice(0,2)%12||12}:${v.slice(3)} ${v.slice(0,2)<12?'AM':'PM'}`;
 function badges(){
  const c=shopConfig,p=savedPrinter(),get=k=>{try{return localStorage.getItem(k)}catch{return null}},last=get('lastExport');
@@ -840,7 +843,7 @@ async function startCloud(){
   showConfig(readConfig());
   cloud=createCloud({getMenu:()=>menu,onAdopt:adoptMenu,onConfig:showConfig,onOrder:receiveOrder,status:(note,user)=>{
    $('cloudNote').textContent=note;
-   $('signIn').hidden=!!user;$('signedIn').hidden=!user;$('shopSettings').hidden=!user;$('storeNote').hidden=!!user;badges()
+   $('signIn').hidden=!!user;$('signedIn').hidden=!user;$('shopSettings').hidden=$('scriptSettings').hidden=!user;$('scriptNote').hidden=!!user;$('storeNote').hidden=!!user;badges()
   }});
   await cloud.start()
  }catch{$('cloudNote').textContent='Online ordering could not load.'}
@@ -861,14 +864,14 @@ function saveShop(patch){
 for(const[id,key]of[['hoursOn','hoursOn'],['sunSpecial','sundaySpecial'],['sunAll','sundayAll'],['paused','paused'],['openTime','openTime'],['closeTime','closeTime']])
  $(id).onchange=()=>saveShop({[key]:$(id).type==='checkbox'?$(id).checked:$(id).value});
 function lock(id,locked){
- $(id).readOnly=locked;
+ $(id).disabled=locked;
  for(const b of $(id).parentElement.querySelectorAll('button'))b.hidden=b.dataset.edit?!locked:locked
 }
-for(const[id,key]of[['shopPhone','phone'],['sunPlace','sundayPlace']]){
+for(const[id,key]of[['shopPhone','phone'],['sunPlace','sundayPlace'],['scriptUrl','scriptUrl']]){
  const row=$(id).parentElement;
  row.querySelector('[data-edit]').onclick=()=>{lock(id,false);$(id).focus()};
  row.querySelector('[data-no]').onclick=()=>{lock(id,true);showConfig(shopConfig)};
- row.querySelector('[data-ok]').onclick=()=>{if(!cloud)return say('Online ordering has not loaded. Reopen the app.');const v=key==='phone'?$(id).value.replace(/[^\d+]/g,''):$(id).value.trim();lock(id,true);saveShop({[key]:v})};
+ row.querySelector('[data-ok]').onclick=()=>{if(!cloud)return say('Online ordering has not loaded. Reopen the app.');const v=key==='phone'?$(id).value.replace(/[^\d+]/g,''):$(id).value.trim();if(key==='scriptUrl'&&v&&!/^https:\/\/script\.google\.com\/.+\/exec$/.test(v))return say('The script URL must start with https://script.google.com/ and end with /exec.');lock(id,true);saveShop({[key]:v})};
 }
 $('settings').addEventListener('change',badges);
 document.querySelectorAll('.acc').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)document.querySelectorAll('.acc').forEach(x=>{if(x!==d)x.open=false})}));
@@ -894,7 +897,7 @@ $('day').addEventListener('input',()=>monthly=false);
 ['find','findItem','q','date','day'].forEach(i=>$(i).addEventListener('input',draw));
 $('presets').onclick=e=>{const p=e.target.dataset.period;if(!p)return;monthly=p==='month';const d=new Date();if(p==='yesterday')d.setDate(d.getDate()-1);$('day').value=dayOf(d);draw()};
 $('allDates').onclick=()=>{$('date').value='';draw()};
-try{const v=localStorage.getItem('last-filter');if(v!==null&&document.querySelector(`[data-filter="${CSS.escape(v)}"]`))filter=v}catch{}
+filter='New Order';
 $('key').innerHTML=[['off','Mark Out of Stock'],['edit','Edit'],['del','Remove']].map(([i,l])=>`<span>${ICON[i]}${l}</span>`).join('');
 $('day').value=dayOf(Date.now());show('new');draw();
 if('serviceWorker' in navigator&&!window.Capacitor)navigator.serviceWorker.register('sw.js').catch(()=>{});

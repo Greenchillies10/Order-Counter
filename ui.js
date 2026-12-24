@@ -224,6 +224,42 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
   window.openOrderTarget();
 }
 
+// Closing a collapsible also closes everything inside it.
+document.addEventListener('toggle', e => {
+  if (e.target.tagName === 'DETAILS' && !e.target.open) for (const d of e.target.querySelectorAll('details[open]')) d.open = false;
+}, true);
+
+// Opens and Closes: labels in one column, clock boxes lined up in the other.
+document.head.append(el('style', '', '.times{display:grid!important;grid-template-columns:1fr auto;gap:14px;align-items:center}.times>div{display:contents}.times input[type=time]{width:9.5em;margin:0}.sync{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0}.sync .badge{min-width:0}'));
+
+// Last menu sync, with a manual button, on the Menu tab and under Account / Sign In.
+let syncing = false;
+const syncRows = [el('div', 'sync'), el('div', 'sync')];
+for (const row of syncRows) {
+  const now = tap('', 'Sync Now', async () => {
+    syncing = true; drawSync();
+    try { await window.menuSync.now(); $('msg').textContent = 'Published. The online menu is synced.' }
+    catch (e) { $('msg').textContent = window.menuSync ? e.message : 'Online ordering has not loaded.' }
+    syncing = false; drawSync();
+  });
+  row.append(el('span', 'badge'), now);
+}
+$('menu').prepend(syncRows[0]);
+$('signedIn').closest('details').append(syncRows[1]);
+function drawSync() {
+  let at = 0;
+  try { at = Number(localStorage.getItem('lastMenuSyncedAt')) || 0 } catch {}
+  const time = at ? new Date(at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/[ap]m/i, x => x.toUpperCase()) : 'never';
+  const waiting = window.menuSync?.waiting() || 0;
+  for (const row of syncRows) {
+    row.firstChild.textContent = `Last synced: ${time}${waiting ? ` · ${waiting} waiting` : ''}`;
+    row.lastChild.textContent = syncing ? 'Syncing…' : 'Sync Now';
+    row.lastChild.disabled = syncing;
+  }
+}
+window.addEventListener('menusync', drawSync);
+drawSync();
+
 // The browser preview inside Claude keeps records elsewhere, so it keeps the old layout.
 if (!window.claude) start();
 

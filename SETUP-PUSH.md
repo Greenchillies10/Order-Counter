@@ -34,7 +34,7 @@ If you paste database.rules.json over your live rules, replace every PASTE_YOUR_
 ## 4. Phone
 1. Install the new APK, import your backup, sign in, allow notifications.
 2. Choose the printer again and turn Auto-print KOT on.
-3. Settings > Online Store & Hours > paste the /exec URL into Push Script URL.
+3. Settings > Apps Script Web App > Edit, paste the /exec URL into Push Script URL, then Confirm.
 4. Run `testSetup` again. It should report 1 registered phone.
 5. On Xiaomi, Oppo, Vivo, Realme: allow Autostart and set battery to No restrictions.
 

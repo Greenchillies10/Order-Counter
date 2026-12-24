@@ -46,6 +46,9 @@ function watchNotificationTaps() {
 }
 
 const QUEUE = 'menuQueue';
+// Shown on the Menu tab and under Account. Set only after the server confirms a menu write.
+const changed = () => window.dispatchEvent(new Event('menusync'));
+const synced = () => { try { localStorage.setItem('lastMenuSyncedAt', String(Date.now())) } catch {} changed() };
 // Online order settings (call button and Sunday rules), read by the customer page.
 const CONFIG_PATH = 'public_config', CONFIG = 'shopConfig', CONFIG_PENDING = 'shopConfigPending';
 export const readConfig = () => { try { return JSON.parse(localStorage.getItem(CONFIG)) || {} } catch { return {} } };
@@ -84,23 +87,6 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
       sentToken = uid + token;
     } catch { status('Closed-app alerts are not set up. Check the admin_tokens database rule.', user) }
   }
-
-  // Apps Script Web App address, under Settings > Online Store & Hours.
-  const urlBox = document.createElement('label');
-  urlBox.textContent = 'Push Script URL (Apps Script Web App)';
-  const urlInput = document.createElement('input');
-  urlInput.type = 'url'; urlInput.autocomplete = 'off';
-  urlInput.placeholder = 'https://script.google.com/macros/s/.../exec';
-  urlInput.value = readConfig().scriptUrl || '';
-  urlBox.append(urlInput);
-  document.getElementById('shopSettings')?.append(urlBox);
-  const applyConfig = config => { urlInput.value = config.scriptUrl || ''; onConfig(config) };
-  urlInput.onchange = () => {
-    const url = urlInput.value.trim();
-    if (url && !/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) return void (document.getElementById('msg').textContent = 'The script URL must start with https://script.google.com/ and end with /exec.');
-    saveConfig({ scriptUrl: url });
-    applyConfig(readConfig());
-  };
 
   // Gives the background service what it needs. Sends only when something changed.
   function syncNative() {
@@ -160,18 +146,29 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
   }
 
   // Menu changes wait here until the server confirms them, so none are lost while offline.
-  function queue(id, value) { const q = read(); q[keyOf(id)] = value; write(q); flush() }
+  function queue(id, value) { const q = read(); q[keyOf(id)] = value; write(q); changed(); flush() }
   function flush() {
     if (!user) return;
     for (const [key, value] of Object.entries(read())) {
       api.set(api.ref(database, MENU_PATH + '/' + key), value).then(() => {
         const q = read();
-        if (JSON.stringify(q[key]) === JSON.stringify(value)) { delete q[key]; write(q) }
+        if (JSON.stringify(q[key]) === JSON.stringify(value)) { delete q[key]; write(q); synced() }
       }).catch(() => status('The online menu was not updated. Check the database rules.', user));
     }
   }
   const whole = () => Object.fromEntries(getMenu().filter(publicDish).map(m => [keyOf(m.id), publicDish(m)]));
-  async function publishAll() { await api.set(api.ref(database, MENU_PATH), whole()); write({}); replaced() }
+  async function publishAll() { await api.set(api.ref(database, MENU_PATH), whole()); write({}); replaced(); synced() }
+  window.menuSync = {
+    signedIn: () => !!user,
+    waiting: () => Object.keys(read()).length,
+    now: async () => {
+      if (!user) throw new Error('Sign in under Settings > Account / Sign In first.');
+      // An empty phone must not wipe the online menu.
+      if (!getMenu().length) throw new Error('Add dishes before syncing.');
+      // Firebase holds a write while offline, so stop waiting after 10 seconds.
+      await Promise.race([publishAll(), new Promise((_, fail) => setTimeout(() => fail(new Error('No reply yet. Check the internet.')), 10000))]);
+    }
+  };
 
   async function receive(snap) {
     await onScreen();
@@ -203,7 +200,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
     stopConfig = api.onValue(api.ref(database, CONFIG_PATH), snap => {
       if (pendingConfig() || !snap.exists()) return;
       try { localStorage.setItem(CONFIG, JSON.stringify(snap.val())) } catch {}
-      applyConfig(snap.val());
+      onConfig(snap.val());
     }, () => status('Online order settings could not be read. Publish the new database rules.', user));
     // One at a time, oldest first. claimOrder() stops a second KOT for the same order ID.
     const take = snap => { intake = intake.then(() => receive(snap)).catch(() => {}) };
@@ -224,6 +221,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
       auth = au.initializeAuth(fb, { persistence: au.indexedDBLocalPersistence });
       au.onAuthStateChanged(auth, async u => {
         user = u;
+        changed();
         sentTables = sentNative = null;
         sentToken = '';
         stopListening?.(); stopListening = null;
