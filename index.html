@@ -169,7 +169,7 @@ const catQty=c=>menu.filter(m=>cat(m)===c).flatMap(inCart).reduce((t,k)=>t+cart[
 // Clearing a search folds the list again, leaving categories with selected dishes open.
 function searching(list,input){
  const on=!!$(input).value.trim();
- if(searched[list]&&!on)opened[list]=new Set(list==='pick'?menu.map(cat).filter(catQty):[]);
+ if(searched[list]&&!on)opened[list]=new Set(list==='pick'?menu.map(cat).filter(catQty).slice(0,1):[]);
  return searched[list]=on;
 }
 const catHead=(c,rows,open)=>`<div class="cat">${fold(c,rows.length,open,catOff(c)?' <small>Unavailable</small>':'',catQty(c),'data-list="pick"')}</div>`;
@@ -327,12 +327,13 @@ function billCard(t){
   <label>Number of persons<select data-k="persons" data-id="${esc(t.id)}" ${t.persons?'disabled':''}>${opts(persons,t.persons||'Not set')}</select></label>
   <label>Kitchen status<select data-k="kitchen" data-id="${esc(t.id)}">${opts(['Preparing','Served'],t.kitchen)}</select></label>
   <div class="sub">Initial Order</div>${lines(t.items,-1)}
+  ${btn('printKot',t.id,'Print KOT','class="wide"')}
   ${extras?'<div class="sub">Additional</div>'+extras:''}
   <div class="mark sum"><span>Grand Total</span><span>${rs(t.total)}</span></div>
-  <div class="printrow">${btn('printKot',t.id,'Print KOT')}${btn('printBill',t.id,'Print Bill')}</div>
+  ${btn('printBill',t.id,'Print Bill','class="wide"')}
   ${btn('tableAdd',n,'Add dishes',`class="wide" ${data}`)}
   ${joinBox(t,data)}
-  <div><b>Bill: Unpaid</b></div><div class="row">${btn('payCash',n,'Paid — Cash',`class="go" ${data}`)}${btn('payUPI',n,'Paid — UPI',`class="go" ${data}`)}${btn('tableClear',n,'Clear without bill',data)}</div></div>`
+  <div><b>Bill: Unpaid</b></div><div class="row pay">${btn('payCash',n,'Paid — Cash',`class="go" ${data}`)}${btn('payUPI',n,'Paid — UPI',`class="go" ${data}`)}${btn('tableClear',n,'Clear without bill',data)}</div></div>`
 }
 function drawTables(){
  $('tables').innerHTML=TABLES.map(n=>{
@@ -845,8 +846,11 @@ document.addEventListener('click',e=>{
  if(x){$(x.dataset.clear).value='';draw()}
  if(!h||searched[h.dataset.list])return;
  const set=opened[h.dataset.list],c=h.dataset.head;
- if(!set.delete(c))set.add(c);
- draw()
+ if(!set.delete(c)){set.clear();set.add(c)}
+ const top=h.getBoundingClientRect().top,id=h.parentElement.closest('[id]')?.id;
+ draw();
+ const now=[...document.querySelectorAll(`#${id} [data-head]`)].find(x=>x.dataset.head===c);
+ if(now)scrollBy({top:now.getBoundingClientRect().top-top,behavior:'instant'});
 });
 $('day').addEventListener('input',()=>monthly=false);
 ['find','findItem','q','date','day'].forEach(i=>$(i).addEventListener('input',draw));
