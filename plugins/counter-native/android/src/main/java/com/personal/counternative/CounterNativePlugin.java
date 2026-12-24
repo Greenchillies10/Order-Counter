@@ -223,6 +223,23 @@ public class CounterNativePlugin extends Plugin {
         call.resolve(new JSObject().put("devices", list));
     }
 
+    // Opens and closes the printer socket. Nothing is printed.
+    @PluginMethod
+    @SuppressLint("MissingPermission")
+    public void ping(PluginCall call) {
+        if (asksFirst(call)) return;
+        BluetoothAdapter bt = adapter();
+        if (bt == null || !bt.isEnabled()) { call.reject("Turn Bluetooth on"); return; }
+        printing.execute(() -> {
+            try (BluetoothSocket socket = bt.getRemoteDevice(call.getString("address", "")).createRfcommSocketToServiceRecord(SPP)) {
+                socket.connect();
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("Printer not reached", e);
+            }
+        });
+    }
+
     @PluginMethod
     @SuppressLint("MissingPermission")
     public void printDirect(PluginCall call) {
