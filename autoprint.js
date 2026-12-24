@@ -1,5 +1,6 @@
 // Prints the KOT and/or bill when a customer order arrives.
 import { kot, bill, base64 } from './receipt.js';
+import { billName } from './seats.js';
 
 const get = k => { try { return localStorage.getItem(k) } catch { return null } };
 const json = (k, fallback) => { try { return JSON.parse(get(k)) ?? fallback } catch { return fallback } };
@@ -41,7 +42,7 @@ export function autoPrint(key, incoming) {
   const o = find(key);
   if (!o || !native) return;
   const dine = o.orderType === 'dine-in', number = String(o.id).replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase();
-  const place = dine ? `Table ${o.tableNumber}${o.seat ? ' — Seat ' + o.seat : ''}` : `Online Order #${number}`;
+  const place = dine ? billName(o).toUpperCase() : `Online Order #${number}`;
   const persons = dine && o.persons !== 'Not set' ? o.persons : '';
   // A follow-up order joins an open table bill, so only its own dishes go to the kitchen.
   const extra = dine && o.id !== key ? o.extras?.find(x => x.ts === Number(incoming?.timestamp)) || o.extras?.at(-1) : null;

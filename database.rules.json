@@ -63,13 +63,18 @@
           ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
         },
         "persons": {
-          ".validate": "newData.val() === '1' || newData.val() === '2' || newData.val() === '3' || newData.val() === '4' || newData.val() === '5' || newData.val() === '6' || newData.val() === '7' || newData.val() === '8' || newData.val() === '9' || newData.val() === '10' || newData.val() === '4+'"
+          ".validate": "newData.val() === '1' || newData.val() === '2' || newData.val() === '3' || newData.val() === '4' || newData.val() === '5' || newData.val() === '6' || newData.val() === '7' || newData.val() === '8' || newData.val() === '9' || newData.val() === '10' || newData.val() === '11' || newData.val() === '12' || newData.val() === '13' || newData.val() === '14' || newData.val() === '15' || newData.val() === '4+'"
         },
         "timestamp": {
           ".validate": "newData.val() === now"
         },
+        "joinedTables": {
+          "$i": {
+            ".validate": "($i === '0' || $i === '1') && newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
+          }
+        },
         "seat": {
-          ".validate": "newData.val() === 'A' || newData.val() === 'B' || newData.val() === 'C' || newData.val() === 'D'"
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().matches(/^A?B?C?D?$/)"
         },
         "$other": {
           ".validate": false

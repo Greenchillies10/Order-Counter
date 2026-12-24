@@ -1,6 +1,7 @@
 // Online menu and incoming customer orders. The counter keeps working if this cannot load.
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured, keyOf } from './firebase-config.js';
 import { autoPrint, hasOrder } from './autoprint.js';
+import { joinedOf, takenBy } from './seats.js';
 
 const QUEUE = 'menuQueue';
 // Online order settings (call button and Sunday rules), read by the customer page.
@@ -12,10 +13,19 @@ const write = q => { try { localStorage.setItem(QUEUE, JSON.stringify(q)) } catc
 const publicDish = m => m.p > 0 ? { n: m.n, p: m.p, c: m.c || 'Other', o: m.o ?? 1e12, on: m.on !== false, catOff: !!m.coff, inStock: m.on !== false && !m.coff } : null;
 const replacing = () => { try { return !!localStorage.getItem('menuReplace') } catch { return false } };
 const replaced = () => { try { localStorage.removeItem('menuReplace') } catch {} };
-// Tables and seats with an unpaid bill, read from the orders saved on this phone.
-const occupiedTables = () => Object.fromEntries(JSON.parse(localStorage.getItem('orders') || '[]')
-  .filter(o => o.orderType === 'dine-in' && !o.closedAt)
-  .map(o => [`table_${o.tableNumber}${o.seat ? '_Seat_' + o.seat : ''}`, { occupied: true, persons: o.persons || '1' }]));
+// Each table's taken seats and unpaid bills, read from the orders saved on this phone.
+function occupiedTables() {
+  const open = JSON.parse(localStorage.getItem('orders') || '[]').filter(o => o.orderType === 'dine-in' && !o.closedAt);
+  const tables = {}, part = o => ({ seat: o.seat || '', persons: o.persons || '1' });
+  for (const o of open) {
+    const t = tables['table_' + o.tableNumber] ||= { occupied: true, persons: o.persons || '1', bills: [] };
+    t.bills.push(part(o));
+    t.seats = takenBy(t.bills);
+  }
+  for (const o of open) for (const n of joinedOf(o))
+    tables['table_' + n] ||= { occupied: true, persons: o.persons || '1', seats: 'WHOLE', joinedTo: o.tableNumber, bills: [part(o)] };
+  return tables;
+}
 
 export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
   let api = null, database = null, auth = null, user = null, stopListening = null, stopConfig = null, sentTables = null;

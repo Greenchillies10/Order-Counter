@@ -1,4 +1,5 @@
 // Phone layout for the tab bar, Online Orders and Dine-In. It rearranges the buttons the app already draws.
+import { TABLES, joinedOf, billName, takenBy, freeSeats } from './seats.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const rs = n => '₹' + Number(n).toLocaleString('en-IN');
@@ -131,14 +132,20 @@ details.more>div{position:absolute;right:0;z-index:3;background:var(--card);bord
 
   function drawDine() {
     const open = orders().filter(o => o.orderType === 'dine-in' && !o.closedAt);
-    grid.replaceChildren(...Array.from({ length: 10 }, (_, i) => i + 1).flatMap(n => {
+    grid.replaceChildren(...TABLES.flatMap(n => {
+      const host = open.find(o => joinedOf(o).includes(n));
       const bills = open.filter(o => o.tableNumber === n).sort((a, b) => (a.seat || '').localeCompare(b.seat || ''));
+      if (!bills.length && host) {
+        const tile = el('div', 'tile busy');
+        tile.append(tap('open', `<div><b>Table ${n}</b></div><div><b>Joined → Table ${host.tableNumber}</b></div>`, () => { openId = host.id; drawSheet() }));
+        return tile;
+      }
       if (!bills.length) return busyOnly ? [] : el('div', 'tile', `<div><b>Table ${n}</b><small>Empty</small></div><button data-act="tableNew" data-id="${n}">+ Add</button>`);
       return bills.map((t, i) => {
         const tile = el('div', 'tile busy');
-        const body = tap('open', `<div><b>Table ${n}${t.seat ? ' · ' + t.seat : ''}</b><span class="k ${t.kitchen === 'Served' ? 'Served' : ''}">${esc(t.kitchen)}</span></div><div><small>${esc(t.persons || '?')} persons</small><b>${rs(t.total)}</b></div><div>${timer(t.ts)}</div>`, () => { openId = t.id; drawSheet() });
+        const body = tap('open', `<div><b>${esc(billName(t))}</b><span class="k ${t.kitchen === 'Served' ? 'Served' : ''}">${esc(t.kitchen)}</span></div><div><small>${esc(t.persons || '?')} persons</small><b>${rs(t.total)}</b></div><div>${timer(t.ts)}</div>`, () => { openId = t.id; drawSheet() });
         tile.append(body);
-        if (i === bills.length - 1) tile.append(el('button', '', '+ Seat'));
+        if (i === bills.length - 1 && !host && freeSeats(takenBy(bills.map(b => ({ seat: b.seat || '' })))).length) tile.append(el('button', '', '+ Seat'));
         Object.assign(tile.querySelector('button:not(.open)')?.dataset || {}, { act: 'tableNew', id: n });
         return tile;
       });
