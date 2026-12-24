@@ -57,6 +57,40 @@ public class CounterNativePlugin extends Plugin {
     private String number = "";
     private WebView printView;   // kept so it is not collected while Android is printing
     private boolean askedToNotify = false;
+    private volatile JSObject pendingTarget;   // order of the last tapped notification
+
+    @Override
+    public void load() {
+        takeTarget(getActivity().getIntent());   // app was closed
+    }
+
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        super.handleOnNewIntent(intent);
+        JSObject data = takeTarget(intent);      // app was open or minimised
+        if (data != null) notifyListeners("notificationTapped", data);
+    }
+
+    private JSObject takeTarget(Intent intent) {
+        // Reopening from Recents repeats the old intent, so it is ignored.
+        if (intent == null || !intent.hasExtra("orderId")
+                || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null;
+        JSObject data = new JSObject();
+        for (String name : new String[] { "orderId", "orderType", "tableNumber", "seat" }) {
+            String value = intent.getStringExtra(name);
+            data.put(name, value == null ? "" : value);
+            intent.removeExtra(name);
+        }
+        pendingTarget = data;
+        return data;
+    }
+
+    @PluginMethod
+    public void consumePendingNotificationTarget(PluginCall call) {
+        JSObject data = pendingTarget;
+        pendingTarget = null;
+        call.resolve(data == null ? new JSObject() : data);
+    }
 
     @Override
     protected void handleOnResume() {

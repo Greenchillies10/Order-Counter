@@ -40,7 +40,7 @@ public class OrderPushService extends FirebaseMessagingService {
             if (config.optString("databaseURL").isEmpty()) return;   // signed out
             if (!OrderStore.seen(this, key)) {
                 String order = message.getData().get("order");
-                if (order == null) alert(key.hashCode(), "New order", "Open Order Counter to see it.");
+                if (order == null) alert(key.hashCode(), "New order", "Tap to open the order.", route(key, "", 0, ""));
                 else receive(config, key, new JSONObject(order));
             }
             printWaiting(config);
@@ -50,7 +50,17 @@ public class OrderPushService extends FirebaseMessagingService {
         }
     }
 
+    /** Tells the app which order a tapped notification belongs to. */
+    private static Intent route(String orderId, String orderType, int table, String seat) {
+        return new Intent().putExtra("orderId", orderId).putExtra("orderType", orderType)
+                .putExtra("tableNumber", table > 0 ? String.valueOf(table) : "").putExtra("seat", seat);
+    }
+
     private void alert(int id, String title, String text) {
+        alert(id, title, text, null);
+    }
+
+    private void alert(int id, String title, String text, Intent target) {
         NotificationManager m = getSystemService(NotificationManager.class);
         if (Build.VERSION.SDK_INT >= 26) {
             // IMPORTANCE_HIGH channels use the default sound.
@@ -59,11 +69,17 @@ public class OrderPushService extends FirebaseMessagingService {
             m.createNotificationChannel(loud);
         }
         Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        int requestCode = 0;
+        if (target != null) {
+            open.putExtras(target);
+            requestCode = target.getStringExtra("orderId").hashCode();   // one PendingIntent per order
+        }
         m.notify(id, new NotificationCompat.Builder(this, LOUD)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(title)
                 .setContentText(text)
-                .setContentIntent(PendingIntent.getActivity(this, 0, open,
+                .setContentIntent(PendingIntent.getActivity(this, requestCode, open,
                         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setDefaults(Notification.DEFAULT_ALL)
@@ -120,7 +136,8 @@ public class OrderPushService extends FirebaseMessagingService {
         t.time = v.optLong("timestamp", v.optLong("createdAt", System.currentTimeMillis()));
         t.note = v.optString("note", "");
         if (t.note.length() > 200) t.note = t.note.substring(0, 200);
-        String billId = key;
+        String billId = key, orderType = "online", tableSeat = "";
+        int tableNo = 0;
 
         if ("dine-in".equals(v.optString("orderType"))) {
             int table = v.optInt("tableNumber");
@@ -166,6 +183,9 @@ public class OrderPushService extends FirebaseMessagingService {
             for (int m : joined) name.append(" + T").append(m);
             if (!seat.isEmpty()) name.append(" / ").append(seatText(seat));
             t.table = name.toString();
+            orderType = "dine-in";
+            tableNo = table;
+            tableSeat = seat;
         } else {
             if (v.optString("phone").replaceAll("\\D", "").length() < 10) { OrderStore.markSeen(this, key); return; }
             t.customer = v.optString("name", "");
@@ -205,7 +225,8 @@ public class OrderPushService extends FirebaseMessagingService {
 
         String where = t.table.equals("Delivery") ? "Delivery: " + t.customer : t.table;
         alert(key.hashCode(), t.extra ? "More dishes ordered" : "New order",
-                where + " \u00b7 " + count + " items \u00b7 \u20b9" + Math.round(total));
+                where + " \u00b7 " + count + " items \u00b7 \u20b9" + Math.round(total),
+                route(billId, orderType, tableNo, tableSeat));
         OrderStore.markSeen(this, key);
 
         if (!canPrint(config) || t.items.isEmpty()) return;
