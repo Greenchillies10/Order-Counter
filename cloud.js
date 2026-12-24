@@ -30,6 +30,21 @@ function adoptNumbers(allocated = {}) {
   if (changed) try { localStorage.setItem('billNos', JSON.stringify(d)) } catch {}
 }
 
+// A tapped notification: ui.js opens window.orderTarget once the order is on this phone.
+function watchNotificationTaps() {
+  if (!native) return;
+  const open = target => {
+    if (!target?.orderId) return;
+    window.orderTarget = target;
+    window.openOrderTarget?.();
+  };
+  native.addListener('notificationTapped', data => {
+    native.consumePendingNotificationTarget().catch(() => {});
+    open(data);
+  });
+  native.consumePendingNotificationTarget().then(open).catch(() => {});
+}
+
 const QUEUE = 'menuQueue';
 // Online order settings (call button and Sunday rules), read by the customer page.
 const CONFIG_PATH = 'public_config', CONFIG = 'shopConfig', CONFIG_PENDING = 'shopConfigPending';
@@ -199,6 +214,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
   }
 
   async function start() {
+    watchNotificationTaps();
     if (!isConfigured()) return status('Online ordering is not set up: the database address in firebase-config.js is incomplete.', null);
     try {
       const [app, db, au] = await Promise.all(['app', 'database', 'auth'].map(n => import(`${SDK}firebase-${n}.js`)));
