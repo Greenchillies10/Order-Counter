@@ -21,6 +21,8 @@ if (App) {
   };
   App.addListener('backButton', () => {
     if (dialog.open) return dialog.close();
+    const cartSheet = document.querySelector('#cartSheet:not(.off) [data-shut]');
+    if (cartSheet) return cartSheet.click();
     if (window.editGuard?.()) return;
     const menu = document.querySelector('details.more[open]');
     if (menu) return menu.removeAttribute('open');

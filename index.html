@@ -55,6 +55,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 .acc>summary h2{flex:1;min-width:0;margin:0}.acc>summary .badge{font-size:.75rem;text-align:right;max-width:45%}.acc[open]>summary{margin-bottom:8px}
 .lock{display:flex;gap:6px;margin-bottom:10px}.lock input{flex:1;min-width:0;margin:0}.rep{border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px}.rep summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;min-height:32px}.sun label{flex:0 1 36%;align-self:center;font-size:.85rem;white-space:normal}.nest{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:8px 0}.nest>summary{cursor:pointer;font-weight:700;min-height:40px;align-content:center}#direct .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}#direct .row button,#testBt{width:100%;margin-inline:0}.times>div{flex:1 1 100%;min-width:0;white-space:nowrap}#settings hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .join{margin-bottom:8px}.join>summary{cursor:pointer;list-style:none;text-align:center;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:10px;font-weight:600}.join .row{margin-top:6px}
+:root{--cart-bottom:72px}body.has-cart main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))!important}body.has-cart #call{bottom:calc(136px + env(safe-area-inset-bottom,0px))}
 </style>
 <main>
 <h1>Order Counter</h1>
@@ -124,6 +125,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 <script type="module">
 import { kot, bill, base64, plain, tableLine } from './receipt.js';
 import './billui.js';
+import { cartBar } from './cartbar.js';
 import { TABLES, PERSONS, SEATS, isSeat, seatText, joinedOf, billName, takenBy, freeSeats, autoSeat } from './seats.js';
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const rs=n=>'₹'+Number(n).toLocaleString('en-IN'), dayOf=t=>new Date(t).toLocaleDateString('en-CA');
@@ -220,12 +222,34 @@ function drawPick(){
  };
  $('pick').innerHTML=found.length?list(found,cell,catHead,m=>inCart(m).length?' sel':'',c=>all||opened.pick.has(c)):menu.length?'<small>No matching dish.</small>':'<small>No dishes yet. Add them under Menu.</small>';
 }
+const drawer=cartBar({onOpen:()=>placeLabel()});
+const placeBtn=document.createElement('button');placeBtn.type='button';placeBtn.className='go';drawer.footer.append(placeBtn);
+// What the order form still needs before it can be placed.
+const missing=()=>table||editId?null:!/^\d{10}$/.test($('phone').value)?'phone':!$('addr').value.trim()?'addr':null;
+function placeLabel(){placeBtn.textContent=missing()?'Scroll to Details':$('place').textContent}
+placeBtn.onclick=()=>{
+ const id=missing();drawer.close();
+ if(!id)return $('place').click();
+ say(id==='phone'?'The phone number must be exactly 10 digits.':'Add a delivery location.');
+ $(id).focus({preventScroll:true});$(id).scrollIntoView({behavior:'smooth',block:'center'})
+};
+function drawBar(){
+ drawer.update(Object.entries(cart).map(([k,c])=>{
+  const m=menu.find(x=>label(x)===c.n&&x.p===c.p);
+  return {name:m?`${m.n} (${cat(m)})`:c.n,price:c.p,qty:c.q,minus:`data-act="less" data-id="${esc(k)}"`,plus:`data-act="more" data-id="${esc(k)}"`}
+ }),!$('new').hidden);
+ placeLabel()
+}
 function drawCart(){
+ // Changes made in the drawer must not move the menu behind it.
+ const before=drawer.isOpen()?$('pick').getBoundingClientRect().top:null;
  drawPick();
  $('cart').innerHTML=Object.entries(cart).map(([k,c])=>`<div class="line"><span>${esc(c.n)}<small>${rs(c.p)} × ${c.q} = ${rs(c.p*c.q)}</small></span><span>${btn('less',k,'−')} ${c.q} ${btn('more',k,'+')}</span></div>`).join('')||'<small>Add dishes from the menu.</small>';
  $('total').textContent='Total '+rs(cartTotal());
  const old=orders.find(o=>o.id===editId);
- $('paidNote').textContent=old&&old.paid==='Paid'&&cartTotal()>old.total?`${rs(old.total)} was already paid. After saving, set the order to Pending if the extra ${rs(cartTotal()-old.total)} is not collected.`:''
+ $('paidNote').textContent=old&&old.paid==='Paid'&&cartTotal()>old.total?`${rs(old.total)} was already paid. After saving, set the order to Pending if the extra ${rs(cartTotal()-old.total)} is not collected.`:'';
+ drawBar();
+ if(before!==null)scrollBy({top:$('pick').getBoundingClientRect().top-before,behavior:'instant'})
 }
 function addDish(m){
  const n=label(m),k=Object.keys(cart).find(k=>cart[k].n===n&&cart[k].p===m.p);
@@ -507,7 +531,7 @@ $('place').onclick=async()=>{
 };
 
 function resetDish(){editing=null;$('dish').value=$('price').value=$('newCat').value='';drawCats('');$('formTitle').textContent='Add a dish'}
-function show(t){document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t))}
+function show(t){document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));drawBar()}
 
 // ---- cancel edit?
 const openLocks=()=>[...document.querySelectorAll('#settings .lock input:not([readonly])')];
