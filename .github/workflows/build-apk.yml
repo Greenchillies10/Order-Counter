@@ -20,6 +20,8 @@ jobs:
       - run: npm install
       - run: npm run build:web
       - run: npx cap add android
+      # Firebase settings for push. The Capacitor template applies the Google plugin when this file exists.
+      - run: cp google-services.json android/app/google-services.json
       - run: ./gradlew assembleDebug
         working-directory: android
       - uses: actions/upload-artifact@v6
