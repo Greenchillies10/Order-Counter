@@ -21,4 +21,5 @@ dependencies {
     implementation project(':capacitor-android')
     implementation "androidx.activity:activity:${rootProject.ext.has('androidxActivityVersion') ? rootProject.ext.androidxActivityVersion : '1.9.2'}"
     implementation "androidx.appcompat:appcompat:${rootProject.ext.has('androidxAppCompatVersion') ? rootProject.ext.androidxAppCompatVersion : '1.7.0'}"
+    implementation "com.google.firebase:firebase-messaging:24.1.0"
 }
