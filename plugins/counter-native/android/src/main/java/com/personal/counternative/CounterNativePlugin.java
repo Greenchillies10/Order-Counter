@@ -9,6 +9,7 @@ import android.bluetooth.BluetoothManager;
 import android.util.Base64;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.annotation.PermissionCallback;
+import com.google.firebase.messaging.FirebaseMessaging;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import android.content.ActivityNotFoundException;
@@ -67,7 +68,7 @@ public class CounterNativePlugin extends Plugin {
         OrderStore.appVisible = false;
     }
 
-    // ---- background order listener
+    // ---- closed-app orders (see OrderPushService)
 
     @PluginMethod
     public void syncBackgroundConfig(PluginCall call) {
@@ -75,22 +76,19 @@ public class CounterNativePlugin extends Plugin {
         if (call.getData().optBoolean("signedOut")) {
             OrderStore.prefs(context).edit().remove("idToken").remove("refreshToken")
                     .remove("config").remove("jobs").remove("pending").commit();
-            context.stopService(new Intent(context, OrderListenerService.class));
             call.resolve();
             return;
         }
         try {
             JSONObject config = new JSONObject(call.getData().toString());
-            OrderStore.prefs(context).edit().putString("idToken", config.optString("idToken"))
-                    .putString("refreshToken", config.optString("refreshToken")).commit();
-            config.remove("idToken");
+            config.remove("idToken");        // the push service needs no sign-in of its own
             config.remove("refreshToken");
+            OrderStore.prefs(context).edit().remove("idToken").remove("refreshToken").commit();
             OrderStore.saveConfig(context, config);
         } catch (JSONException e) {
             call.reject("Bad settings", e);
             return;
         }
-        OrderListenerService.start(context);
         if (Build.VERSION.SDK_INT >= 33 && !askedToNotify && getPermissionState("notifications") != PermissionState.GRANTED) {
             askedToNotify = true;
             requestPermissionForAlias("notifications", call, "notificationResult");
@@ -101,18 +99,25 @@ public class CounterNativePlugin extends Plugin {
 
     @PermissionCallback
     private void notificationResult(PluginCall call) {
-        OrderListenerService.start(getContext());
         call.resolve();
     }
 
-    /** Called before the app saves an order. printKot is false if the service already printed it. */
+    @PluginMethod
+    public void getPushToken(PluginCall call) {
+        FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+            if (task.isSuccessful()) call.resolve(new JSObject().put("token", task.getResult()));
+            else call.reject("No push token", task.getException());
+        });
+    }
+
+    /** Called before the app saves an order. printKot is false if a push already printed it. */
     @PluginMethod
     public void claimOrder(PluginCall call) {
         boolean print = OrderStore.claimForApp(getContext(), call.getString("key", ""));
         call.resolve(new JSObject().put("printKot", print).put("allocated", OrderStore.get(getContext(), "allocated")));
     }
 
-    /** Bill numbers the service issued that the app does not have yet. */
+    /** Bill numbers issued for pushes that the app does not have yet. */
     @PluginMethod
     public void backgroundState(PluginCall call) {
         call.resolve(new JSObject().put("allocated", OrderStore.get(getContext(), "allocated")));
