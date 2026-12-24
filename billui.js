@@ -1,5 +1,5 @@
 // Settings > 80mm Bluetooth Printing: printer, receipt details and what the bill shows.
-import { DEFAULTS, load, billRows } from './receipt.js';
+import { DEFAULTS, load, billRows, kotRows } from './receipt.js';
 import './autoprint.js';
 const $ = id => document.getElementById(id);
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true } catch { $('msg').textContent = 'Could not save.'; return false } };
@@ -11,9 +11,14 @@ el('h3', 'Printer &amp; Auto-Print');
 box.querySelector('summary').after(box.lastElementChild);
 const previewBtn = el('button', 'Preview Sample Bill', box); previewBtn.type = 'button'; previewBtn.className = 'wide';
 const dialog = el('dialog', '', document.body); dialog.id = 'preview';
-previewBtn.onclick = () => {
-  const rows = billRows({ time: Date.now(), total: 300, method: 'Credit', status: 'Unpaid', items: [{ n: 'Chicken 65', q: 1, p: 180 }, { n: 'Chicken Fried Rice', q: 1, p: 120 }], customer: { name: 'Sample Customer', phone: '9000000000', addr: 'Sample location' } }, true);
+const preview = rows => {
   dialog.innerHTML = '';
+  show(rows);
+};
+const kotBtn = el('button', 'Preview Sample KOT', box); kotBtn.type = 'button'; kotBtn.className = 'wide';
+kotBtn.onclick = () => preview(kotRows({ time: Date.now(), items: [{ n: 'Chicken 65', q: 1 }, { n: 'Chicken Fried Rice', q: 2 }], table: 'Table: T1 / Seat A', persons: '2' }, true));
+previewBtn.onclick = () => preview(billRows({ time: Date.now(), total: 300, method: 'Credit', status: 'Unpaid', items: [{ n: 'Chicken 65', q: 1, p: 180 }, { n: 'Chicken Fried Rice', q: 1, p: 120 }], customer: { name: 'Sample Customer', phone: '9000000000', addr: 'Sample location' } }, true));
+const show = rows => {
   for (const r of rows) {
     if (r.logo) { el('img', '', dialog).src = r.logo.url; continue }
     const line = el('pre', '', dialog);
@@ -66,6 +71,13 @@ setTimeout(() => {
     const row = el('label', `${text}<input type="checkbox" role="switch">`, box); row.className = 'switch';
     const input = row.querySelector('input');
     input.checked = load('rcptShow', {})[key] !== false;
+    input.onchange = () => save('rcptShow', { ...load('rcptShow', {}), [key]: input.checked });
+  }
+  el('h3', 'KOT', box);
+  for (const [key, text, initial] of [['kShop', 'Show Shop Name on KOT', false], ['kNo', 'Show Invoice No. &amp; Time on KOT', true], ['kName', 'Show Customer Name on Delivery KOT', true], ['kPersons', 'Show Persons Count on Dine-In KOT', true], ['kToken', 'Show Token Number on KOT', true]]) {
+    const row = el('label', `${text}<input type="checkbox" role="switch">`, box); row.className = 'switch';
+    const input = row.querySelector('input');
+    input.checked = load('rcptShow', {})[key] ?? initial;
     input.onchange = () => save('rcptShow', { ...load('rcptShow', {}), [key]: input.checked });
   }
   // Two taps, so the counter is not reset by accident.

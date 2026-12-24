@@ -1,7 +1,6 @@
 // 80mm receipts: 48 monospaced characters per line, plain ASCII so any thermal printer can print it.
 import './search.js';
 import './ui.js';
-const W = 48, RULE = '-'.repeat(W);
 const ascii = s => String(s ?? '').replace(/[\u00a0\u202f]/g, ' ').replace(/[\u2013\u2014]/g, '-').replace(/\u20b9/g, 'Rs.').replace(/[^\x20-\x7e]/g, '?');
 const wrap = (text, width) => {
   const lines = [''];
@@ -12,10 +11,6 @@ const wrap = (text, width) => {
   }
   return lines.filter(Boolean);
 };
-const center = t => wrap(t, W).map(l => ' '.repeat(Math.floor((W - l.length) / 2)) + l);
-const sides = (left, right) => ascii(left).padEnd(W - ascii(right).length) + ascii(right);
-const when = t => new Date(t).toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-const END = '\n'.repeat(6);   // five blank lines, so the paper clears the cutter
 
 // Printouts show the full dish name in capitals and no category. "Chicken" under Non-Veg Fried Rice prints as CHICKEN FRIED RICE.
 const TYPES = { 'Veg Soup': 'Soup', 'Non-Veg Soup': 'Soup', 'Veg Fried Rice': 'Fried Rice', 'Non-Veg Fried Rice': 'Fried Rice', 'Veg Noodles': 'Noodles', 'Non-Veg Noodles': 'Noodles',
@@ -34,12 +29,6 @@ export function dishName(text) {
   const diet = category.match(/^(Non-Veg|Veg) (.*)$/);
   if (diet && !name.startsWith(diet[1]) && menu.some(m => m.n === name && m.c === (diet[1] === 'Veg' ? 'Non-Veg ' : 'Veg ') + diet[2])) full = diet[1] + ' ' + full;
   return full.toUpperCase();
-}
-
-export function kot({ title, place, persons, time, items }) {
-  items = items.filter(i => i.n !== 'Delivery Charge');
-  return [...center(title), RULE, ...wrap(place, W), ...(persons ? [`Persons: ${persons}`] : []), `Time: ${ascii(when(time))}`, RULE, 'QTY  ITEM',
-    ...items.flatMap(i => wrap(dishName(i.n), W - 5).map((l, k) => (k ? '' : String(i.q)).padEnd(5) + l)), RULE].join('\n') + END;
 }
 
 const B = 46;   // bill width, plus a 1-space left margin
@@ -92,8 +81,31 @@ export function billRows({ id, time, items, total, method, status, customer, tab
   mid(info.foot);
   return rows;
 }
+export function kotRows({ id, time, items, extra, customer, persons, table }, sample) {
+  const info = { ...DEFAULTS, ...load('rcpt', {}) }, show = load('rcptShow', {}), on = k => show[k] !== false;
+  const rows = [], add = (t, size = 0, mid = false) => rows.push({ t, size, mid });
+  const mid = (t, size) => wrap(t, size === 17 ? 23 : 48).forEach(l => add(l, size, true));
+  const rule = c => add(c.repeat(B)), list = items.filter(i => i.n !== 'Delivery Charge');
+  const no = sample ? { n: 1, ddmm: stamp(Date.now()).day + stamp(Date.now()).month } : billNumber(id);
+  if (show.kShop === true) mid(info.name, 1);
+  mid(extra ? 'ADDITIONAL KOT' : 'KOT', 1); rule('=');
+  if (on('kNo')) {
+    const d = stamp(time), left = `Date: ${d.day}-${d.month}-${d.year} ${d.hour}:${d.minute} ${d.dayPeriod.toUpperCase()}`, right = `No: INV-${no.ddmm}-${String(no.n).padStart(4, '0')}`;
+    add(left.padEnd(B - right.length) + right); rule('=');
+  }
+  if (customer?.name && on('kName')) wrap(`Customer: ${customer.name}`, B).forEach(l => add(l));
+  add('ITEM'.padEnd(40) + 'QTY'.padStart(6)); rule('-');
+  for (const i of list) wrap(dishName(i.n), 39).forEach((l, k) => add(k ? l : l.padEnd(40) + String(i.q).padStart(6)));
+  rule('-'); add(`Items : ${list.reduce((n, i) => n + i.q, 0)}`); rule('.');
+  if (on('kToken')) mid(`Token: #${no.n}`, 17);
+  mid(table || 'Delivery', 17);
+  if (persons && on('kPersons')) mid(`Persons: ${persons}`);
+  return rows;
+}
 // GS ! sets the size (1 = double height, 17 = double height and width). GS v 0 prints the logo.
-export const bill = data => billRows(data).map(r => r.logo
+export const kot = data => render(kotRows(data));
+export const bill = data => render(billRows(data));
+const render = rows => rows.map(r => r.logo
   ? '\x1ba\x01\x1dv0\x00' + String.fromCharCode(r.logo.w / 8, 0, r.logo.h & 255, r.logo.h >> 8) + atob(r.logo.bits) + '\n\x1ba\x00'
   : (r.mid ? '\x1ba\x01' : ' ') + (r.size ? '\x1d!' + String.fromCharCode(r.size) : '') + r.t + (r.size ? '\x1d!\x00' : '') + '\n' + (r.mid ? '\x1ba\x00' : '')).join('') + '\n'.repeat(4);
 export const tableLine = name => name.replace(/^Table /, 'Table: T').replace(/ \+ /g, ' + T').replace(' — ', ' / ');

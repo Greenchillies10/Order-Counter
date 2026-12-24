@@ -379,13 +379,13 @@ const btOn=()=>{try{return localStorage.getItem('btprint')!=='off'}catch{return 
 // One line per dish and price on the bill, however many times it was ordered.
 const merged=items=>[...items.reduce((m,i)=>{const k=i.n+'|'+i.p;m.set(k,{...i,q:(m.get(k)?.q||0)+i.q});return m},new Map()).values()];
 function receipt(act,o,batch){
- const dine=o.orderType==='dine-in',place=dine?billName(o).toUpperCase():`Online Order #${orderNo(o)}`;
+ const dine=o.orderType==='dine-in';
  // Older table orders have no persons value, so the line is left off the print.
  const persons=dine&&[...PERSONS,'4+'].includes(o.persons)?o.persons:'';
  if(act==='printBill'){const paid=o.paid==='Paid';return bill({id:o.id,time:o.closedAt||o.ts,total:o.total,method:paid?o.method:'Credit',status:paid?'Paid':'Unpaid',items:merged(allItems(o)),customer:dine?null:o,table:dine?tableLine(billName(o)):'Delivery'})}
  const extra=act==='printExtra'?(dine?o.extras?.[batch]:batch<0?o.extras?.[-batch-1]:o.added?.[batch]):null;
  if(act==='printExtra'&&!extra)return'';
- return kot({title:`GREEN CHILLIES — ${extra?'ADDITIONAL ':''}KOT`,place,persons,time:extra?extra.ts:o.ts,items:extra?extra.items:dine?o.items:merged(allItems(o))})
+ return kot({id:o.id,extra:!!extra,customer:dine?null:o,table:dine?tableLine(billName(o)):'Delivery',persons,time:extra?extra.ts:o.ts,items:extra?extra.items:dine?o.items:merged(allItems(o))})
 }
 async function systemPrint(text){
  text=plain(text);

@@ -41,12 +41,11 @@ function enqueue(text) {
 export function autoPrint(key, incoming) {
   const o = find(key);
   if (!o || !native) return;
-  const dine = o.orderType === 'dine-in', number = String(o.id).replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase();
-  const place = dine ? billName(o).toUpperCase() : `Online Order #${number}`;
+  const dine = o.orderType === 'dine-in';
   const persons = dine && o.persons !== 'Not set' ? o.persons : '';
   // A follow-up order joins an open table bill, so only its own dishes go to the kitchen.
   const extra = dine && o.id !== key ? o.extras?.find(x => x.ts === Number(incoming?.timestamp)) || o.extras?.at(-1) : null;
-  if (enabled('autoKot', 'off')) enqueue(kot({ title: `GREEN CHILLIES — ${extra ? 'ADDITIONAL ' : ''}KOT`, place, persons, time: extra ? extra.ts : o.ts, items: extra ? extra.items : merged(o.items) }));
+  if (enabled('autoKot', 'off')) enqueue(kot({ id: o.id, extra: !!extra, customer: dine ? null : o, table: dine ? tableLine(billName(o)) : 'Delivery', persons, time: extra ? extra.ts : o.ts, items: extra ? extra.items : merged(o.items) }));
   if (enabled('autoBill', 'off')) enqueue(bill({ id: o.id, time: o.ts, total: o.total, method: 'Credit', status: 'Unpaid', items: merged([...o.items, ...(o.extras || []).flatMap(x => x.items)]),
     customer: dine ? null : o, table: dine ? tableLine(billName(o)) : 'Delivery' }));
 }
