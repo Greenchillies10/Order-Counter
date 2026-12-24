@@ -94,7 +94,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 
 <section id="settings" hidden>
  <details class="box acc"><summary><h2>Online Store &amp; Hours</h2><span class="badge" id="bStore"></span></summary><small id="cloudNote">Connecting…</small>
-  <div id="signIn" hidden><input id="email" type="email" autocomplete="username" placeholder="Admin email" aria-label="Admin email"><input id="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"><button class="go" id="login">Sign in</button></div>
+  <div id="signIn"><input id="email" type="email" autocomplete="username" placeholder="Admin email" aria-label="Admin email"><input id="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"><button class="go" id="login">Sign in</button></div>
   <div class="row" id="signedIn" hidden><button class="go" id="publish">Publish whole menu</button><button id="logout">Sign out</button></div>
   <div id="shopSettings" hidden>
    <label class="switch">Pause Online Orders Temporarily<input id="paused" type="checkbox" role="switch"></label>
@@ -253,8 +253,8 @@ function draw(){
  for(const b of $('presets').children)b.classList.toggle('on',b.dataset.period==='month'?monthly:!monthly&&$('day').value===(b.dataset.period==='today'?today:yesterday));
  const day=orders.filter(o=>statusOf(o)!=='Cancelled'&&(o.orderType!=='dine-in'||o.closedAt)&&(monthly?dayOf(o.closedAt||o.ts).slice(0,7)===dayOf(Date.now()).slice(0,7):dayOf(o.closedAt||o.ts)===$('day').value)),sum=a=>a.reduce((s,o)=>s+o.total,0);
  const sold=a=>a.flatMap(allItems).filter(i=>i.n!=='Delivery Charge').reduce((s,i)=>s+i.q,0);
- const opened=new Set([...$('stats').querySelectorAll('details[open]')].map(d=>d.dataset.t));
- $('stats').innerHTML=[['Online Orders Report',day.filter(o=>o.orderType!=='dine-in')],['Dine-In Report',day.filter(o=>o.orderType==='dine-in')],['Combined Grand Total',day]].map(([title,a])=>`<details class="rep" data-t="${title}"${opened.has(title)?' open':''}><summary><b>${title}</b><span class="badge">${a.length} order${a.length===1?'':'s'} · ${rs(sum(a))}</span></summary>`+[['Orders',a.length],['Items sold',sold(a)],...[['Cash Collected','Paid','Cash'],['UPI Collected','Paid','UPI']].map(([k,p,m])=>[k,rs(sum(a.filter(o=>o.paid===p&&o.method===m)))]),['Pending Payment',rs(sum(a.filter(o=>o.paid!=='Paid')))],['Revenue',rs(sum(a))]].map(([k,v])=>`<div class="line"><span>${k}</span><b>${v}</b></div>`).join('')+'</details>').join('');
+ const openReports=new Set([...$('stats').querySelectorAll('details[open]')].map(d=>d.dataset.t));
+ $('stats').innerHTML=[['Online Orders Report',day.filter(o=>o.orderType!=='dine-in')],['Dine-In Report',day.filter(o=>o.orderType==='dine-in')],['Combined Grand Total',day]].map(([title,a])=>`<details class="rep" data-t="${title}"${openReports.has(title)?' open':''}><summary><b>${title}</b><span class="badge">${a.length} order${a.length===1?'':'s'} · ${rs(sum(a))}</span></summary>`+[['Orders',a.length],['Items sold',sold(a)],...[['Cash Collected','Paid','Cash'],['UPI Collected','Paid','UPI']].map(([k,p,m])=>[k,rs(sum(a.filter(o=>o.paid===p&&o.method===m)))]),['Pending Payment',rs(sum(a.filter(o=>o.paid!=='Paid')))],['Revenue',rs(sum(a))]].map(([k,v])=>`<div class="line"><span>${k}</span><b>${v}</b></div>`).join('')+'</details>').join('');
  const by=new Map();
  for(const i of day.flatMap(allItems))if(i.n!=='Delivery Charge'){const t=by.get(i.n)||{q:0,r:0};t.q+=i.q;t.r+=i.p*i.q;by.set(i.n,t)}
  $('soldList').innerHTML=[...by].sort((a,b)=>b[1].q-a[1].q||b[1].r-a[1].r).map(([n,t])=>`<div class="line"><span>${t.q} × ${esc(n)}</span><b>${rs(t.r)}</b></div>`).join('')||'<small>Nothing sold in this period.</small>';
@@ -801,7 +801,7 @@ async function startCloud(){
   showConfig(readConfig());
   cloud=createCloud({getMenu:()=>menu,onAdopt:adoptMenu,onConfig:showConfig,onOrder:receiveOrder,status:(note,user)=>{
    $('cloudNote').textContent=note;
-   $('signIn').hidden=!!user||!/^Sign in/.test(note);$('signedIn').hidden=!user;$('shopSettings').hidden=!user;badges()
+   $('signIn').hidden=!!user;$('signedIn').hidden=!user;$('shopSettings').hidden=!user;badges()
   }});
   await cloud.start()
  }catch{$('cloudNote').textContent='Online ordering could not load.'}
