@@ -8,6 +8,14 @@ const set = (select, value) => { select.value = value; select.dispatchEvent(new 
 const tap = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = e => run(b, e); return b };
 const statusOf = o => ['Preparing', 'Delivered', 'Cancelled'].includes(o.status) ? o.status : 'New Order';
 
+// Minutes since the order, amber from 20 and red from 35.
+const age = ts => {
+  const m = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+  return { text: m < 60 ? `${m}m ago` : `${Math.floor(m / 60)}h ${m % 60}m ago`, level: m >= 35 ? ' late' : m >= 20 ? ' warn' : '' };
+};
+const timer = ts => { const a = age(ts); return `<span class="age${a.level}" data-ts="${Number(ts)}">${a.text}</span>` };
+setInterval(() => document.querySelectorAll('.age[data-ts]').forEach(e => { const a = age(Number(e.dataset.ts)); e.textContent = a.text; e.className = 'age' + a.level }), 15000);
+
 function start() {
   document.head.append(el('style', '', `
 h1{display:none}
@@ -26,6 +34,8 @@ details.more>div{position:absolute;right:0;z-index:3;background:var(--card);bord
 .pay{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}.pay b{font-size:1.35rem}
 .chip{border-radius:22px;padding:4px 12px}.due{background:#ffe08a;color:#17261c}.done{background:var(--leaf);color:var(--on)}
 .gone{display:none!important}
+#dine .view{display:flex;gap:6px;margin-bottom:8px}#dine .view button{border-radius:22px;padding:6px 14px;font-size:.9rem}#dine .view .on{background:var(--leaf);color:var(--on);border-color:var(--leaf)}
+.age{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:0 8px;font-size:.8rem;font-weight:600;white-space:nowrap}.age.warn{background:#ffb300;border-color:#ffb300;color:#17261c}.age.late{background:#b3372b;border-color:#b3372b;color:#fff}
 #tables{display:none}#grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-height:86px;display:flex;flex-direction:column;justify-content:space-between;text-align:left}
 .tile.busy{border:2px solid var(--gold);background:color-mix(in srgb,var(--gold) 14%,var(--card))}.tile div{display:flex;justify-content:space-between;align-items:center;gap:4px}
@@ -60,7 +70,7 @@ details.more>div{position:absolute;right:0;z-index:3;background:var(--card);bord
       if (!o) continue;
       const status = card.querySelector('[data-k=status]'), method = card.querySelector('[data-k=method]'), paid = card.querySelector('[data-k=paid]');
       const phone = String(o.phone).replace(/\D/g, '').slice(-10), state = statusOf(o);
-      const top = el('div', 'top', `<div><b>${esc(o.name || 'Customer')}</b> · ${esc(o.phone)}<small>${esc(card.querySelector('.head+small').textContent)} · ${state}</small><b>${esc(o.addr)}</b>${o.note ? `<div class="danger">${esc(o.note)}</div>` : ''}</div>`);
+      const top = el('div', 'top', `<div><b>${esc(o.name || 'Customer')}</b> · ${esc(o.phone)}<small>${esc(card.querySelector('.head+small').textContent)} · ${state}</small>${state === 'New Order' || state === 'Preparing' ? timer(o.ts) + ' ' : ''}<b>${esc(o.addr)}</b>${o.note ? `<div class="danger">${esc(o.note)}</div>` : ''}</div>`);
       const more = el('details', 'more', '<summary aria-label="More actions">⋮</summary><div></div>');
       if (state !== 'Cancelled') more.lastChild.append(tap('', 'Cancel order', b => b.dataset.sure ? set(status, 'Cancelled') : (b.dataset.sure = 1, b.textContent = 'Tap again to cancel')));
       if (state === 'Delivered' || state === 'Preparing') more.lastChild.append(tap('', 'Move back to New', () => set(status, 'New Order')));
@@ -91,7 +101,14 @@ details.more>div{position:absolute;right:0;z-index:3;background:var(--card);bord
   const grid = el('div', ''), sheet = el('div', '', '<div></div>'), paidBox = el('details', 'box');
   grid.id = 'grid'; sheet.id = 'sheet'; sheet.hidden = true;
   $('tables').after(grid, paidBox); document.body.append(sheet);
-  let openId = null;
+  let openId = null, busyOnly = false;
+  try { busyOnly = localStorage.getItem('dine-view') === 'occupied' } catch {}
+  const views = el('div', 'view');
+  views.append(...[[true, 'Occupied Only'], [false, 'All Tables']].map(([value, text]) => {
+    const b = tap('', text, () => { busyOnly = value; try { localStorage.setItem('dine-view', value ? 'occupied' : 'all') } catch {} drawDine() });
+    b.dataset.only = value; return b;
+  }));
+  grid.before(views);
   const close = () => { openId = null; sheet.hidden = true };
   sheet.addEventListener('click', e => {
     const b = e.target.closest('button');
@@ -116,16 +133,18 @@ details.more>div{position:absolute;right:0;z-index:3;background:var(--card);bord
     const open = orders().filter(o => o.orderType === 'dine-in' && !o.closedAt);
     grid.replaceChildren(...Array.from({ length: 10 }, (_, i) => i + 1).flatMap(n => {
       const bills = open.filter(o => o.tableNumber === n).sort((a, b) => (a.seat || '').localeCompare(b.seat || ''));
-      if (!bills.length) return el('div', 'tile', `<div><b>Table ${n}</b><small>Empty</small></div><button data-act="tableNew" data-id="${n}">+ Add</button>`);
+      if (!bills.length) return busyOnly ? [] : el('div', 'tile', `<div><b>Table ${n}</b><small>Empty</small></div><button data-act="tableNew" data-id="${n}">+ Add</button>`);
       return bills.map((t, i) => {
         const tile = el('div', 'tile busy');
-        const body = tap('open', `<div><b>Table ${n}${t.seat ? ' · ' + t.seat : ''}</b><span class="k ${t.kitchen === 'Served' ? 'Served' : ''}">${esc(t.kitchen)}</span></div><div><small>${esc(t.persons || '?')} persons</small><b>${rs(t.total)}</b></div>`, () => { openId = t.id; drawSheet() });
+        const body = tap('open', `<div><b>Table ${n}${t.seat ? ' · ' + t.seat : ''}</b><span class="k ${t.kitchen === 'Served' ? 'Served' : ''}">${esc(t.kitchen)}</span></div><div><small>${esc(t.persons || '?')} persons</small><b>${rs(t.total)}</b></div><div>${timer(t.ts)}</div>`, () => { openId = t.id; drawSheet() });
         tile.append(body);
         if (i === bills.length - 1) tile.append(el('button', '', '+ Seat'));
         Object.assign(tile.querySelector('button:not(.open)')?.dataset || {}, { act: 'tableNew', id: n });
         return tile;
       });
     }));
+    for (const b of views.children) b.classList.toggle('on', b.dataset.only === String(busyOnly));
+    if (!grid.children.length) grid.append(el('small', '', 'No occupied tables.'));
     const paid = [...$('tables').querySelectorAll(':scope>.box')].find(b => b.querySelector('h2')?.textContent === 'Paid today');
     paidBox.hidden = !paid;
     if (paid) paidBox.replaceChildren(el('summary', '', '<b>Paid today</b>'), ...[...paid.querySelectorAll('.line')].map(l => l.cloneNode(true)));
