@@ -39,14 +39,15 @@ function enqueue(text) {
     .then(() => new Promise(done => setTimeout(done, 800)));
 }
 
-export function autoPrint(key, incoming) {
+// kotDone: the background service already printed this order's KOT.
+export function autoPrint(key, incoming, kotDone) {
   const o = find(key);
   if (!o || !native) return;
   const dine = o.orderType === 'dine-in';
   const persons = dine && o.persons !== 'Not set' ? o.persons : '';
   // A follow-up order joins an open table bill, so only its own dishes go to the kitchen.
   const extra = dine && o.id !== key ? o.extras?.find(x => x.ts === Number(incoming?.timestamp)) || o.extras?.at(-1) : null;
-  if (enabled('autoKot', 'off')) enqueue(kot({ id: o.id, extra: !!extra, customer: dine ? null : o, table: dine ? tableLine(billName(o)) : 'Delivery', persons, note: extra ? extra.cook : [o.cook, ...(dine ? [] : (o.extras || []).map(x => x.cook))].filter(Boolean).join('; '), time: extra ? extra.ts : o.ts, items: extra ? extra.items : merged(o.items) }));
+  if (!kotDone && enabled('autoKot', 'off')) enqueue(kot({ id: o.id, extra: !!extra, customer: dine ? null : o, table: dine ? tableLine(billName(o)) : 'Delivery', persons, note: extra ? extra.cook : [o.cook, ...(dine ? [] : (o.extras || []).map(x => x.cook))].filter(Boolean).join('; '), time: extra ? extra.ts : o.ts, items: extra ? extra.items : merged(o.items) }));
   if (enabled('autoBill', 'off')) enqueue(bill({ id: o.id, time: o.ts, total: o.total, method: 'Credit', status: 'Unpaid', items: merged([...o.items, ...(o.extras || []).flatMap(x => x.items)]),
     customer: dine ? null : o, table: dine ? tableLine(billName(o)) : 'Delivery' }));
 }

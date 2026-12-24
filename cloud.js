@@ -2,6 +2,33 @@
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured, keyOf } from './firebase-config.js';
 import { autoPrint, hasOrder } from './autoprint.js';
 import { joinedOf, takenBy } from './seats.js';
+import { DEFAULTS, load } from './receipt.js';
+
+const native = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.CounterNative : null;
+// In the app, new orders wait while it is off screen: the background service handles them then.
+const onScreen = () => new Promise(done => {
+  const check = () => {
+    if (native && document.hidden) return;
+    document.removeEventListener('visibilitychange', check);
+    done();
+  };
+  document.addEventListener('visibilitychange', check);
+  check();
+});
+// Invoice numbers the service issued while the app was away.
+function adoptNumbers(allocated = {}) {
+  const d = load('billNos', {}), order = day => day ? day.slice(4) + day.slice(2, 4) + day.slice(0, 2) : '';
+  d.map ||= {};
+  let changed = false;
+  for (const [id, { n, ddmm, day }] of Object.entries(allocated)) {
+    if (d.map[id]) continue;
+    d.map[id] = { n, ddmm };
+    changed = true;
+    if (order(day) > order(d.day)) { d.day = day; d.last = n }
+    else if (day === d.day) d.last = Math.max(d.last || 0, n);
+  }
+  if (changed) try { localStorage.setItem('billNos', JSON.stringify(d)) } catch {}
+}
 
 const QUEUE = 'menuQueue';
 // Online order settings (call button and Sunday rules), read by the customer page.
@@ -29,6 +56,34 @@ function occupiedTables() {
 
 export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
   let api = null, database = null, auth = null, user = null, stopListening = null, stopConfig = null, sentTables = null;
+  let idToken = '', sentNative = null, intake = Promise.resolve();
+
+  // Gives the background service what it needs. Sends only when something changed.
+  function syncNative() {
+    if (!native || !user || !idToken) return;
+    const printer = load('printer', null), show = load('rcptShow', {});
+    let auto = false, screen = false;
+    try { auto = localStorage.getItem('autoKot') === 'on'; screen = localStorage.getItem('btprint') === 'off' } catch {}
+    const settings = {
+      databaseURL: firebaseConfig.databaseURL, apiKey: firebaseConfig.apiKey, ordersPath: ORDERS_PATH,
+      idToken, refreshToken: user.refreshToken,
+      printerAddress: screen ? '' : printer?.address || '', autoPrintKot: auto,
+      receipt: { name: load('rcpt', {}).name || DEFAULTS.name, kShop: show.kShop === true, kToken: show.kToken !== false, kNo: show.kNo !== false, kName: show.kName === true, kPersons: show.kPersons === true },
+      menu: getMenu().map(m => ({ id: keyOf(m.id), n: m.n, c: m.c || 'Other', p: m.p })),
+      openBills: load('orders', []).filter(o => o.orderType === 'dine-in' && !o.closedAt)
+        .map(o => ({ id: o.id, tableNumber: o.tableNumber, seat: o.seat || '', persons: o.persons || '', joinedTables: joinedOf(o) })),
+      billNos: load('billNos', {})
+    };
+    const json = JSON.stringify(settings);
+    if (json === sentNative) return;
+    sentNative = json;
+    native.syncBackgroundConfig(settings).catch(() => { sentNative = null });
+  }
+  async function resume() {
+    if (!native) return;
+    if (!document.hidden) try { adoptNumbers((await native.backgroundState()).allocated) } catch {}
+    syncNative();
+  }
 
   // Writes table_status only when it changes. A paid or cleared table drops out, which deletes it.
   function syncTables() {
@@ -71,6 +126,22 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
   const whole = () => Object.fromEntries(getMenu().filter(publicDish).map(m => [keyOf(m.id), publicDish(m)]));
   async function publishAll() { await api.set(api.ref(database, MENU_PATH), whole()); write({}); replaced() }
 
+  async function receive(snap) {
+    await onScreen();
+    const value = snap.val(), known = hasOrder(snap.key);
+    let printKot = true;
+    if (native) try {
+      const claim = await native.claimOrder({ key: snap.key });
+      printKot = claim.printKot;
+      adoptNumbers(claim.allocated);
+    } catch {}
+    // Remove from the queue only after the order is safely saved on this phone.
+    if (await onOrder(snap.key, value)) {
+      if (!known) autoPrint(snap.key, value, !printKot);
+      api.remove(snap.ref).catch(() => {}); syncTables(); syncNative();
+    }
+  }
+
   async function listen() {
     const menuRef = api.ref(database, MENU_PATH);
     try {
@@ -87,13 +158,9 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
       try { localStorage.setItem(CONFIG, JSON.stringify(snap.val())) } catch {}
       onConfig(snap.val());
     }, () => status('Online order settings could not be read. Publish the new database rules.', user));
-    stopListening = api.onChildAdded(api.ref(database, ORDERS_PATH), async snap => {
-      // Remove from the queue only after the order is safely saved on this phone.
-      const value = snap.val(), known = hasOrder(snap.key);
-      if (await onOrder(snap.key, value)) {
-        if (!known) autoPrint(snap.key, value);
-        api.remove(snap.ref).catch(() => {}); syncTables();
-      }
+    stopListening = api.onChildAdded(api.ref(database, ORDERS_PATH), snap => {
+      // One at a time, oldest first.
+      intake = intake.then(() => receive(snap)).catch(() => {});
     }, () => { stopListening = null; status('This account cannot read online orders. Check the UID in the database rules.', user) });
   }
 
@@ -105,15 +172,24 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
       const fb = app.initializeApp(firebaseConfig);
       database = db.getDatabase(fb);
       auth = au.initializeAuth(fb, { persistence: au.indexedDBLocalPersistence });
-      au.onAuthStateChanged(auth, u => {
+      au.onAuthStateChanged(auth, async u => {
         user = u;
-        sentTables = null;
+        sentTables = sentNative = null;
         stopListening?.(); stopListening = null;
         stopConfig?.(); stopConfig = null;
-        status(u ? 'Signed in. Customer orders arrive while the app is open.' : 'Sign in to publish your menu and receive customer orders.', u);
-        if (u) listen();
+        status(u ? (native ? 'Signed in. Customer orders arrive even when the app is closed.' : 'Signed in. Customer orders arrive while the app is open.') : 'Sign in to publish your menu and receive customer orders.', u);
+        if (!u) return native?.syncBackgroundConfig({ signedOut: true }).catch(() => {});
+        await resume();
+        listen();
       });
-      setInterval(syncTables, 2000);
+      // Fires on sign-in and on every token refresh.
+      au.onIdTokenChanged(auth, async u => {
+        try { idToken = u ? await u.getIdToken() : '' } catch { return }
+        syncNative();
+      });
+      document.addEventListener('visibilitychange', resume);
+      // Picks up printer, switch, receipt, menu and table changes.
+      setInterval(() => { syncTables(); syncNative() }, 2000);
     } catch { status('Could not connect. Check the internet, then reopen the app.', null) }
   }
 
