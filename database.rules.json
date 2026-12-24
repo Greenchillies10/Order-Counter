@@ -12,6 +12,9 @@
       ".read": true,
       ".write": "auth != null && auth.uid === 'PASTE_YOUR_ADMIN_UID'"
     },
+    "admin_tokens": {
+      "$uid": { ".read": "auth != null && auth.uid === $uid && auth.uid === 'PASTE_YOUR_ADMIN_UID'", ".write": "auth != null && auth.uid === $uid && auth.uid === 'PASTE_YOUR_ADMIN_UID'" }
+    },
     "green chillies 10": {
       ".read": "auth != null && auth.uid === 'PASTE_YOUR_ADMIN_UID'",
       ".write": "auth != null && auth.uid === 'PASTE_YOUR_ADMIN_UID'",

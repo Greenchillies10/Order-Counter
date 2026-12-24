@@ -56,7 +56,36 @@ function occupiedTables() {
 
 export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
   let api = null, database = null, auth = null, user = null, stopListening = null, stopConfig = null, sentTables = null;
-  let idToken = '', sentNative = null, intake = Promise.resolve();
+  let idToken = '', sentNative = null, sentToken = '', intake = Promise.resolve();
+
+  // Saves this phone's FCM address so the Apps Script relay can push to it.
+  async function savePushToken() {
+    if (!native || !user) return;
+    const uid = user.uid;
+    try {
+      const { token } = await native.getPushToken();
+      if (!token || uid + token === sentToken) return;
+      await api.set(api.ref(database, 'admin_tokens/' + uid), token);
+      sentToken = uid + token;
+    } catch { status('Closed-app alerts are not set up. Check the admin_tokens database rule.', user) }
+  }
+
+  // Apps Script Web App address, under Settings > Online Store & Hours.
+  const urlBox = document.createElement('label');
+  urlBox.textContent = 'Push Script URL (Apps Script Web App)';
+  const urlInput = document.createElement('input');
+  urlInput.type = 'url'; urlInput.autocomplete = 'off';
+  urlInput.placeholder = 'https://script.google.com/macros/s/.../exec';
+  urlInput.value = readConfig().scriptUrl || '';
+  urlBox.append(urlInput);
+  document.getElementById('shopSettings')?.append(urlBox);
+  const applyConfig = config => { urlInput.value = config.scriptUrl || ''; onConfig(config) };
+  urlInput.onchange = () => {
+    const url = urlInput.value.trim();
+    if (url && !/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) return void (document.getElementById('msg').textContent = 'The script URL must start with https://script.google.com/ and end with /exec.');
+    saveConfig({ scriptUrl: url });
+    applyConfig(readConfig());
+  };
 
   // Gives the background service what it needs. Sends only when something changed.
   function syncNative() {
@@ -83,6 +112,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
     if (!native) return;
     if (!document.hidden) try { adoptNumbers((await native.backgroundState()).allocated) } catch {}
     syncNative();
+    savePushToken();
   }
 
   // Writes table_status only when it changes. A paid or cleared table drops out, which deletes it.
@@ -107,7 +137,9 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
       if (JSON.stringify(readConfig()) === json) localStorage.removeItem(CONFIG_PENDING);
     }).catch(() => status('Online order settings were not saved. Publish the new database rules.', user));
   }
-  function saveConfig(config) {
+  function saveConfig(patch) {
+    // Merged, so a settings screen that does not know a field cannot erase it.
+    const config = { ...readConfig(), ...patch };
     try { localStorage.setItem(CONFIG, JSON.stringify(config)); localStorage.setItem(CONFIG_PENDING, '1') } catch {}
     flushConfig();
   }
@@ -156,12 +188,14 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
     stopConfig = api.onValue(api.ref(database, CONFIG_PATH), snap => {
       if (pendingConfig() || !snap.exists()) return;
       try { localStorage.setItem(CONFIG, JSON.stringify(snap.val())) } catch {}
-      onConfig(snap.val());
+      applyConfig(snap.val());
     }, () => status('Online order settings could not be read. Publish the new database rules.', user));
-    stopListening = api.onChildAdded(api.ref(database, ORDERS_PATH), snap => {
-      // One at a time, oldest first.
-      intake = intake.then(() => receive(snap)).catch(() => {});
-    }, () => { stopListening = null; status('This account cannot read online orders. Check the UID in the database rules.', user) });
+    // One at a time, oldest first. claimOrder() stops a second KOT for the same order ID.
+    const take = snap => { intake = intake.then(() => receive(snap)).catch(() => {}) };
+    const denied = () => status('This account cannot read online orders. Check the UID in the database rules.', user);
+    const queueRef = api.ref(database, ORDERS_PATH);
+    const stops = [api.onChildAdded(queueRef, take, denied), api.onChildChanged(queueRef, take, denied)];
+    stopListening = () => stops.forEach(stop => stop());
   }
 
   async function start() {
@@ -175,6 +209,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
       au.onAuthStateChanged(auth, async u => {
         user = u;
         sentTables = sentNative = null;
+        sentToken = '';
         stopListening?.(); stopListening = null;
         stopConfig?.(); stopConfig = null;
         status(u ? (native ? 'Signed in. Customer orders arrive even when the app is closed.' : 'Signed in. Customer orders arrive while the app is open.') : 'Sign in to publish your menu and receive customer orders.', u);
@@ -200,6 +235,10 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
     publishAll,
     saveConfig,
     signIn: (email, password) => auth ? api.signInWithEmailAndPassword(auth, email, password) : Promise.reject(new Error('offline')),
-    signOut: () => api.signOut(auth)
+    signOut: async () => {
+      // Waits at most 3 seconds, so signing out still works offline.
+      if (native && user) await Promise.race([api.remove(api.ref(database, 'admin_tokens/' + user.uid)).catch(() => {}), new Promise(done => setTimeout(done, 3000))]);
+      return api.signOut(auth);
+    }
   };
 }

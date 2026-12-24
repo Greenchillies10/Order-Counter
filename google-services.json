@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "683932127652",
+    "firebase_url": "https://order-counter-a669b-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "order-counter-a669b",
+    "storage_bucket": "order-counter-a669b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:683932127652:android:962c8c6248276656ef3131",
+        "android_client_info": {
+          "package_name": "com.personal.ordercounter"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "683932127652-pegasljsmt98rdehkje4kgf8su7jghl8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAZjKVndoTvCd1SkafPRB7WN5CsEBgn5Ng"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "683932127652-pegasljsmt98rdehkje4kgf8su7jghl8.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
