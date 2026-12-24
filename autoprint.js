@@ -8,7 +8,7 @@ const enabled = (k, initial) => (get(k) ?? initial) === 'on';
 const native = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.CounterNative : null;
 
 // Two switches under Settings > Printing.
-for (const [key, initial, text] of [['autoKot', 'on', 'Auto-print KOT when a new order arrives'], ['autoBill', 'off', 'Auto-print Customer Bill when a new order arrives']]) {
+for (const [key, initial, text] of [['autoKot', 'off', 'Auto-print KOT when a new order arrives'], ['autoBill', 'off', 'Auto-print Customer Bill when a new order arrives']]) {
   const row = document.createElement('label');
   row.className = 'switch';
   row.innerHTML = `${text}<input type="checkbox" role="switch">`;
@@ -46,7 +46,7 @@ export function autoPrint(key, incoming) {
   const persons = dine && o.persons !== 'Not set' ? o.persons : '';
   // A follow-up order joins an open table bill, so only its own dishes go to the kitchen.
   const extra = dine && o.id !== key ? o.extras?.find(x => x.ts === Number(incoming?.timestamp)) || o.extras?.at(-1) : null;
-  if (enabled('autoKot', 'on')) enqueue(kot({ title: `GREEN CHILLIES — ${extra ? 'ADDITIONAL ' : ''}KOT`, place, persons, time: extra ? extra.ts : o.ts, items: extra ? extra.items : merged(o.items) }));
+  if (enabled('autoKot', 'off')) enqueue(kot({ title: `GREEN CHILLIES — ${extra ? 'ADDITIONAL ' : ''}KOT`, place, persons, time: extra ? extra.ts : o.ts, items: extra ? extra.items : merged(o.items) }));
   if (enabled('autoBill', 'off')) enqueue(bill({ time: o.ts, total: o.total, payment: 'Unpaid', items: merged([...o.items, ...(o.extras || []).flatMap(x => x.items)]),
     details: dine ? [place, persons && `Persons: ${persons}`, `Bill #${number}`].filter(Boolean) : [place, o.name, o.phone, o.addr].filter(Boolean) }));
 }

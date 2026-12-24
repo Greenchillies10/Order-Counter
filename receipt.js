@@ -37,6 +37,7 @@ export function dishName(text) {
 }
 
 export function kot({ title, place, persons, time, items }) {
+  items = items.filter(i => i.n !== 'Delivery Charge');
   return [...center(title), RULE, ...wrap(place, W), ...(persons ? [`Persons: ${persons}`] : []), `Time: ${ascii(when(time))}`, RULE, 'QTY  ITEM',
     ...items.flatMap(i => wrap(dishName(i.n), W - 5).map((l, k) => (k ? '' : String(i.q)).padEnd(5) + l)), RULE].join('\n') + END;
 }
@@ -45,7 +46,7 @@ export function bill({ time, details, items, total, payment }) {
   const row = (n, q, r, a) => n.padEnd(22) + String(q).padStart(4) + String(r).padStart(10) + String(a).padStart(12);
   return [...center('GREEN CHILLIES'), RULE, `Date: ${ascii(when(time))}`, ...details.flatMap(d => wrap(d, W)), RULE, row('ITEM', 'QTY', 'PRICE', 'AMOUNT'), RULE,
     ...items.flatMap(i => wrap(dishName(i.n), 21).map((l, k) => k ? l : row(l, i.q, i.p, i.p * i.q))), RULE,
-    sides('GRAND TOTAL', `Rs.${total}`), sides('Payment', payment), RULE, ...center('Thank you!')].join('\n') + END;
+    sides('GRAND TOTAL', `Rs.${total}`), sides('Payment', payment), RULE, ...center((() => { try { return localStorage.getItem('billFooter') } catch {} })() || 'Thank you for ordering from Green Chillies!')].join('\n') + END;
 }
 
 export const base64 = text => btoa('\x1b@' + text);   // ESC @ resets the printer first
