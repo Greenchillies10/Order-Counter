@@ -7,8 +7,7 @@ const el = (tag, html, parent) => { const e = document.createElement(tag); e.inn
 const box = $('bt').closest('.box');
 el('style', '#preview{width:min(96vw,420px);background:#fff;color:#000;border:0;padding:8px}#preview pre{font:11px/1.35 monospace;margin:0;white-space:pre}#preview img,#logoThumb{display:block;margin:auto;max-width:50%}#preview button{width:100%}', document.head);
 
-el('h3', 'Printer &amp; Auto-Print');
-box.querySelector('summary').after(box.lastElementChild);
+box.querySelector('summary').after(...box.querySelectorAll(':scope>label.switch'));
 const previewBtn = el('button', 'Preview Sample Bill', box); previewBtn.type = 'button'; previewBtn.className = 'wide';
 const dialog = el('dialog', '', document.body); dialog.id = 'preview';
 const preview = rows => {
@@ -32,10 +31,10 @@ const show = rows => {
 };
 // The auto-print switches are added after this file loads.
 setTimeout(() => {
-  el('hr', '', box); el('h3', 'Receipt Logo &amp; Header', box);
-  const pick = el('label', 'Upload Logo<input type="file" accept="image/*">', box).querySelector('input');
-  const thumb = el('img', '', box); thumb.id = 'logoThumb';
-  const remove = el('button', 'Remove Logo', box); remove.type = 'button';
+  const sec = el('details', '<summary>Receipt Logo &amp; Header</summary>', box); sec.className = 'nest';
+  const pick = el('label', 'Upload Logo<input type="file" accept="image/*">', sec).querySelector('input');
+  const thumb = el('img', '', sec); thumb.id = 'logoThumb';
+  const remove = el('button', 'Remove Logo', sec); remove.type = 'button';
   const showLogo = () => { const l = load('logo', null); thumb.hidden = remove.hidden = !l; if (l) thumb.src = l.url };
   remove.onclick = () => { try { localStorage.removeItem('logo') } catch {} pick.value = ''; showLogo() };
   pick.onchange = async () => {
@@ -56,8 +55,8 @@ setTimeout(() => {
   };
   showLogo();
   for (const [key, label] of [['name', 'Restaurant Name'], ['addr', 'Address'], ['email', 'Email'], ['phone', 'Receipt Phone'], ['foot', 'Footer Text']]) {
-    el('label', label, box);
-    const row = el('div', '<input maxlength="100" readonly><button type="button">Edit</button><button type="button" class="go" hidden>Confirm</button><button type="button" hidden>Cancel</button>', box);
+    el('label', label, sec);
+    const row = el('div', '<input maxlength="100" readonly><button type="button">Edit</button><button type="button" class="go" hidden>Confirm</button><button type="button" hidden>Cancel</button>', sec);
     row.className = 'lock';
     const [input, edit, ok, no] = row.children;
     input.setAttribute('aria-label', label);
@@ -67,16 +66,16 @@ setTimeout(() => {
     no.onclick = reset;
     reset();
   }
-  el('hr', '', box); el('h3', 'Bill Visibility', box);
+  el('hr', '', sec); el('h3', 'Bill Visibility', sec);
   for (const [key, text] of [['logo', 'Print Logo'], ['contact', 'Show Address &amp; Contact'], ['customer', 'Show Customer Details (Delivery)'], ['payment', 'Show Payment Method &amp; Status'], ['token', 'Show Token Number']]) {
-    const row = el('label', `${text}<input type="checkbox" role="switch">`, box); row.className = 'switch';
+    const row = el('label', `${text}<input type="checkbox" role="switch">`, sec); row.className = 'switch';
     const input = row.querySelector('input');
     input.checked = load('rcptShow', {})[key] !== false;
     input.onchange = () => save('rcptShow', { ...load('rcptShow', {}), [key]: input.checked });
   }
-  el('h3', 'KOT', box);
-  for (const [key, text, initial] of [['kShop', 'Show Shop Name on KOT', false], ['kNo', 'Show Invoice No. &amp; Time on KOT', true], ['kName', 'Show Customer Name on Delivery KOT', true], ['kPersons', 'Show Persons Count on Dine-In KOT', true], ['kToken', 'Show Token Number on KOT', true]]) {
-    const row = el('label', `${text}<input type="checkbox" role="switch">`, box); row.className = 'switch';
+  el('h3', 'KOT', sec);
+  for (const [key, text, initial] of [['kShop', 'Show Shop Name on KOT', true], ['kNo', 'Show Invoice No. &amp; Time on KOT', true], ['kName', 'Show Customer Name on Delivery KOT', true], ['kPersons', 'Show Persons Count on Dine-In KOT', true], ['kToken', 'Show Token Number on KOT', true]]) {
+    const row = el('label', `${text}<input type="checkbox" role="switch">`, sec); row.className = 'switch';
     const input = row.querySelector('input');
     input.checked = load('rcptShow', {})[key] ?? initial;
     input.onchange = () => save('rcptShow', { ...load('rcptShow', {}), [key]: input.checked });

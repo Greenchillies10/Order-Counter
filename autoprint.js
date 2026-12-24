@@ -8,7 +8,7 @@ const enabled = (k, initial) => (get(k) ?? initial) === 'on';
 const native = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.CounterNative : null;
 
 // Two switches under Settings > Printing.
-for (const [key, initial, text] of [['autoKot', 'off', 'Auto-print KOT when a new order arrives'], ['autoBill', 'off', 'Auto-print Customer Bill when a new order arrives']]) {
+for (const [key, initial, text] of [['autoBill', 'off', 'Auto-print Customer Bill when a new order arrives'], ['autoKot', 'off', 'Auto-print KOT when a new order arrives']]) {
   const row = document.createElement('label');
   row.className = 'switch';
   row.innerHTML = `${text}<input type="checkbox" role="switch">`;

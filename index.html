@@ -53,7 +53,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 .find{display:flex;gap:6px;margin-bottom:6px}.find input{flex:1;min-width:0;margin:0}.find button{width:44px;padding:0;flex:none}
 .acc>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-height:44px}.acc>summary::before{content:'▶';color:var(--leaf)}.acc[open]>summary::before{content:'▼'}
 .acc>summary h2{flex:1;min-width:0;margin:0}.acc>summary .badge{font-size:.75rem;text-align:right;max-width:45%}.acc[open]>summary{margin-bottom:8px}
-.lock{display:flex;gap:6px;margin-bottom:10px}.lock input{flex:1;min-width:0;margin:0}.rep{border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px}.rep summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;min-height:32px}.sun label{flex:0 1 36%;align-self:center;font-size:.85rem;white-space:normal}.times label{flex:1 1 100%;min-width:0;white-space:nowrap}#settings hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+.lock{display:flex;gap:6px;margin-bottom:10px}.lock input{flex:1;min-width:0;margin:0}.rep{border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px}.rep summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;min-height:32px}.sun label{flex:0 1 36%;align-self:center;font-size:.85rem;white-space:normal}.nest{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:8px 0}.nest>summary{cursor:pointer;font-weight:700;min-height:40px;align-content:center}#direct .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}#direct .row button,#testBt{width:100%;margin-inline:0}.times>div{flex:1 1 100%;min-width:0;white-space:nowrap}#settings hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .join{margin-bottom:8px}.join>summary{cursor:pointer;list-style:none;text-align:center;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:10px;font-weight:600}.join .row{margin-top:6px}
 </style>
 <main>
@@ -93,21 +93,22 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 <section id="reports" hidden><div class="box"><div class="pills" id="presets"><button type="button" data-period="today">Today</button><button type="button" data-period="yesterday">Yesterday</button><button type="button" data-period="month">This Month</button></div><label>Date<input id="day" type="date"></label><div id="stats"></div></div><details class="box"><summary><b>Items Sold Breakdown</b></summary><div id="soldList"></div></details></section>
 
 <section id="settings" hidden>
- <details class="box acc"><summary><h2>Online Store &amp; Hours</h2><span class="badge" id="bStore"></span></summary><small id="cloudNote">Connecting…</small>
+ <details class="box acc"><summary><h2>Account / Sign In</h2></summary><small id="cloudNote">Connecting…</small>
   <div id="signIn"><input id="email" type="email" autocomplete="username" placeholder="Admin email" aria-label="Admin email"><input id="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"><button class="go" id="login">Sign in</button></div>
-  <div class="row" id="signedIn" hidden><button class="go" id="publish">Publish whole menu</button><button id="logout">Sign out</button></div>
+  <div class="row" id="signedIn" hidden><button class="go" id="publish">Publish whole menu</button><button id="logout">Sign out</button></div></details>
+ <details class="box acc"><summary><h2>Online Store &amp; Hours</h2><span class="badge" id="bStore"></span></summary><small id="storeNote">Sign in under Account / Sign In to change these.</small>
   <div id="shopSettings" hidden>
-   <label class="switch">Pause Online Orders Temporarily<input id="paused" type="checkbox" role="switch"></label>
-   <hr><label class="switch">Enable Shop Hours<input id="hoursOn" type="checkbox" role="switch"></label>
-   <div class="row times"><label>Opens <b id="openAP"></b><input id="openTime" type="time"></label><label>Closes <b id="closeAP"></b><input id="closeTime" type="time"></label></div>
+   <label class="switch">Enable Shop Hours<input id="hoursOn" type="checkbox" role="switch"></label>
+   <div class="row times"><div><span>Opens <b id="openAP"></b></span><input id="openTime" type="time" aria-label="Opens at"></div><div><span>Closes <b id="closeAP"></b></span><input id="closeTime" type="time" aria-label="Closes at"></div></div>
    <hr><label for="shopPhone">Shop Contact Phone</label><div class="lock"><input id="shopPhone" type="tel" maxlength="20" autocomplete="off" placeholder="Optional. Shows a Call Shop button" readonly><button type="button" data-edit="shopPhone">Edit</button><button type="button" class="go" data-ok="shopPhone" hidden>Confirm</button><button type="button" data-no="shopPhone" hidden>Cancel</button></div>
    <hr><label for="editLimit">Order Edit Time Limit (minutes)</label><div class="lock"><input id="editLimit" type="number" min="0" inputmode="numeric" readonly><button type="button" data-edit="editLimit">Edit</button><button type="button" class="go" data-ok="editLimit" hidden>Confirm</button><button type="button" data-no="editLimit" hidden>Cancel</button></div>
-   <hr><label class="switch">Sunday Special Orders<input id="sunSpecial" type="checkbox" role="switch"></label>
+   <hr><label class="switch">Pause Online Orders Temporarily<input id="paused" type="checkbox" role="switch"></label>
+   <label class="switch">Sunday Special Orders<input id="sunSpecial" type="checkbox" role="switch"></label>
    <div class="lock sun"><label for="sunPlace">Sunday Allowed Place Name</label><input id="sunPlace" maxlength="100" autocomplete="off" placeholder="Area allowed on Sunday" readonly><button type="button" data-edit="sunPlace">Edit</button><button type="button" class="go" data-ok="sunPlace" hidden>Confirm</button><button type="button" data-no="sunPlace" hidden>Cancel</button></div>
    <label class="switch">Open Online Orders on Sunday (All Areas)<input id="sunAll" type="checkbox" role="switch"></label></div>
   </details>
- <details class="box acc"><summary><h2>80mm Bluetooth Printing</h2><span class="badge" id="bPrint"></span></summary><label class="switch">Direct Bluetooth Print (80mm)<input id="bt" type="checkbox" role="switch"></label><small>On: prints in one tap, on the built-in printer chosen below, otherwise through RawBT. Off: opens Android's print screen, where you can also save a PDF.</small>
-  <div id="direct" hidden><label>Built-in ESC/POS printer<select id="printer"></select></label><div class="row"><button id="pairBt">Pair a new printer</button><button id="findBt">Show paired printers</button></div><button class="wide" id="testBt">Test print</button><small>Pair the printer in Android's Bluetooth screen once, come back, tap Show paired printers and choose it.</small></div></details>
+ <details class="box acc"><summary><h2>Printing</h2><span class="badge" id="bPrint"></span></summary><details class="nest"><summary>Direct Bluetooth Print (80mm)</summary><label class="switch">Direct Bluetooth Print<input id="bt" type="checkbox" role="switch"></label><small>On: prints in one tap, on the built-in printer chosen below, otherwise through RawBT. Off: opens Android's print screen, where you can also save a PDF.</small>
+  <div id="direct" hidden><label>Built-in ESC/POS printer<select id="printer"></select></label><div class="row"><button id="pairBt">Pair a new printer</button><button id="findBt">Show paired printers</button></div><button class="wide" id="testBt">Test print</button><small>Pair the printer in Android's Bluetooth screen once, come back, tap Show paired printers and choose it.</small></div></details></details>
  <details class="box acc"><summary><h2>Incoming Calls &amp; Alerts</h2><span class="badge" id="bCalls"></span></summary><label class="switch">Caller autofill<input id="caller" type="checkbox" role="switch"></label><small id="callerNote"></small><button id="appSettings" hidden>Open app settings</button></details>
  <details class="box acc"><summary><h2>Backup &amp; Restore</h2><span class="badge" id="bBackup"></span></summary><div class="row"><button class="go" id="export">Export data</button><button id="importData">Import data</button></div><input id="file" type="file" accept=".json,application/json" hidden><small>Export saves your dishes and orders to a file. Import adds them back and keeps what is already here.</small><div id="confirm" hidden><p id="confirmText"></p><div class="row"><button class="go" id="confirmYes">Import</button><button id="confirmNo">Cancel</button></div></div></details>
 </section>
@@ -313,9 +314,8 @@ function addToTable(n,seat,items,{persons='1',ts=Date.now(),key,joined=[]}={}){
 function joinBox(t,data){
  const n=t.tableNumber,joined=joinedOf(t),free=TABLES.filter(m=>m!==n&&isFree(m));
  const add=joined.length>1?'<small>Two tables are already joined.</small>':free.map(m=>btn('tableJoinAdd',n,`+ Table ${m}`,`${data} data-join="${m}"`)).join('')||'<small>No empty tables.</small>';
- const first=!t.seat&&!(t.extras||[]).some(x=>x.items.length);
- if(!first&&!joined.length)return'';
- return `<details class="join"><summary>${first?'Join Table':'Joined Tables'}</summary><div class="row">${first?add:''}${joined.map(m=>btn('tableUnjoin',n,`Unjoin Table ${m}`,`${data} data-join="${m}"`)).join('')}</div></details>`
+ if(!joined.length)return'';
+ return `<details class="join"><summary>Joined Tables</summary><div class="row">${joined.map(m=>btn('tableUnjoin',n,`Unjoin Table ${m}`,`${data} data-join="${m}"`)).join('')}</div></details>`
 }
 function billCard(t){
  const n=t.tableNumber,seat=t.seat||'',data=`data-seat="${seat}"`;
@@ -324,7 +324,7 @@ function billCard(t){
  const persons=PERSONS.includes(t.persons)?PERSONS:[...PERSONS,t.persons||'Not set'];
  return `<div class="box occupied"><div class="head"><h2>${billName(t)}</h2><span class="badge">Occupied</span></div>
   <small>First order at ${time(t.ts)}${dayOf(t.ts)!==dayOf(Date.now())?' on '+new Date(t.ts).toLocaleDateString('en-IN'):''}</small>
-  <label>Number of persons<select data-k="persons" data-id="${esc(t.id)}">${opts(persons,t.persons||'Not set')}</select></label>
+  <label>Number of persons<select data-k="persons" data-id="${esc(t.id)}" ${t.persons?'disabled':''}>${opts(persons,t.persons||'Not set')}</select></label>
   <label>Kitchen status<select data-k="kitchen" data-id="${esc(t.id)}">${opts(['Preparing','Served'],t.kitchen)}</select></label>
   <div class="sub">Initial Order</div>${lines(t.items,-1)}
   ${extras?'<div class="sub">Additional</div>'+extras:''}
@@ -801,7 +801,7 @@ async function startCloud(){
   showConfig(readConfig());
   cloud=createCloud({getMenu:()=>menu,onAdopt:adoptMenu,onConfig:showConfig,onOrder:receiveOrder,status:(note,user)=>{
    $('cloudNote').textContent=note;
-   $('signIn').hidden=!!user;$('signedIn').hidden=!user;$('shopSettings').hidden=!user;badges()
+   $('signIn').hidden=!!user;$('signedIn').hidden=!user;$('shopSettings').hidden=!user;$('storeNote').hidden=!!user;badges()
   }});
   await cloud.start()
  }catch{$('cloudNote').textContent='Online ordering could not load.'}

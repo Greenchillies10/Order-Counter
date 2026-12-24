@@ -177,3 +177,6 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
 
 // The browser preview inside Claude keeps records elsewhere, so it keeps the old layout.
 if (!window.claude) start();
+
+// Tapping anywhere outside an open ⋮ menu closes it.
+document.addEventListener('pointerdown', e => { for (const d of document.querySelectorAll('details.more[open]')) if (!d.contains(e.target)) d.open = false }, true);

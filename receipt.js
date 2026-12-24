@@ -87,7 +87,7 @@ export function kotRows({ id, time, items, extra, customer, persons, table }, sa
   const mid = (t, size) => wrap(t, size === 17 ? 23 : 48).forEach(l => add(l, size, true));
   const rule = c => add(c.repeat(B)), list = items.filter(i => i.n !== 'Delivery Charge');
   const no = sample ? { n: 1, ddmm: stamp(Date.now()).day + stamp(Date.now()).month } : billNumber(id);
-  if (show.kShop === true) mid(info.name, 1);
+  if (show.kShop !== false) mid(info.name, 1);
   mid(extra ? 'ADDITIONAL KOT' : 'KOT', 1); rule('=');
   if (on('kNo')) {
     const d = stamp(time), left = `Date: ${d.day}-${d.month}-${d.year} ${d.hour}:${d.minute} ${d.dayPeriod.toUpperCase()}`, right = `No: INV-${no.ddmm}-${String(no.n).padStart(4, '0')}`;
