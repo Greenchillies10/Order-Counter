@@ -22,11 +22,12 @@ const find = key => json('orders', []).find(o => o.id === key || o.keys?.include
 export const hasOrder = key => !!find(key);
 
 // One line per dish and price, as on the Print buttons.
-const merged = items => [...items.reduce((m, i) => { const k = i.n + '|' + i.p; m.set(k, { ...i, q: (m.get(k)?.q || 0) + i.q }); return m }, new Map()).values()];
+const merged = items => [...items.reduce((m, i) => { const k=i.n+'|'+i.p+'|'+!i.nokot; m.set(k, { ...i, q: (m.get(k)?.q || 0) + i.q }); return m }, new Map()).values()];
 
 async function send(text) {
   if (get('btprint') === 'off') return native.printText({ text: plain(text), name: 'Green Chillies' });
   const printer = json('printer', null);
+  if (!text) return;
   if (printer) return native.printDirect({ address: printer.address, data: base64(text) });
   return native.rawbt({ data: base64(text) });
 }
@@ -45,7 +46,7 @@ export function autoPrint(key, incoming) {
   const persons = dine && o.persons !== 'Not set' ? o.persons : '';
   // A follow-up order joins an open table bill, so only its own dishes go to the kitchen.
   const extra = dine && o.id !== key ? o.extras?.find(x => x.ts === Number(incoming?.timestamp)) || o.extras?.at(-1) : null;
-  if (enabled('autoKot', 'off')) enqueue(kot({ id: o.id, extra: !!extra, customer: dine ? null : o, table: dine ? tableLine(billName(o)) : 'Delivery', persons, time: extra ? extra.ts : o.ts, items: extra ? extra.items : merged(o.items) }));
+  if (enabled('autoKot', 'off')) enqueue(kot({ id: o.id, extra: !!extra, customer: dine ? null : o, table: dine ? tableLine(billName(o)) : 'Delivery', persons, note: extra ? extra.cook : [o.cook, ...(dine ? [] : (o.extras || []).map(x => x.cook))].filter(Boolean).join('; '), time: extra ? extra.ts : o.ts, items: extra ? extra.items : merged(o.items) }));
   if (enabled('autoBill', 'off')) enqueue(bill({ id: o.id, time: o.ts, total: o.total, method: 'Credit', status: 'Unpaid', items: merged([...o.items, ...(o.extras || []).flatMap(x => x.items)]),
     customer: dine ? null : o, table: dine ? tableLine(billName(o)) : 'Delivery' }));
 }

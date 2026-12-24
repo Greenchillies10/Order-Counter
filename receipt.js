@@ -81,31 +81,32 @@ export function billRows({ id, time, items, total, method, status, customer, tab
   mid(info.foot);
   return rows;
 }
-export function kotRows({ id, time, items, extra, customer, persons, table }, sample) {
-  const info = { ...DEFAULTS, ...load('rcpt', {}) }, show = load('rcptShow', {}), on = k => show[k] !== false;
-  const rows = [], add = (t, size = 0, mid = false) => rows.push({ t, size, mid });
-  const mid = (t, size) => wrap(t, size === 17 ? 23 : 48).forEach(l => add(l, size, true));
-  const rule = c => add(c.repeat(B)), list = items.filter(i => i.n !== 'Delivery Charge');
-  const no = sample ? { n: 1, ddmm: stamp(Date.now()).day + stamp(Date.now()).month } : billNumber(id);
-  if (show.kShop !== false) mid(info.name, 1);
-  mid(extra ? 'ADDITIONAL KOT' : 'KOT', 1); rule('=');
-  if (on('kNo')) {
-    const d = stamp(time), left = `Date: ${d.day}-${d.month}-${d.year} ${d.hour}:${d.minute} ${d.dayPeriod.toUpperCase()}`, right = `No: INV-${no.ddmm}-${String(no.n).padStart(4, '0')}`;
-    add(left.padEnd(B - right.length) + right); rule('=');
-  }
-  if (customer?.name && on('kName')) wrap(`Customer: ${customer.name}`, B).forEach(l => add(l));
-  add('ITEM'.padEnd(40) + 'QTY'.padStart(6)); rule('-');
-  for (const i of list) wrap(dishName(i.n), 39).forEach((l, k) => add(k ? l : l.padEnd(40) + String(i.q).padStart(6)));
-  rule('-'); add(`Items : ${list.reduce((n, i) => n + i.q, 0)}`); rule('.');
-  if (on('kToken')) mid(`Token: #${no.n}`, 17);
-  mid(table || 'Delivery', 17);
-  if (persons && on('kPersons')) mid(`Persons: ${persons}`);
+export function kotRows({ id, time, items, extra, customer, persons, table, note }, sample) {
+  const info = { ...DEFAULTS, ...load('rcpt', {}) }, show = load('rcptShow', {});
+  const list = items.filter(i => !i.nokot && i.n !== 'Delivery Charge');
+  if (!list.length) return [];
+  const rows = [], add = (t, size = 0, mid = false, bold = false) => rows.push({ t, size, mid, bold });
+  const mid = (t, size) => wrap(t, 48).forEach(l => add(l, size, true));
+  const no = sample ? { n: 1, ddmm: stamp(Date.now()).day + stamp(Date.now()).month } : billNumber(id), d = stamp(time);
+  if (show.kShop === true) mid(info.name, 1);
+  if (extra) mid('ADDITIONAL KOT', 1);
+  if (show.kToken !== false) mid(`Token: #${no.n}`, 1);
+  mid(!table || table === 'Delivery' ? 'Delivery - Online' : `${table} - Dine-in`, 1);
+  if (show.kNo !== false) mid(`Date: ${d.day}-${d.month}-${d.year} ${+d.hour}:${d.minute} ${d.dayPeriod.toUpperCase()}`);
+  if (show.kName === true && customer?.name) mid(`Customer: ${customer.name}`);
+  if (show.kPersons === true && persons) mid(`Persons: ${persons}`);
+  add('-'.repeat(B));
+  for (const i of list) wrap(`${i.q} X ${dishName(i.n).toUpperCase()}`, B).forEach(l => add(l, 1, false, true));
+  if (note) wrap(`NOTE: ${String(note).toUpperCase()}`, B).forEach(l => add(l, 0, false, true));
+  add('-'.repeat(B));
+  if (show.kNo !== false) mid(`Invoice Number: INV-${no.ddmm}-${String(no.n).padStart(4, '0')}`);
+  mid(`Total Items: ${list.length} | Total Qty: ${list.reduce((n, i) => n + i.q, 0)}`);
   return rows;
 }
 // GS ! sets the size (1 = double height, 17 = double height and width). GS v 0 prints the logo.
 export const kot = data => render(kotRows(data));
 export const bill = data => render(billRows(data));
-const render = rows => rows.map(r => r.logo
+const render = rows => !rows.length ? '' : rows.map(r => r.logo
   ? '\x1ba\x01\x1dv0\x00' + String.fromCharCode(r.logo.w / 8, 0, r.logo.h & 255, r.logo.h >> 8) + atob(r.logo.bits) + '\n\x1ba\x00'
   : (r.mid ? '\x1ba\x01' : ' ') + (r.size ? '\x1d!' + String.fromCharCode(r.size) : '') + (r.bold ? '\x1bE\x01' : '') + r.t + (r.bold ? '\x1bE\x00' : '') + (r.size ? '\x1d!\x00' : '') + '\n' + (r.mid ? '\x1ba\x00' : '')).join('') + '\n'.repeat(4);
 // Today's orders get their number as soon as they are listed; older ones only show a number they already have.

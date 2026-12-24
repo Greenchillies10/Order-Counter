@@ -69,7 +69,11 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
   <button class="wide" id="recent" hidden>Pick from Recent Calls</button>
   <input id="name" list="names" autocomplete="off" placeholder="Customer name (optional)"><datalist id="names"></datalist>
   <input id="addr" autocomplete="off" placeholder="Delivery address">
-  <div id="cart"></div><div class="total" id="total"></div><div id="paidNote" class="danger"></div>
+  <details id="custom"><summary class="chip">+ Custom Item (Drink / Ice Cream / Chocolate)</summary>
+   <input id="cName" maxlength="60" placeholder="Item name, e.g. 7Up" aria-label="Item name">
+   <div class="row"><input id="cPrice" type="number" min="0" inputmode="decimal" placeholder="Price ₹" aria-label="Price"><input id="cQty" type="number" min="1" value="1" inputmode="numeric" aria-label="Quantity"></div>
+   <label class="switch">Print on KOT<input id="cKot" type="checkbox"></label><button type="button" class="wide go" id="cAdd">Add item</button></details>
+  <div id="cart"></div><div class="total" id="total"></div><div id="paidNote" class="danger"></div><label>Cooking Note / Instructions<input id="cook" maxlength="200" placeholder="e.g., No sugar in juice, less spicy, no onion"></label>
   <select id="method" aria-label="Payment method"><option>Cash</option><option>UPI</option></select>
   <select id="paid" aria-label="Payment status"><option>Pending</option><option>Paid</option></select>
   <div class="row"><button class="go" id="place">Place order</button><button id="cancelEdit" hidden>Cancel edit</button></div></div>
@@ -244,6 +248,7 @@ function draw(){
  <div class="mark sum"><span>Total</span><span>${rs(o.total)}</span></div>
  ${(o.extras||[]).length?'<div class="sub">Additional</div>'+o.extras.map((x,b)=>`<small>Added at ${time(x.ts)}: ${x.items.map(i=>`${i.q} × ${esc(i.n)}`).join(', ')}</small>${btn('printExtra',o.id,'Print Additional KOT',`class="wide" data-b="${-b-1}"`)}`).join(''):''}
  ${(o.added||[]).length?'<div class="sub">Additional</div>'+o.added.map((x,b)=>`<small>Added at ${time(x.ts)}: ${x.items.map(i=>`${i.q} × ${esc(i.n)}`).join(', ')}</small>${btn('printExtra',o.id,'Print Additional KOT',`class="wide" data-b="${b}"`)}`).join(''):''}
+ ${[o.cook,...(o.extras||[]).map(x=>x.cook)].filter(Boolean).map(c=>`<div class="danger">Note: ${esc(c)}</div>`).join('')}
  <div class="printrow">${btn('printKot',o.id,'Print KOT')}${btn('printBill',o.id,'Print Bill')}</div>
  ${btn('editOrder',o.id,'Edit order / add dishes','class="wide"')}
  <label>Status<select data-k="status" data-id="${esc(o.id)}">${opts(STAT,statusOf(o))}</select></label>
@@ -306,10 +311,10 @@ function refreshSeat(){
 const allItems=o=>[...o.items,...(o.extras||[]).flatMap(x=>x.items)];
 const sumItems=a=>a.reduce((t,i)=>t+i.p*i.q,0);
 const time=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
-function addToTable(n,seat,items,{persons='1',ts=Date.now(),key,joined=[]}={}){
+function addToTable(n,seat,items,{cook,persons='1',ts=Date.now(),key,joined=[]}={}){
  const t=openBill(n,seat),keys=key?[key]:[];
- if(t)return put('orders',{...t,extras:[...(t.extras||[]).map(x=>({...x,kitchen:x.kitchen||t.kitchen})),{ts,items,kitchen:'Preparing'}],total:t.total+sumItems(items),keys:[...(t.keys||[]),...keys]});
- return put('orders',{id:key||crypto.randomUUID(),orderType:'dine-in',tableNumber:n,seat,persons,ts,items,extras:[],total:sumItems(items),kitchen:'Preparing',paid:'Pending',method:'',status:'New Order',phone:'',name:'',addr:'',keys,...(joined.length?{joinedTables:joined}:{})})
+ if(t)return put('orders',{...t,extras:[...(t.extras||[]).map(x=>({...x,kitchen:x.kitchen||t.kitchen})),{ts,items,kitchen:'Preparing',...(cook?{cook}:{})}],total:t.total+sumItems(items),keys:[...(t.keys||[]),...keys]});
+ return put('orders',{id:key||crypto.randomUUID(),orderType:'dine-in',tableNumber:n,seat,persons,ts,items,extras:[],total:sumItems(items),kitchen:'Preparing',paid:'Pending',method:'',status:'New Order',phone:'',name:'',addr:'',keys,...(joined.length?{joinedTables:joined}:{}),...(cook?{cook}:{})})
 }
 function joinBox(t,data){
  const n=t.tableNumber,joined=joinedOf(t),free=TABLES.filter(m=>m!==n&&isFree(m));
@@ -320,13 +325,14 @@ function joinBox(t,data){
 function billCard(t){
  const n=t.tableNumber,seat=t.seat||'',data=`data-seat="${seat}"`;
  const lines=(items,b)=>items.map((i,k)=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${rs(i.p*i.q)}${btn('tableLess',n,'−',`class="mini" ${data} data-b="${b}" data-i="${k}" aria-label="Remove one ${esc(i.n)}"`)}</span></div>`).join('');
- const extras=(t.extras||[]).map((x,b)=>x.items.length?`<small>Ordered at ${time(x.ts)}</small>${lines(x.items,b)}<button type="button" class="chip wide k ${x.kitchen||t.kitchen}" data-kb="${b}" data-id="${esc(t.id)}">Kitchen: ${esc(x.kitchen||t.kitchen)}</button>${btn('printExtra',t.id,'Print Additional KOT',`class="wide" data-b="${b}"`)}`:'').join('');
+ const extras=(t.extras||[]).map((x,b)=>x.items.length?`<small>Ordered at ${time(x.ts)}</small>${lines(x.items,b)}${x.cook?`<div class="danger">Note: ${esc(x.cook)}</div>`:''}<button type="button" class="chip wide k ${x.kitchen||t.kitchen}" data-kb="${b}" data-id="${esc(t.id)}">Kitchen: ${esc(x.kitchen||t.kitchen)}</button>${btn('printExtra',t.id,'Print Additional KOT',`class="wide" data-b="${b}"`)}`:'').join('');
  const persons=PERSONS.includes(t.persons)?PERSONS:[...PERSONS,t.persons||'Not set'];
  return `<div class="box occupied"><div class="head"><h2>${billName(t)}</h2><span class="badge">Occupied</span></div>
   <small>First order at ${time(t.ts)}${dayOf(t.ts)!==dayOf(Date.now())?' on '+new Date(t.ts).toLocaleDateString('en-IN'):''}</small>
   <label>Number of persons<select data-k="persons" data-id="${esc(t.id)}" ${t.persons?'disabled':''}>${opts(persons,t.persons||'Not set')}</select></label>
   <label>Kitchen status<select data-k="kitchen" data-id="${esc(t.id)}">${opts(['Preparing','Served'],t.kitchen)}</select></label>
   <div class="sub">Initial Order</div>${lines(t.items,-1)}
+  ${t.cook?`<div class="danger">Note: ${esc(t.cook)}</div>`:''}
   ${btn('printKot',t.id,'Print KOT','class="wide"')}
   ${extras?'<div class="sub">Additional</div>'+extras:''}
   <div class="mark sum"><span>Grand Total</span><span>${rs(t.total)}</span></div>
@@ -382,7 +388,7 @@ async function tableAction(act,n,b,sure){
 const orderNo=o=>String(o.id).replace(/[^a-z0-9]/gi,'').slice(-5).toUpperCase();
 const btOn=()=>{try{return localStorage.getItem('btprint')!=='off'}catch{return true}};
 // One line per dish and price on the bill, however many times it was ordered.
-const merged=items=>[...items.reduce((m,i)=>{const k=i.n+'|'+i.p;m.set(k,{...i,q:(m.get(k)?.q||0)+i.q});return m},new Map()).values()];
+const merged=items=>[...items.reduce((m,i)=>{const k=i.n+'|'+i.p+'|'+!i.nokot;m.set(k,{...i,q:(m.get(k)?.q||0)+i.q});return m},new Map()).values()];
 function receipt(act,o,batch){
  const dine=o.orderType==='dine-in';
  // Older table orders have no persons value, so the line is left off the print.
@@ -390,7 +396,7 @@ function receipt(act,o,batch){
  if(act==='printBill'){const paid=o.paid==='Paid';return bill({id:o.id,time:o.closedAt||o.ts,total:o.total,method:paid?o.method:'Credit',status:paid?'Paid':'Unpaid',items:merged(allItems(o)),customer:dine?null:o,table:dine?tableLine(billName(o)):'Delivery'})}
  const extra=act==='printExtra'?(dine?o.extras?.[batch]:batch<0?o.extras?.[-batch-1]:o.added?.[batch]):null;
  if(act==='printExtra'&&!extra)return'';
- return kot({id:o.id,extra:!!extra,customer:dine?null:o,table:dine?tableLine(billName(o)):'Delivery',persons,time:extra?extra.ts:o.ts,items:extra?extra.items:dine?o.items:merged(allItems(o))})
+ return kot({id:o.id,extra:!!extra,customer:dine?null:o,table:dine?tableLine(billName(o)):'Delivery',persons,time:extra?extra.ts:o.ts,note:extra?extra.cook:[o.cook,...(dine?[]:(o.extras||[]).map(x=>x.cook))].filter(Boolean).join('; '),items:extra?extra.items:dine?o.items:merged(allItems(o))})
 }
 async function systemPrint(text){
  text=plain(text);
@@ -414,6 +420,7 @@ if(window.Capacitor?.isNativePlatform?.()){
  };
 }
 async function print(text){
+ if(!text)return say('Nothing on this order is marked to print on the KOT.');
  if(!text)return;
  try{
   if(!btOn())return await systemPrint(text);
@@ -433,12 +440,12 @@ async function print(text){
 let addOnly=false;
 const closedOrder=o=>['Delivered','Cancelled'].includes(statusOf(o));
 const late=o=>{let m=5;try{m=+(localStorage.getItem('editLimit')??5)}catch{}return Date.now()-o.ts>m*60000};
-const snapshot=()=>({addOnly,editId,table,seat:tseat,seatLocked,seatPicked,persons:tpersons,cart,auto,phone:$('phone').value,name:$('name').value,addr:$('addr').value,method:$('method').value,paid:$('paid').value});
-const BLANK=()=>({addOnly:false,editId:null,table:null,seat:'',seatLocked:false,seatPicked:false,persons:'1',cart:{},auto:{name:'',addr:''},phone:'',name:'',addr:'',method:'Cash',paid:'Pending'});
+const snapshot=()=>({addOnly,editId,table,seat:tseat,seatLocked,seatPicked,persons:tpersons,cart,auto,phone:$('phone').value,name:$('name').value,addr:$('addr').value,cook:$('cook').value,method:$('method').value,paid:$('paid').value});
+const BLANK=()=>({addOnly:false,editId:null,table:null,seat:'',seatLocked:false,seatPicked:false,persons:'1',cart:{},auto:{name:'',addr:''},phone:'',name:'',addr:'',cook:'',method:'Cash',paid:'Pending'});
 const hasDraft=()=>!!(editId||table||Object.keys(cart).length||$('phone').value||$('name').value||$('addr').value);
 function load(s){
  ({editId,table,cart,auto,seatLocked,seatPicked}=s);addOnly=!!s.addOnly;opened.pick.clear();searched.pick=false;$('find').value='';tseat=s.seat;tpersons=s.persons;
- for(const k of ['phone','name','addr','paid'])$(k).value=s[k];
+ for(const k of ['phone','name','addr','paid'])$(k).value=s[k];$('cook').value=s.cook||'';
  $('method').innerHTML=opts(PAY.includes(s.method)?PAY:[...PAY,s.method],s.method);
  $('suggest').innerHTML='';
  for(const k of ['phone','name','addr'])$(k).readOnly=!!editId;
@@ -461,9 +468,16 @@ function editOrder(o){
  if(editId===o.id)return show('new');
  const i=held.findIndex(h=>h.editId===o.id);
  if(i>=0)return startWith(held.splice(i,1)[0]);
- startWith({addOnly:late(o),editId:o.id,cart:Object.fromEntries((late(o)?[]:allItems(o)).map(x=>[crypto.randomUUID(),{n:x.n,p:x.p,q:x.q}])),auto:{name:'',addr:''},phone:tenDigits(o.phone),name:o.name,addr:o.addr,method:o.method,paid:o.paid})
+ startWith({cook:late(o)?'':o.cook||'',addOnly:late(o),editId:o.id,cart:Object.fromEntries((late(o)?[]:allItems(o)).map(x=>[crypto.randomUUID(),{n:x.n,p:x.p,q:x.q,...(x.nokot?{nokot:true}:{})}])),auto:{name:'',addr:''},phone:tenDigits(o.phone),name:o.name,addr:o.addr,method:o.method,paid:o.paid})
 }
+$('cAdd').onclick=()=>{
+ const n=$('cName').value.trim(),p=Number($('cPrice').value),q=Math.floor(Number($('cQty').value));
+ if(!n||$('cPrice').value===''||!(p>=0)||!(q>=1))return say('Enter the item name, price and quantity.');
+ cart[crypto.randomUUID()]={n,p,q,...($('cKot').checked?{}:{nokot:true})};
+ $('cName').value=$('cPrice').value='';$('cQty').value=1;$('cKot').checked=false;$('custom').open=false;drawCart()
+};
 $('place').onclick=async()=>{
+ const cook=$('cook').value.trim();
  const phone=$('phone').value,name=$('name').value.trim(),addr=$('addr').value.trim(),items=Object.values(cart);
  if(table){
   if(!items.length)return say('Add at least one dish.');
@@ -473,7 +487,7 @@ $('place').onclick=async()=>{
    if(clash){seatPicked=false;refreshSeat();return say(autoSeat(tpersons,taken)===null?`Table ${table} has no free seat now.`:'Those seats were just taken. Check the seat and tap again.')}
   }
   $('place').disabled=true;
-  if(await addToTable(table,tseat,items,{persons:tpersons})){finish();show('dine')}
+  if(await addToTable(table,tseat,items,{persons:tpersons,cook})){finish();show('dine')}
   return $('place').disabled=false
  }
  const old=orders.find(o=>o.id===editId);
@@ -484,9 +498,9 @@ $('place').onclick=async()=>{
  $('place').disabled=true;
  if(old&&closedOrder(old))return say('This order is locked.');
  if(old&&!addOnly&&late(old))return say('The edit time is over. Tap Cancel edit, then open the order again to add dishes.');
- const order=!old?{id:crypto.randomUUID(),orderType:'online',status:'New Order',ts:Date.now(),phone,name,addr,items,total:cartTotal(),method:$('method').value,paid:$('paid').value}
-  :addOnly?{...old,extras:[...(old.extras||[]),{ts:Date.now(),items}],total:old.total+cartTotal()}
-  :{...old,items,extras:[],added:[],total:cartTotal()};
+ const order=!old?{id:crypto.randomUUID(),orderType:'online',status:'New Order',ts:Date.now(),phone,name,addr,items,cook,total:cartTotal(),method:$('method').value,paid:$('paid').value}
+  :addOnly?{...old,extras:[...(old.extras||[]),{ts:Date.now(),items,cook}],total:old.total+cartTotal()}
+  :{...old,items,cook,extras:[],added:[],total:cartTotal()};
  const more=addOnly;
  if(await put('orders',order)){finish();show('orders');if(more&&localStorage.getItem('autoKot')==='on')print(receipt('printExtra',order,-order.extras.length))}
  $('place').disabled=false
@@ -632,7 +646,7 @@ $('export').onclick=async()=>{
 };
 let incoming=null;
 const text=v=>String(v??''), num=v=>Number.isFinite(+v)?+v:0;
-const cleanItems=a=>(a||[]).map(i=>({n:text(i.n),p:num(i.p),q:num(i.q)}));
+const cleanItems=a=>(a||[]).map(i=>({n:text(i.n),p:num(i.p),q:num(i.q),...(i.nokot?{nokot:true}:{})}));
 $('importData').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
  const f=$('file').files[0];$('file').value='';if(!f)return;
@@ -641,7 +655,7 @@ $('file').onchange=async()=>{
   if(d.app!=='order-counter')throw 0;
   incoming={
    menu:(d.menuVersion===MENU_VERSION?d.menu:[]).filter(m=>m.id&&m.n).map(m=>({id:text(m.id),n:text(m.n),p:num(m.p),c:text(m.c),on:m.on!==false,o:num(m.o),coff:!!m.coff})),
-   orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),items:cleanItems(o.items),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts),online:!!o.online,note:text(o.note),added:(o.added||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),...(o.orderType==='dine-in'?{orderType:'dine-in',tableNumber:num(o.tableNumber),seat:text(o.seat),persons:text(o.persons),kitchen:text(o.kitchen),...(joinedOf(o).length?{joinedTables:joinedOf(o)}:{}),extras:(o.extras||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),keys:(o.keys||[]).map(text),...(o.closedAt?{closedAt:num(o.closedAt)}:{})}:{orderType:'online',extras:(o.extras||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})}))})}))};
+   orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),items:cleanItems(o.items),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts),online:!!o.online,note:text(o.note),cook:text(o.cook),added:(o.added||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),...(o.orderType==='dine-in'?{orderType:'dine-in',tableNumber:num(o.tableNumber),seat:text(o.seat),persons:text(o.persons),kitchen:text(o.kitchen),...(joinedOf(o).length?{joinedTables:joinedOf(o)}:{}),extras:(o.extras||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),keys:(o.keys||[]).map(text),...(o.closedAt?{closedAt:num(o.closedAt)}:{})}:{orderType:'online',extras:(o.extras||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})}))})}))};
   $('confirmText').textContent=`Import ${incoming.orders.length} orders and ${incoming.menu.length} dishes? Matching records are replaced by the ones in the file.`+(d.menuVersion===MENU_VERSION?'':' The older menu in this file is skipped.');
   $('confirm').hidden=false;say()
  }catch{say('That file is not an Order Counter export.')}
@@ -769,7 +783,7 @@ async function receiveOrder(key,v){
   const host=hostOf(n);
   if(host){n=host.tableNumber;seat=host.seat||''}
   const more=!!openBill(n,seat),asked=host||more?[]:joinedOf({...v,tableNumber:n}),joined=asked.filter(isFree);
-  const ok=await addToTable(n,seat,items,{persons:[...PERSONS,'4+'].includes(v.persons)?v.persons:'1',ts,key,joined});
+  const ok=await addToTable(n,seat,items,{persons:[...PERSONS,'4+'].includes(v.persons)?v.persons:'1',ts,key,joined,cook:text(v.note).slice(0,200)});
   if(ok)announce(`${where(n,seat)}: ${more?'more dishes':'new order'}, ${rs(total)}${joined.length<asked.length?'. A table to be joined was not free':''}`,'dine');
   return ok
  }
@@ -778,7 +792,7 @@ async function receiveOrder(key,v){
  const notes=[];
  if(total!==num(v.total))notes.push(`Customer was shown ${rs(num(v.total))}. Confirm the total.`);
  if(unknown.length)notes.push('Not on this menu: '+unknown.join(', '));
- const ok=await put('orders',{id:key,orderType:'online',phone,name:text(v.name).slice(0,60),addr:text(v.location).slice(0,200),items,total,method:v.payment==='UPI'?'UPI':'Cash',paid:'Pending',status:'New Order',ts,online:true,note:notes.join(' ')});
+ const ok=await put('orders',{id:key,orderType:'online',phone,name:text(v.name).slice(0,60),addr:text(v.location).slice(0,200),items,total,method:v.payment==='UPI'?'UPI':'Cash',paid:'Pending',status:'New Order',ts,online:true,cook:text(v.note).slice(0,200),note:notes.join(' ')});
  if(ok)announce(`New online order: ${text(v.name).slice(0,30)}, ${rs(total)}`,'orders');
  return ok
 }

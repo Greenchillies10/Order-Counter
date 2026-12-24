@@ -73,6 +73,9 @@
             ".validate": "($i === '0' || $i === '1') && newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
           }
         },
+        "note": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
         "seat": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().matches(/^A?B?C?D?$/)"
         },

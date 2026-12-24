@@ -74,12 +74,30 @@ setTimeout(() => {
     input.onchange = () => save('rcptShow', { ...load('rcptShow', {}), [key]: input.checked });
   }
   el('h3', 'KOT', sec);
-  for (const [key, text, initial] of [['kShop', 'Show Shop Name on KOT', true], ['kNo', 'Show Invoice No. &amp; Time on KOT', true], ['kName', 'Show Customer Name on Delivery KOT', true], ['kPersons', 'Show Persons Count on Dine-In KOT', true], ['kToken', 'Show Token Number on KOT', true]]) {
+  for (const [key, text, initial] of [['kShop', 'Show Shop Name on KOT', false], ['kNo', 'Show Invoice No. &amp; Time on KOT', true], ['kName', 'Show Customer Name on Delivery KOT', false], ['kPersons', 'Show Persons Count on Dine-In KOT', false], ['kToken', 'Show Token Number on KOT', true]]) {
     const row = el('label', `${text}<input type="checkbox" role="switch">`, sec); row.className = 'switch';
     const input = row.querySelector('input');
     input.checked = load('rcptShow', {})[key] ?? initial;
     input.onchange = () => save('rcptShow', { ...load('rcptShow', {}), [key]: input.checked });
   }
+  // Live printer status: on the Printing header and inside Direct Bluetooth Print.
+  const direct = $('testBt').closest('details.nest');
+  const pills = [el('span', '', box.querySelector('summary')), el('div', '', direct)];
+  const check = el('button', 'Check Connection', direct); check.type = 'button'; check.className = 'wide';
+  let busy;
+  const ping = async () => {
+    if (busy) return; busy = true;
+    let ok = false;
+    try { const p = load('printer', null), plugin = window.Capacitor?.Plugins?.CounterNative; if (p && plugin) { await plugin.ping({ address: p.address }); ok = true } } catch {}
+    for (const e of pills) { e.textContent = ok ? '🟢 Connected' : '🔴 Not Connected'; e.style.color = ok ? '#1f9d55' : '#d64545'; e.style.fontWeight = '700' }
+    busy = false;
+  };
+  check.onclick = ping;
+  const visible = () => { if (!document.hidden && !$('settings').hidden) ping() };
+  document.querySelector('nav [data-tab=settings]').addEventListener('click', () => setTimeout(visible));
+  $('printer').addEventListener('change', () => setTimeout(ping));
+  setInterval(visible, 20000);
+  ping();
   // Two taps, so the counter is not reset by accident.
   const reset = el('button', 'Reset Daily Counter', box); reset.type = 'button'; reset.className = 'wide';
   let armed;
