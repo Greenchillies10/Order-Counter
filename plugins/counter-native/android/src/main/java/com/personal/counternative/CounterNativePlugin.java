@@ -6,11 +6,9 @@ import android.app.Activity;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
-import android.bluetooth.BluetoothSocket;
 import android.util.Base64;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.annotation.PermissionCallback;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import android.content.ActivityNotFoundException;
@@ -40,13 +38,16 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 // checkPermissions() and requestPermissions() come from the Plugin base class.
 @CapacitorPlugin(
     name = "CounterNative",
     permissions = {
         @Permission(alias = "calls", strings = { Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG }),
-        @Permission(alias = "bluetooth", strings = { Manifest.permission.BLUETOOTH_CONNECT })
+        @Permission(alias = "bluetooth", strings = { Manifest.permission.BLUETOOTH_CONNECT }),
+        @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" })
     }
 )
 public class CounterNativePlugin extends Plugin {
@@ -54,6 +55,70 @@ public class CounterNativePlugin extends Plugin {
     private boolean ringing = false;
     private String number = "";
     private WebView printView;   // kept so it is not collected while Android is printing
+    private boolean askedToNotify = false;
+
+    @Override
+    protected void handleOnResume() {
+        OrderStore.appVisible = true;
+    }
+
+    @Override
+    protected void handleOnStop() {
+        OrderStore.appVisible = false;
+    }
+
+    // ---- background order listener
+
+    @PluginMethod
+    public void syncBackgroundConfig(PluginCall call) {
+        Context context = getContext();
+        if (call.getData().optBoolean("signedOut")) {
+            OrderStore.prefs(context).edit().remove("idToken").remove("refreshToken")
+                    .remove("config").remove("jobs").remove("pending").commit();
+            context.stopService(new Intent(context, OrderListenerService.class));
+            call.resolve();
+            return;
+        }
+        try {
+            JSONObject config = new JSONObject(call.getData().toString());
+            OrderStore.prefs(context).edit().putString("idToken", config.optString("idToken"))
+                    .putString("refreshToken", config.optString("refreshToken")).commit();
+            config.remove("idToken");
+            config.remove("refreshToken");
+            OrderStore.saveConfig(context, config);
+        } catch (JSONException e) {
+            call.reject("Bad settings", e);
+            return;
+        }
+        OrderListenerService.start(context);
+        if (Build.VERSION.SDK_INT >= 33 && !askedToNotify && getPermissionState("notifications") != PermissionState.GRANTED) {
+            askedToNotify = true;
+            requestPermissionForAlias("notifications", call, "notificationResult");
+            return;
+        }
+        call.resolve();
+    }
+
+    @PermissionCallback
+    private void notificationResult(PluginCall call) {
+        OrderListenerService.start(getContext());
+        call.resolve();
+    }
+
+    /** Called before the app saves an order. printKot is false if the service already printed it. */
+    @PluginMethod
+    public void claimOrder(PluginCall call) {
+        boolean print = OrderStore.claimForApp(getContext(), call.getString("key", ""));
+        call.resolve(new JSObject().put("printKot", print).put("allocated", OrderStore.get(getContext(), "allocated")));
+    }
+
+    /** Bill numbers the service issued that the app does not have yet. */
+    @PluginMethod
+    public void backgroundState(PluginCall call) {
+        call.resolve(new JSObject().put("allocated", OrderStore.get(getContext(), "allocated")));
+    }
+
+    // ---- calls
 
     private boolean allowed() {
         return getPermissionState("calls") == PermissionState.GRANTED;
@@ -120,6 +185,7 @@ public class CounterNativePlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        OrderStore.appVisible = false;
         unregister();
     }
 
@@ -187,9 +253,8 @@ public class CounterNativePlugin extends Plugin {
         }
     }
 
-    // Built-in ESC/POS printing over classic Bluetooth (SPP). One job at a time.
+    // Built-in ESC/POS printing over classic Bluetooth (SPP). See Printer.java.
     private final ExecutorService printing = Executors.newSingleThreadExecutor();
-    private static final UUID SPP = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
 
     // Android 12+ asks the user before the app may use paired devices.
     private boolean asksFirst(PluginCall call) {
@@ -225,14 +290,13 @@ public class CounterNativePlugin extends Plugin {
 
     // Opens and closes the printer socket. Nothing is printed.
     @PluginMethod
-    @SuppressLint("MissingPermission")
     public void ping(PluginCall call) {
         if (asksFirst(call)) return;
         BluetoothAdapter bt = adapter();
         if (bt == null || !bt.isEnabled()) { call.reject("Turn Bluetooth on"); return; }
         printing.execute(() -> {
-            try (BluetoothSocket socket = bt.getRemoteDevice(call.getString("address", "")).createRfcommSocketToServiceRecord(SPP)) {
-                socket.connect();
+            try {
+                Printer.ping(bt, call.getString("address", ""));
                 call.resolve();
             } catch (Exception e) {
                 call.reject("Printer not reached", e);
@@ -241,24 +305,13 @@ public class CounterNativePlugin extends Plugin {
     }
 
     @PluginMethod
-    @SuppressLint("MissingPermission")
     public void printDirect(PluginCall call) {
         if (asksFirst(call)) return;
         BluetoothAdapter bt = adapter();
         if (bt == null || !bt.isEnabled()) { call.reject("Turn Bluetooth on"); return; }
         printing.execute(() -> {
-            try (BluetoothSocket socket = bt.getRemoteDevice(call.getString("address", "")).createRfcommSocketToServiceRecord(SPP)) {
-                socket.connect();
-                byte[] data = Base64.decode(call.getString("data", ""), Base64.DEFAULT);
-                OutputStream out = socket.getOutputStream();
-                for (int i = 0; i < data.length; i += 512) {
-                    out.write(data, i, Math.min(512, data.length - i));
-                    out.flush();
-                    Thread.sleep(40);
-                }
-                out.write(new byte[] { 0x1d, 0x56, 0x42, 0x00 });   // cut; printers without a cutter skip it
-                out.flush();
-                Thread.sleep(800);   // closing too soon loses the end of the receipt
+            try {
+                Printer.print(bt, call.getString("address", ""), Base64.decode(call.getString("data", ""), Base64.DEFAULT));
                 call.resolve();
             } catch (Exception e) {
                 call.reject("Printer not reached. Check that it is on and nearby", e);
