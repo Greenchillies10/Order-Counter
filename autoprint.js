@@ -1,5 +1,5 @@
 // Prints the KOT and/or bill when a customer order arrives.
-import { kot, bill, base64 } from './receipt.js';
+import { kot, bill, base64, plain, tableLine } from './receipt.js';
 import { billName } from './seats.js';
 
 const get = k => { try { return localStorage.getItem(k) } catch { return null } };
@@ -25,7 +25,7 @@ export const hasOrder = key => !!find(key);
 const merged = items => [...items.reduce((m, i) => { const k = i.n + '|' + i.p; m.set(k, { ...i, q: (m.get(k)?.q || 0) + i.q }); return m }, new Map()).values()];
 
 async function send(text) {
-  if (get('btprint') === 'off') return native.printText({ text, name: 'Green Chillies' });
+  if (get('btprint') === 'off') return native.printText({ text: plain(text), name: 'Green Chillies' });
   const printer = json('printer', null);
   if (printer) return native.printDirect({ address: printer.address, data: base64(text) });
   return native.rawbt({ data: base64(text) });
@@ -47,6 +47,6 @@ export function autoPrint(key, incoming) {
   // A follow-up order joins an open table bill, so only its own dishes go to the kitchen.
   const extra = dine && o.id !== key ? o.extras?.find(x => x.ts === Number(incoming?.timestamp)) || o.extras?.at(-1) : null;
   if (enabled('autoKot', 'off')) enqueue(kot({ title: `GREEN CHILLIES — ${extra ? 'ADDITIONAL ' : ''}KOT`, place, persons, time: extra ? extra.ts : o.ts, items: extra ? extra.items : merged(o.items) }));
-  if (enabled('autoBill', 'off')) enqueue(bill({ time: o.ts, total: o.total, payment: 'Unpaid', items: merged([...o.items, ...(o.extras || []).flatMap(x => x.items)]),
-    details: dine ? [place, persons && `Persons: ${persons}`, `Bill #${number}`].filter(Boolean) : [place, o.name, o.phone, o.addr].filter(Boolean) }));
+  if (enabled('autoBill', 'off')) enqueue(bill({ id: o.id, time: o.ts, total: o.total, method: 'Credit', status: 'Unpaid', items: merged([...o.items, ...(o.extras || []).flatMap(x => x.items)]),
+    customer: dine ? null : o, table: dine ? tableLine(billName(o)) : 'Delivery' }));
 }

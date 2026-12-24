@@ -42,11 +42,62 @@ export function kot({ title, place, persons, time, items }) {
     ...items.flatMap(i => wrap(dishName(i.n), W - 5).map((l, k) => (k ? '' : String(i.q)).padEnd(5) + l)), RULE].join('\n') + END;
 }
 
-export function bill({ time, details, items, total, payment }) {
-  const row = (n, q, r, a) => n.padEnd(22) + String(q).padStart(4) + String(r).padStart(10) + String(a).padStart(12);
-  return [...center('GREEN CHILLIES'), RULE, `Date: ${ascii(when(time))}`, ...details.flatMap(d => wrap(d, W)), RULE, row('ITEM', 'QTY', 'PRICE', 'AMOUNT'), RULE,
-    ...items.flatMap(i => wrap(dishName(i.n), 21).map((l, k) => k ? l : row(l, i.q, i.p, i.p * i.q))), RULE,
-    sides('GRAND TOTAL', `Rs.${total}`), sides('Payment', payment), RULE, ...center((() => { try { return localStorage.getItem('billFooter') } catch {} })() || 'Thank you for ordering from Green Chillies!')].join('\n') + END;
+const B = 46;   // bill width, plus a 1-space left margin
+export const DEFAULTS = { name: 'Green Chillies', addr: 'NEAR VINAYAKA MISSION MEDICAL COLLEGE, SEERAGAPADI, SALEM', email: 'greenchillies@gmail.com', phone: '7708978230', foot: 'Thank you for choosing greenchillies restaurant' };
+export const load = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f } catch { return f } };
+const stamp = t => Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).formatToParts(new Date(t)).map(p => [p.type, p.value]));
+// One number per bill: a reprint keeps the number it was first given.
+function billNumber(id) {
+  const now = stamp(Date.now()), today = now.day + now.month, day = today + now.year, d = load('billNos', {});
+  d.map ||= {};
+  if (d.day !== day) { d.day = day; d.last = 0 }
+  if (!d.map[id]) {
+    d.map[id] = { n: ++d.last, ddmm: today };
+    const keys = Object.keys(d.map);
+    for (const k of keys.slice(0, Math.max(0, keys.length - 1000))) delete d.map[k];
+    try { localStorage.setItem('billNos', JSON.stringify(d)) } catch {}
+  }
+  return d.map[id];
 }
+// Rows are { t, size, mid } or { logo }, so the printer and the preview share one layout.
+export function billRows({ id, time, items, total, method, status, customer, table }, sample) {
+  const info = { ...DEFAULTS, ...load('rcpt', {}) }, show = load('rcptShow', {}), on = k => show[k] !== false;
+  const rows = [], add = (t, size = 0, mid = false) => rows.push({ t, size, mid });
+  const mid = (t, size) => wrap(t, size === 17 ? 23 : 48).forEach(l => add(l, size, true));
+  const lr = (l, r, size) => add(ascii(l).padEnd(B - ascii(r).length) + ascii(r), size);
+  const rule = c => add(c.repeat(B)), money = n => Number(n).toFixed(2);
+  const no = sample ? { n: 1, ddmm: stamp(Date.now()).day + stamp(Date.now()).month } : billNumber(id);
+  const d = stamp(time), logo = load('logo', null);
+  if (on('logo') && logo) rows.push({ logo });
+  mid(info.name, 1);
+  if (on('contact')) { mid(info.addr); mid(`Email: ${info.email}`); mid(`Phone: ${info.phone}`) }
+  add(''); mid('INVOICE', 1); rule('=');
+  lr(`Date: ${d.day}-${d.month}-${d.year} ${d.hour}:${d.minute} ${d.dayPeriod.toUpperCase()}`, `No: INV-${no.ddmm}-${String(no.n).padStart(4, '0')}`);
+  rule('=');
+  if (customer && on('customer')) {
+    add('CUSTOMER');
+    for (const t of [`Customer: ${customer.name || ''}`, `Phone: ${customer.phone || ''}`, `Address: (${customer.addr || ''})`]) wrap(t, B).forEach(l => add(l));
+    rule('-');
+  }
+  const cols = (n, q, r, a) => add(n.padEnd(22) + String(q).padStart(4) + String(r).padStart(9) + String(a).padStart(11));
+  cols('ITEM', 'QTY', 'RATE', 'TOTAL'); rule('-');
+  for (const i of items) wrap(dishName(i.n), 21).forEach((l, k) => k ? add(l) : cols(l, i.q, money(i.p), money(i.p * i.q)));
+  rule('-');
+  add(`Items : ${items.reduce((n, i) => n + i.q, 0)}`); lr('Sub Total :', `INR ${money(total)}`); add('');
+  lr('Total :', `INR ${money(total)}`, 1); add(''); rule('-');
+  if (on('payment')) { mid('PAYMENT'); lr('Method:', method); lr('Status:', status) }
+  rule('.');
+  if (on('token')) mid(`Token: #${no.n}`, 17);
+  mid(table || 'Delivery', 17);
+  mid(info.foot);
+  return rows;
+}
+// GS ! sets the size (1 = double height, 17 = double height and width). GS v 0 prints the logo.
+export const bill = data => billRows(data).map(r => r.logo
+  ? '\x1ba\x01\x1dv0\x00' + String.fromCharCode(r.logo.w / 8, 0, r.logo.h & 255, r.logo.h >> 8) + atob(r.logo.bits) + '\n\x1ba\x00'
+  : (r.mid ? '\x1ba\x01' : ' ') + (r.size ? '\x1d!' + String.fromCharCode(r.size) : '') + r.t + (r.size ? '\x1d!\x00' : '') + '\n' + (r.mid ? '\x1ba\x00' : '')).join('') + '\n'.repeat(4);
+export const tableLine = name => name.replace(/^Table /, 'Table: T').replace(/ \+ /g, ' + T').replace(' — ', ' / ');
+// The Android print screen takes plain text, without printer commands or the logo.
+export const plain = text => text.replace(/\x1ba\x01\x1dv0\x00[\s\S]*?\n\x1ba\x00/g, '').replace(/\x1d![\s\S]|\x1ba[\s\S]/g, '');
 
 export const base64 = text => btoa('\x1b@' + text);   // ESC @ resets the printer first

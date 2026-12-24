@@ -106,7 +106,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
    <label class="switch">Open Online Orders on Sunday (All Areas)<input id="sunAll" type="checkbox" role="switch"></label></div>
   <hr><label>Order Edit Time Limit (minutes)<input id="editLimit" type="number" min="0" inputmode="numeric"></label></details>
  <details class="box acc"><summary><h2>80mm Bluetooth Printing</h2><span class="badge" id="bPrint"></span></summary><label class="switch">Direct Bluetooth Print (80mm)<input id="bt" type="checkbox" role="switch"></label><small>On: prints in one tap, on the built-in printer chosen below, otherwise through RawBT. Off: opens Android's print screen, where you can also save a PDF.</small>
-  <div id="direct" hidden><label>Built-in ESC/POS printer<select id="printer"></select></label><div class="row"><button id="pairBt">Pair a new printer</button><button id="findBt">Show paired printers</button></div><button class="wide" id="testBt">Test print</button><small>Pair the printer in Android's Bluetooth screen once, come back, tap Show paired printers and choose it.</small></div><hr><label for="footer">Bill Footer Note</label><div class="lock"><input id="footer" maxlength="100" readonly><button type="button" data-edit="footer">Edit</button><button type="button" class="go" data-ok="footer" hidden>Confirm</button><button type="button" data-no="footer" hidden>Cancel</button></div></details>
+  <div id="direct" hidden><label>Built-in ESC/POS printer<select id="printer"></select></label><div class="row"><button id="pairBt">Pair a new printer</button><button id="findBt">Show paired printers</button></div><button class="wide" id="testBt">Test print</button><small>Pair the printer in Android's Bluetooth screen once, come back, tap Show paired printers and choose it.</small></div></details>
  <details class="box acc"><summary><h2>Incoming Calls &amp; Alerts</h2><span class="badge" id="bCalls"></span></summary><label class="switch">Caller autofill<input id="caller" type="checkbox" role="switch"></label><small id="callerNote"></small><button id="appSettings" hidden>Open app settings</button></details>
  <details class="box acc"><summary><h2>Backup &amp; Restore</h2><span class="badge" id="bBackup"></span></summary><div class="row"><button class="go" id="export">Export data</button><button id="importData">Import data</button></div><input id="file" type="file" accept=".json,application/json" hidden><small>Export saves your dishes and orders to a file. Import adds them back and keeps what is already here.</small><div id="confirm" hidden><p id="confirmText"></p><div class="row"><button class="go" id="confirmYes">Import</button><button id="confirmNo">Cancel</button></div></div></details>
 </section>
@@ -116,7 +116,8 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 <div id="call" role="status" hidden><button class="go" id="callUse"></button><button id="callX" aria-label="Dismiss">✕</button></div>
 <script src="toast.js"></script><script src="back.js"></script>
 <script type="module">
-import { kot, bill, base64 } from './receipt.js';
+import { kot, bill, base64, plain, tableLine } from './receipt.js';
+import './billui.js';
 import { TABLES, PERSONS, SEATS, isSeat, seatText, joinedOf, billName, takenBy, freeSeats, autoSeat } from './seats.js';
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const rs=n=>'₹'+Number(n).toLocaleString('en-IN'), dayOf=t=>new Date(t).toLocaleDateString('en-CA');
@@ -381,12 +382,13 @@ function receipt(act,o,batch){
  const dine=o.orderType==='dine-in',place=dine?billName(o).toUpperCase():`Online Order #${orderNo(o)}`;
  // Older table orders have no persons value, so the line is left off the print.
  const persons=dine&&[...PERSONS,'4+'].includes(o.persons)?o.persons:'';
- if(act==='printBill')return bill({time:o.closedAt||o.ts,total:o.total,payment:o.paid==='Paid'?`Paid — ${o.method}`:'Unpaid',items:merged(allItems(o)),details:dine?[place,persons&&`Persons: ${persons}`,`Bill #${orderNo(o)}`].filter(Boolean):[place,o.name,o.phone,o.addr].filter(Boolean)});
+ if(act==='printBill'){const paid=o.paid==='Paid';return bill({id:o.id,time:o.closedAt||o.ts,total:o.total,method:paid?o.method:'Credit',status:paid?'Paid':'Unpaid',items:merged(allItems(o)),customer:dine?null:o,table:dine?tableLine(billName(o)):'Delivery'})}
  const extra=act==='printExtra'?(dine?o.extras?.[batch]:batch<0?o.extras?.[-batch-1]:o.added?.[batch]):null;
  if(act==='printExtra'&&!extra)return'';
  return kot({title:`GREEN CHILLIES — ${extra?'ADDITIONAL ':''}KOT`,place,persons,time:extra?extra.ts:o.ts,items:extra?extra.items:dine?o.items:merged(allItems(o))})
 }
 async function systemPrint(text){
+ text=plain(text);
  if(native)return native.printText({text,name:'Green Chillies'});
  $('printArea').textContent=text;window.print()
 }
@@ -793,14 +795,6 @@ for(const[id,key]of[['shopPhone','phone'],['sunPlace','sundayPlace']]){
  row.querySelector('[data-ok]').onclick=()=>{if(!cloud)return say('Online ordering has not loaded. Reopen the app.');const v=key==='phone'?$(id).value.replace(/[^\d+]/g,''):$(id).value.trim();lock(id,true);saveShop({[key]:v})};
 }
 $('settings').addEventListener('change',badges);
-const FOOT='Thank you for ordering from Green Chillies!';
-const savedFoot=()=>{try{return localStorage.getItem('billFooter')||FOOT}catch{return FOOT}};
-$('footer').value=savedFoot();
-{const row=$('footer').parentElement;
- row.querySelector('[data-edit]').onclick=()=>{lock('footer',false);$('footer').focus()};
- row.querySelector('[data-no]').onclick=()=>{$('footer').value=savedFoot();lock('footer',true)};
- row.querySelector('[data-ok]').onclick=()=>{try{localStorage.setItem('billFooter',$('footer').value.trim()||FOOT)}catch{return say('Could not save the footer note.')}$('footer').value=savedFoot();lock('footer',true);say('Footer note saved.')};
-}
 document.querySelectorAll('.acc').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)document.querySelectorAll('.acc').forEach(x=>{if(x!==d)x.open=false})}));
 document.querySelectorAll('.acc').forEach(d=>d.addEventListener('toggle',badges));
 $('publish').onclick=async()=>{
