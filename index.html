@@ -1116,3 +1116,4 @@ if(db){
  db.collection('orders').orderBy('ts','desc').limit(1000).onSnapshot(s=>{orders=rows(s);draw()},fail);
 }else{loadCard();menu=local.get('menu');orders=local.get('orders');say('Records are saved on this device only.');draw();startCloud()}
 </script>
+<script src="customerbadge.js"></script>
