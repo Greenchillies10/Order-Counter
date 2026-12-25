@@ -107,7 +107,10 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
       go.disabled = !next;
       card.querySelector('.mark').remove();
       status.closest('label').classList.add('gone'); method.closest('.row').classList.add('gone');
-      card.append(row, pay, go);
+      card.append(row, pay);
+      const proof = [o.upiVerified && o.paid === 'Paid' && '<span class="chip done">✓ Verified via UPI Alert</span>', o.upiDup && o.paid !== 'Paid' && '<span class="chip due">Check GPay — Duplicate Match</span>', o.upiRef && `<small>UPI ref ${esc(o.upiRef)}</small>`].filter(Boolean);
+      if (proof.length) card.append(el('div', 'pay', proof.join('')));
+      card.append(go);
       card.classList.toggle('flash', o.id === flashId);
     }
   }

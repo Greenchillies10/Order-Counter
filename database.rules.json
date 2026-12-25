@@ -79,6 +79,9 @@
             ".validate": "($i === '0' || $i === '1') && newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
           }
         },
+        "upiRef": {
+          ".validate": "newData.isString() && newData.val().matches(/^GC-[0-9]{4}$/)"
+        },
         "note": {
           ".validate": "newData.isString() && newData.val().length <= 200"
         },

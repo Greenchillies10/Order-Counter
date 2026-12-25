@@ -3,6 +3,12 @@ package com.personal.counternative;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.KeyguardManager;
+import android.content.ComponentName;
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
+import androidx.core.content.ContextCompat;
+import androidx.fragment.app.FragmentActivity;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
@@ -155,6 +161,77 @@ public class CounterNativePlugin extends Plugin {
     @PluginMethod
     public void backgroundState(PluginCall call) {
         call.resolve(new JSObject().put("allocated", OrderStore.get(getContext(), "allocated")));
+    }
+
+    // ---- UPI payments (see PaymentVerifierService)
+
+    /** Fingerprint, face or device PIN. Answers method "pin" when the phone has no screen lock. */
+    @PluginMethod
+    public void authenticateOwner(PluginCall call) {
+        KeyguardManager guard = (KeyguardManager) getContext().getSystemService(Context.KEYGUARD_SERVICE);
+        if (guard == null || !guard.isDeviceSecure()) {
+            call.resolve(new JSObject().put("method", "pin"));
+            return;
+        }
+        // Android 9 and 10 do not accept the strong class together with the device PIN.
+        int strength = Build.VERSION.SDK_INT == 28 || Build.VERSION.SDK_INT == 29
+                ? BiometricManager.Authenticators.BIOMETRIC_WEAK : BiometricManager.Authenticators.BIOMETRIC_STRONG;
+        getActivity().runOnUiThread(() -> {
+            try {
+                FragmentActivity activity = (FragmentActivity) getActivity();
+                BiometricPrompt prompt = new BiometricPrompt(activity, ContextCompat.getMainExecutor(activity),
+                        new BiometricPrompt.AuthenticationCallback() {
+                            @Override
+                            public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                                call.resolve(new JSObject().put("method", "device"));
+                            }
+
+                            @Override
+                            public void onAuthenticationError(int code, CharSequence message) {
+                                call.reject(message.toString());
+                            }
+                        });
+                prompt.authenticate(new BiometricPrompt.PromptInfo.Builder()
+                        .setTitle("Change UPI ID")
+                        .setSubtitle("Confirm that you are the owner")
+                        .setAllowedAuthenticators(strength | BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                        .build());
+            } catch (Exception e) {
+                call.reject("Could not check the screen lock", e);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void setUpiVerify(PluginCall call) {
+        PaymentStore.enable(getContext(), call.getBoolean("enabled", false));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void upiStatus(PluginCall call) {
+        String allowed = Settings.Secure.getString(getContext().getContentResolver(), "enabled_notification_listeners");
+        ComponentName mine = new ComponentName(getContext(), PaymentVerifierService.class);
+        boolean access = false;
+        if (allowed != null) for (String name : allowed.split(":")) {
+            if (mine.equals(ComponentName.unflattenFromString(name))) access = true;
+        }
+        call.resolve(new JSObject().put("access", access));
+    }
+
+    @PluginMethod
+    public void openNotificationAccess(PluginCall call) {
+        try {
+            getContext().startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            call.resolve();
+        } catch (ActivityNotFoundException e) {
+            call.reject("Open Android settings and search Notification access", e);
+        }
+    }
+
+    @PluginMethod
+    public void upiPayments(PluginCall call) {
+        call.resolve(new JSObject().put("payments", PaymentStore.list(getContext())));
     }
 
     // ---- calls

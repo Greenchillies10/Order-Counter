@@ -118,6 +118,14 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
    <div class="lock sun"><label for="sunPlace">Sunday Allowed Place Name</label><input id="sunPlace" maxlength="100" autocomplete="off" placeholder="Area allowed on Sunday" disabled><button type="button" data-edit="sunPlace">Edit</button><button type="button" class="go" data-ok="sunPlace" hidden>Confirm</button><button type="button" data-no="sunPlace" hidden>Cancel</button></div>
    <label class="switch">Open Online Orders on Sunday (All Areas)<input id="sunAll" type="checkbox" role="switch"></label></div>
   </details>
+ <details class="box acc"><summary><h2>Online Payments</h2><span class="badge" id="bPay"></span></summary><small id="payNote">Sign in under Account / Sign In to change these.</small>
+  <div id="paySettings" hidden>
+   <label class="switch">Enable Preloaded UPI Checkout<input id="upiOn" type="checkbox" role="switch"></label>
+   <hr><div class="row"><span style="flex:1;min-width:0;overflow-wrap:anywhere">Merchant UPI ID: <b id="upiShown">Not set</b></span><button type="button" id="upiChange">Change UPI ID</button></div>
+   <div class="lock below" id="upiEdit" hidden><input id="upiId" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" placeholder="name@bank" aria-label="Merchant UPI ID" disabled><button type="button" class="go" id="upiSave">Save</button><button type="button" id="upiCancel">Cancel</button></div>
+   <hr><label class="switch">Auto-Verify UPI Payments from Phone Notifications<input id="upiAuto" type="checkbox" role="switch"></label>
+   <div class="row"><button type="button" id="upiGrant">Grant Notification Access</button><span class="badge" id="upiAccess">Not Enabled</span></div>
+   <small>Works in the Android app. Always check your UPI app or bank before trusting a payment.</small></div></details>
  <details class="box acc"><summary><h2>Printing</h2><span class="badge" id="bPrint"></span></summary><details class="nest"><summary>Direct Bluetooth Print (80mm)</summary><label class="switch">Direct Bluetooth Print<input id="bt" type="checkbox" role="switch"></label><small>On: prints in one tap, on the built-in printer chosen below, otherwise through RawBT. Off: opens Android's print screen, where you can also save a PDF.</small>
   <div id="direct" hidden><label>Built-in ESC/POS printer<select id="printer"></select></label><div class="row"><button id="pairBt">Pair a new printer</button><button id="findBt">Show paired printers</button></div><button class="wide" id="testBt">Test print</button><small>Pair the printer in Android's Bluetooth screen once, come back, tap Show paired printers and choose it.</small></div></details></details>
  <details class="box acc"><summary><h2>Incoming Calls &amp; Alerts</h2><span class="badge" id="bCalls"></span></summary><label class="switch">Caller autofill<input id="caller" type="checkbox" role="switch"></label><small id="callerNote"></small><button id="appSettings" hidden>Open app settings</button></details>
@@ -133,6 +141,7 @@ import { kot, bill, base64, plain, tableLine } from './receipt.js';
 import './billui.js';
 import { PRICE_FIRST, needsPrice, priceRows, hasUnpriced } from './price.js';
 import { cartBar } from './cartbar.js';
+import { payments } from './payui.js';
 import { TABLES, PERSONS, SEATS, isSeat, seatText, joinedOf, billName, takenBy, freeSeats, autoSeat } from './seats.js';
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const rs=n=>'₹'+Number(n).toLocaleString('en-IN'), dayOf=t=>new Date(t).toLocaleDateString('en-CA');
@@ -720,7 +729,7 @@ $('file').onchange=async()=>{
   if(d.app!=='order-counter')throw 0;
   incoming={
    menu:(d.menuVersion===MENU_VERSION?d.menu:[]).filter(m=>m.id&&m.n).map(m=>({id:text(m.id),n:text(m.n),p:num(m.p),c:text(m.c),on:m.on!==false,o:num(m.o),coff:!!m.coff})),
-   orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),items:cleanItems(o.items),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts),online:!!o.online,note:text(o.note),cook:text(o.cook),added:(o.added||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),...(o.orderType==='dine-in'?{orderType:'dine-in',tableNumber:num(o.tableNumber),seat:text(o.seat),persons:text(o.persons),kitchen:text(o.kitchen),...(joinedOf(o).length?{joinedTables:joinedOf(o)}:{}),extras:(o.extras||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),keys:(o.keys||[]).map(text),...(o.closedAt?{closedAt:num(o.closedAt)}:{})}:{orderType:'online',extras:(o.extras||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})}))})}))};
+   orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),items:cleanItems(o.items),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts),online:!!o.online,note:text(o.note),cook:text(o.cook),...(o.upiRef?{upiRef:text(o.upiRef)}:{}),...(o.upiKey?{upiKey:text(o.upiKey),upiVerified:!!o.upiVerified}:{}),...(o.upiDup?{upiDup:true}:{}),added:(o.added||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),...(o.orderType==='dine-in'?{orderType:'dine-in',tableNumber:num(o.tableNumber),seat:text(o.seat),persons:text(o.persons),kitchen:text(o.kitchen),...(joinedOf(o).length?{joinedTables:joinedOf(o)}:{}),extras:(o.extras||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),keys:(o.keys||[]).map(text),...(o.closedAt?{closedAt:num(o.closedAt)}:{})}:{orderType:'online',extras:(o.extras||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})}))})}))};
   $('confirmText').textContent=`Import ${incoming.orders.length} orders and ${incoming.menu.length} dishes? Matching records are replaced by the ones in the file.`+(d.menuVersion===MENU_VERSION?'':' The older menu in this file is skipped.');
   $('confirm').hidden=false;say()
  }catch{say('That file is not an Order Counter export.')}
@@ -819,10 +828,11 @@ $('alertSecs').value=alertSecs();
  row.querySelector('[data-ok]').onclick=()=>{try{localStorage.setItem('alertSeconds',$('alertSecs').value.trim()||'6')}catch{return say('Could not save the alert duration.')}$('alertSecs').value=alertSecs();lock('alertSecs',true)};
 }
 // ---- online orders
+const pay=payments({getOrders:()=>orders,put,save:patch=>saveShop(patch),say,native});
 let shopConfig={};
 const editingField=id=>!$(id).disabled;
 // A field being edited keeps what is typed until Confirm or Cancel.
-const showConfig=c=>{shopConfig=c;if(!editingField('shopPhone'))$('shopPhone').value=c.phone||'';if(!editingField('sunPlace'))$('sunPlace').value=c.sundayPlace||'';if(!editingField('scriptUrl'))$('scriptUrl').value=c.scriptUrl||'';$('sunSpecial').checked=!!c.sundaySpecial;$('sunAll').checked=!!c.sundayAll;$('hoursOn').checked=!!c.hoursOn;$('openTime').value=c.openTime||'';$('closeTime').value=c.closeTime||'';$('paused').checked=!!c.paused;for(const k of ['open','close']){const v=c[k+'Time'];$(k+'AP').textContent=v?`(${v.slice(0,2)%12||12}:${v.slice(3)} ${v.slice(0,2)<12?'AM':'PM'})`:''}badges()};
+const showConfig=c=>{shopConfig=c;if(!editingField('shopPhone'))$('shopPhone').value=c.phone||'';if(!editingField('sunPlace'))$('sunPlace').value=c.sundayPlace||'';if(!editingField('scriptUrl'))$('scriptUrl').value=c.scriptUrl||'';$('sunSpecial').checked=!!c.sundaySpecial;$('sunAll').checked=!!c.sundayAll;$('hoursOn').checked=!!c.hoursOn;$('openTime').value=c.openTime||'';$('closeTime').value=c.closeTime||'';$('paused').checked=!!c.paused;pay.show(c);for(const k of ['open','close']){const v=c[k+'Time'];$(k+'AP').textContent=v?`(${v.slice(0,2)%12||12}:${v.slice(3)} ${v.slice(0,2)<12?'AM':'PM'})`:''}badges()};
 const t12=v=>`${v.slice(0,2)%12||12}:${v.slice(3)} ${v.slice(0,2)<12?'AM':'PM'}`;
 function badges(){
  const c=shopConfig,p=savedPrinter(),get=k=>{try{return localStorage.getItem(k)}catch{return null}},last=get('lastExport');
@@ -872,7 +882,8 @@ async function receiveOrder(key,v){
  const notes=[];
  if(total!==num(v.total))notes.push(`Customer was shown ${rs(num(v.total))}. Confirm the total.`);
  if(unknown.length)notes.push('Not on this menu: '+unknown.join(', '));
- const ok=await put('orders',{id:key,orderType:'online',phone,name:text(v.name).slice(0,60),addr:text(v.location).slice(0,200),items,total,method:v.payment==='UPI'?'UPI':'Cash',paid:'Pending',status:'New Order',ts,online:true,cook:text(v.note).slice(0,200),note:notes.join(' ')});
+ const ok=await put('orders',{id:key,orderType:'online',phone,name:text(v.name).slice(0,60),addr:text(v.location).slice(0,200),items,total,method:v.payment==='UPI'?'UPI':'Cash',paid:'Pending',status:'New Order',ts,online:true,cook:text(v.note).slice(0,200),note:notes.join(' '),...(/^GC-\d{4}$/.test(v.upiRef)?{upiRef:v.upiRef}:{})});
+ if(ok)pay.arrived();
  if(ok)announce(`New online order: ${text(v.name).slice(0,30)}, ${rs(total)}`,'orders');
  return ok
 }
@@ -896,7 +907,7 @@ async function startCloud(){
   showConfig(readConfig());
   cloud=createCloud({getMenu:()=>menu,onAdopt:adoptMenu,onConfig:showConfig,onOrder:receiveOrder,status:(note,user)=>{
    $('cloudNote').textContent=note;
-   $('signIn').hidden=!!user;$('signedIn').hidden=!user;$('shopSettings').hidden=$('scriptSettings').hidden=!user;$('scriptNote').hidden=!!user;$('storeNote').hidden=!!user;badges()
+   $('signIn').hidden=!!user;$('signedIn').hidden=!user;$('shopSettings').hidden=$('scriptSettings').hidden=$('paySettings').hidden=!user;$('payNote').hidden=!!user;$('scriptNote').hidden=!!user;$('storeNote').hidden=!!user;badges()
   }});
   await cloud.start()
  }catch{$('cloudNote').textContent='Online ordering could not load.'}
