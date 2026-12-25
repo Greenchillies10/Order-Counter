@@ -87,7 +87,7 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
         if (confirm(`Are you sure you want to mark this bill as Unpaid? This will deduct ${rs(o.total)} from today's paid revenue until settled again.`)) set(paid, 'Pending');
       }));
       del.className = 'danger'; del.innerHTML = 'Delete order'; more.lastChild.append(del); top.append(more);
-      const contact = el('div', 'act', `<a class="call" href="tel:${phone}">📞 Call</a><a class="call" href="https://wa.me/91${phone}" target="_blank" rel="noopener">💬 WhatsApp</a>`);
+      const contact = el('div', 'act', `<a class="call" href="tel:${phone}">📞 Call</a>${o.gps ? `<a class="call" href="${esc(o.gps)}" target="_blank" rel="noopener">🗺️ Map</a>` : ''}<a class="call" href="https://wa.me/91${phone}" target="_blank" rel="noopener">💬 WhatsApp</a>`);
       for (const old of [card.querySelector('.head'), card.querySelector('.head+small')]) old?.remove();
       // The old name, address and note lines are replaced by the header above.
       for (const old of [...card.children]) { if (old.matches('.line,.mark')) break; old.remove() }
@@ -114,6 +114,11 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
       card.append(row, pay);
       const proof = [o.upiVerified && o.paid === 'Paid' && '<span class="chip done">✓ Verified via UPI Alert</span>', o.upiDup && o.paid !== 'Paid' && '<span class="chip due">Check GPay — Duplicate Match</span>', o.upiRef && `<small>UPI ref ${esc(o.upiRef)}</small>`].filter(Boolean);
       if (proof.length) card.append(el('div', 'pay', proof.join('')));
+      if (state === 'Preparing' && o.online) {
+        const ready = tap('wide', o.ready ? '✓ Customer sees: Out for Delivery / Ready' : '🛵 Out for Delivery / Ready', () => {});
+        if (o.ready) ready.disabled = true; else ready.dataset.ready = o.id;
+        card.append(ready);
+      }
       card.append(go);
       card.classList.toggle('flash', o.id === flashId);
     }

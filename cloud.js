@@ -129,6 +129,28 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
     });
   }
 
+  // Customers see only one word per order. No names, phones, items or prices go here.
+  const sentStage = new Map();
+  function syncStatus() {
+    if (!user) return;
+    const recent = Date.now() - 2 * 864e5, stages = {};
+    for (const o of load('orders', [])) {
+      if (o.status === 'Cancelled' || Math.max(o.ts || 0, o.closedAt || 0) < recent) continue;
+      if (o.orderType === 'dine-in') for (const key of o.keys || []) {
+        const kitchen = (o.extras || []).find(x => x.key === key)?.kitchen || o.kitchen;
+        stages[key] = o.closedAt ? 'delivered' : kitchen === 'Served' ? 'ready' : 'preparing';
+      } else if (o.online) stages[o.id] = o.status === 'Delivered' ? 'delivered' : o.status === 'Preparing' ? (o.ready ? 'ready' : 'preparing') : 'received';
+    }
+    for (const [id, stage] of Object.entries(stages)) {
+      if (sentStage.get(id) === stage) continue;
+      sentStage.set(id, stage);
+      api.set(api.ref(database, 'order_status/' + keyOf(id)), stage).catch(() => {
+        status('Customer order tracking was not updated. Check the order_status database rule.', user);
+        setTimeout(() => sentStage.delete(id), 30000);
+      });
+    }
+  }
+
   // Settings changed on this phone wait until the server confirms them. Otherwise the online copy wins.
   const pendingConfig = () => { try { return !!localStorage.getItem(CONFIG_PENDING) } catch { return false } };
   function flushConfig() {
@@ -223,6 +245,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
         user = u;
         changed();
         sentTables = sentNative = null;
+        sentStage.clear();
         sentToken = '';
         stopListening?.(); stopListening = null;
         stopConfig?.(); stopConfig = null;
@@ -238,7 +261,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
       });
       document.addEventListener('visibilitychange', resume);
       // Picks up printer, switch, receipt, menu and table changes.
-      setInterval(() => { syncTables(); syncNative() }, 2000);
+      setInterval(() => { syncTables(); syncNative(); syncStatus() }, 2000);
     } catch { status('Could not connect. Check the internet, then reopen the app.', null) }
   }
 

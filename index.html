@@ -74,10 +74,6 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
   <input id="name" list="names" autocomplete="off" placeholder="Customer name (optional)"><datalist id="names"></datalist>
   <input id="addr" autocomplete="off" placeholder="Delivery address">
   <div id="method" class="paypick" role="radiogroup" aria-label="Payment method"><label><input type="radio" name="method" value="Cash" checked><span>Cash</span></label><label><input type="radio" name="method" value="UPI"><span>UPI</span></label></div>
-  <details id="custom"><summary class="chip">+ Custom Item (Drink / Ice Cream / Chocolate)</summary>
-   <input id="cName" maxlength="60" placeholder="Item name, e.g. 7Up" aria-label="Item name">
-   <div class="row"><input id="cPrice" type="number" min="0" inputmode="decimal" placeholder="Price ₹" aria-label="Price"><input id="cQty" type="number" min="1" value="1" inputmode="numeric" aria-label="Quantity"></div>
-   <label class="switch">Print on KOT<input id="cKot" type="checkbox"></label><button type="button" class="wide go" id="cAdd">Add item</button></details>
   <div id="paidNote" class="danger"></div><label>Cooking Note / Instructions<input id="cook" maxlength="200" placeholder="e.g., No sugar in juice, less spicy, no onion"></label>
   <div class="row"><button class="go" id="place">Place order</button><button id="cancelEdit" hidden>Cancel edit</button></div></div>
  <div class="box"><h2>Menu</h2><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="pick"></div></div>
@@ -140,7 +136,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 import { kot, bill, base64, plain, tableLine } from './receipt.js';
 import './billui.js';
 import { PRICE_FIRST, needsPrice, priceRows, hasUnpriced } from './price.js';
-import { cartBar } from './cartbar.js';
+import { cartBar, customBar } from './cartbar.js';
 import { payments } from './payui.js';
 import { TABLES, PERSONS, SEATS, isSeat, seatText, joinedOf, billName, takenBy, freeSeats, autoSeat } from './seats.js';
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -264,7 +260,8 @@ function drawPick(){
  };
  $('pick').innerHTML=found.length?list(found,cell,catHead,m=>inCart(m).length?' sel':'',c=>all||opened.pick.has(c)):menu.length?'<small>No matching dish.</small>':'<small>No dishes yet. Add them under Menu.</small>';
 }
-const drawer=cartBar({onOpen:()=>placeLabel(),unpricedText:'Price not set',onCustom:(n,q)=>{cart[crypto.randomUUID()]={n,p:0,q,custom:true};drawCart()}});
+const drawer=cartBar({onOpen:()=>placeLabel(),unpricedText:'Price not set'});
+customBar({after:$('pick').previousElementSibling,onAdd:(n,q)=>{cart[crypto.randomUUID()]={n,p:0,q,custom:true};drawCart()}});
 // The same cooking note as on the form, placed above the Subtotal.
 const drawerCook=$('cook').cloneNode();drawerCook.id='drawerCook';drawerCook.setAttribute('aria-label','Cooking Note / Instructions');
 drawer.sum.before(drawerCook);
@@ -395,7 +392,7 @@ const sumItems=a=>a.reduce((t,i)=>t+i.p*i.q,0);
 const time=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
 function addToTable(n,seat,items,{cook,persons='1',ts=Date.now(),key,joined=[]}={}){
  const t=openBill(n,seat),keys=key?[key]:[];
- if(t)return put('orders',{...t,extras:[...(t.extras||[]).map(x=>({...x,kitchen:x.kitchen||t.kitchen})),{ts,items,kitchen:'Preparing',...(cook?{cook}:{})}],total:t.total+sumItems(items),keys:[...(t.keys||[]),...keys]});
+ if(t)return put('orders',{...t,extras:[...(t.extras||[]).map(x=>({...x,kitchen:x.kitchen||t.kitchen})),{ts,items,kitchen:'Preparing',...(key?{key}:{}),...(cook?{cook}:{})}],total:t.total+sumItems(items),keys:[...(t.keys||[]),...keys]});
  return put('orders',{id:key||crypto.randomUUID(),orderType:'dine-in',tableNumber:n,seat,persons,ts,items,extras:[],total:sumItems(items),kitchen:'Preparing',paid:'Pending',method:'',status:'New Order',phone:'',name:'',addr:'',keys,...(joined.length?{joinedTables:joined}:{}),...(cook?{cook}:{})})
 }
 function joinBox(t,data){
@@ -570,12 +567,6 @@ function editOrder(o){
  if(i>=0)return startWith(held.splice(i,1)[0]);
  startWith({cook:late(o)?'':o.cook||'',addOnly:late(o),editId:o.id,cart:Object.fromEntries((late(o)?[]:allItems(o)).map(x=>[crypto.randomUUID(),{n:x.n,p:x.p,q:x.q,...(x.nokot?{nokot:true}:{}),...(x.custom?{custom:true}:{})}])),auto:{name:'',addr:''},phone:tenDigits(o.phone),name:o.name,addr:o.addr,method:o.method})
 }
-$('cAdd').onclick=()=>{
- const n=$('cName').value.trim(),p=Number($('cPrice').value),q=Math.floor(Number($('cQty').value));
- if(!n||$('cPrice').value===''||!(p>=0)||!(q>=1))return say('Enter the item name, price and quantity.');
- cart[crypto.randomUUID()]={n,p,q,...($('cKot').checked?{}:{nokot:true})};
- $('cName').value=$('cPrice').value='';$('cQty').value=1;$('cKot').checked=false;$('custom').open=false;drawCart()
-};
 $('place').onclick=async()=>{
  const cook=$('cook').value.trim();
  const phone=$('phone').value,name=$('name').value.trim(),addr=$('addr').value.trim(),items=Object.values(cart);
@@ -595,14 +586,15 @@ $('place').onclick=async()=>{
  if(!editId&&!/^\d{10}$/.test(phone))return say('The phone number must be exactly 10 digits.');
  if(!editId&&!addr)return say('Add a delivery location.');
  if(editId&&['phone','name','addr'].some(k=>!$(k).disabled))return say('Tap Confirm on the customer field first.');
- if(!items.length)return say('Add at least one dish.');
+ if(!items.length&&!(old&&addOnly&&cook))return say('Add at least one dish.');
  $('place').disabled=true;
  if(old&&closedOrder(old))return say('This order is locked.');
  if(old&&!addOnly&&late(old))return say('The edit time is over. Tap Cancel edit, then open the order again to add dishes.');
  const order=!old?{id:crypto.randomUUID(),orderType:'online',status:'New Order',ts:Date.now(),phone,name,addr,items,cook,total:cartTotal(),method:getMethod(),paid:'Pending'}
   :addOnly?{...old,phone,name,addr,extras:[...(old.extras||[]),{ts:Date.now(),items,cook}],total:old.total+cartTotal()}
   :{...old,phone,name,addr,items,cook,extras:[],added:[],total:cartTotal()};
- const more=addOnly;
+ const more=addOnly&&items.length>0;
+ if(old&&addOnly&&!items.length)Object.assign(order,{extras:old.extras||[],cook:[old.cook,cook].filter(Boolean).join('; '),total:old.total});
  if(await put('orders',order)){finish();show('orders');if(more&&localStorage.getItem('autoKot')==='on')print(receipt('printExtra',order,-order.extras.length))}
  $('place').disabled=false
 };
@@ -911,7 +903,7 @@ async function receiveOrder(key,v){
  const notes=[];
  if(total!==num(v.total))notes.push(`Customer was shown ${rs(num(v.total))}. Confirm the total.`);
  if(unknown.length)notes.push('Not on this menu: '+unknown.join(', '));
- const ok=await put('orders',{id:key,orderType:'online',phone,name:text(v.name).slice(0,60),addr:text(v.location).slice(0,200),items,total,method:v.payment==='UPI'?'UPI':'Cash',paid:'Pending',status:'New Order',ts,online:true,cook:text(v.note).slice(0,200),note:notes.join(' '),...(/^GC-\d{4}$/.test(v.upiRef)?{upiRef:v.upiRef}:{})});
+ const ok=await put('orders',{id:key,orderType:'online',phone,name:text(v.name).slice(0,60),addr:text(v.location).slice(0,200),items,total,method:v.payment==='UPI'?'UPI':'Cash',paid:'Pending',status:'New Order',ts,online:true,...(/^https:\/\/www\.google\.com\/maps\?q=-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(v.gps)?{gps:v.gps}:{}),cook:text(v.note).slice(0,200),note:notes.join(' '),...(/^GC-\d{4}$/.test(v.upiRef)?{upiRef:v.upiRef}:{})});
  if(ok)pay.arrived();
  if(ok)announce(`New online order: ${text(v.name).slice(0,30)}, ${rs(total)}`,'orders');
  return ok
@@ -970,7 +962,8 @@ $('settings').addEventListener('change',badges);
 document.querySelectorAll('.acc').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)document.querySelectorAll('.acc').forEach(x=>{if(x!==d)x.open=false})}));
 document.querySelectorAll('.acc').forEach(d=>d.addEventListener('toggle',badges));
 
-document.addEventListener('change',e=>{const{k,id}=e.target.dataset,o=orders.find(o=>o.id===id);if(!k||!o)return;if(k==='paid'&&e.target.value==='Paid'&&hasUnpriced(o)){say(PRICE_FIRST);return draw()}put('orders',{...o,[k]:e.target.value})});
+document.addEventListener('change',e=>{const{k,id}=e.target.dataset,o=orders.find(o=>o.id===id);if(!k||!o)return;if(k==='paid'&&e.target.value==='Paid'&&hasUnpriced(o)){say(PRICE_FIRST);return draw()}put('orders',{...o,[k]:e.target.value,...(k==='status'?{ready:false}:{})})});
+document.addEventListener('click',e=>{const id=e.target.closest('[data-ready]')?.dataset.ready,o=id&&orders.find(o=>o.id===id);if(o)put('orders',{...o,ready:true})});
 document.addEventListener('click',e=>{
  const h=e.target.closest('[data-head]'),x=e.target.closest('[data-clear]');
  if(x){$(x.dataset.clear).value='';draw()}
