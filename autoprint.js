@@ -1,6 +1,7 @@
 // Prints the KOT and/or bill when a customer order arrives.
 import { kot, bill, base64, plain, tableLine } from './receipt.js';
 import { billName } from './seats.js';
+import { hasUnpriced, PRICE_FIRST } from './price.js';
 
 const get = k => { try { return localStorage.getItem(k) } catch { return null } };
 const json = (k, fallback) => { try { return JSON.parse(get(k)) ?? fallback } catch { return fallback } };
@@ -48,6 +49,7 @@ export function autoPrint(key, incoming, kotDone) {
   // A follow-up order joins an open table bill, so only its own dishes go to the kitchen.
   const extra = dine && o.id !== key ? o.extras?.find(x => x.ts === Number(incoming?.timestamp)) || o.extras?.at(-1) : null;
   if (!kotDone && enabled('autoKot', 'off')) enqueue(kot({ id: o.id, extra: !!extra, customer: dine ? null : o, table: dine ? tableLine(billName(o)) : 'Delivery', persons, note: extra ? extra.cook : [o.cook, ...(dine ? [] : (o.extras || []).map(x => x.cook))].filter(Boolean).join('; '), time: extra ? extra.ts : o.ts, items: extra ? extra.items : merged(o.items) }));
-  if (enabled('autoBill', 'off')) enqueue(bill({ id: o.id, time: o.ts, total: o.total, method: 'Credit', status: 'Unpaid', items: merged([...o.items, ...(o.extras || []).flatMap(x => x.items)]),
+  if (enabled('autoBill', 'off') && hasUnpriced(o)) document.getElementById('msg').textContent = 'Bill not auto-printed. ' + PRICE_FIRST + '.';
+  else if (enabled('autoBill', 'off')) enqueue(bill({ id: o.id, time: o.ts, total: o.total, method: 'Credit', status: 'Unpaid', items: merged([...o.items, ...(o.extras || []).flatMap(x => x.items)]),
     customer: dine ? null : o, table: dine ? tableLine(billName(o)) : 'Delivery' }));
 }

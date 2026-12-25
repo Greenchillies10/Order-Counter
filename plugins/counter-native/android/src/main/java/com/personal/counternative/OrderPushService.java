@@ -218,7 +218,7 @@ public class OrderPushService extends FirebaseMessagingService {
             // Follow-up table orders print line by line; other orders merge repeated dishes.
             String same = t.extra ? String.valueOf(row++) : n + "|" + price;
             Kot.Line line = lines.get(same);
-            if (line == null) lines.put(same, new Kot.Line(Kot.dishName(n, dishes), q));
+            if (line == null) lines.put(same, new Kot.Line(i.optString("id").startsWith("custom-") ? n.toUpperCase(java.util.Locale.US) : Kot.dishName(n, dishes), q));
             else line.q += q;
         }
         t.items.addAll(lines.values());

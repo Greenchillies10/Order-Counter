@@ -64,13 +64,12 @@ export function billRows({ id, time, items, total, method, status, customer, tab
   lr(`Date: ${d.day}-${d.month}-${d.year} ${d.hour}:${d.minute} ${d.dayPeriod.toUpperCase()}`, `No: INV-${no.ddmm}-${String(no.n).padStart(4, '0')}`);
   rule('=');
   if (customer && on('customer')) {
-    add('CUSTOMER'); rows.at(-1).bold = true;
     for (const [k, v] of [['Customer', customer.name], ['Phone', customer.phone], ['Address', customer.addr]]) wrap(v || '-', B - 11).forEach((l, n) => add((n ? ' '.repeat(11) : k.padEnd(8) + ' : ') + l));
     rule('-');
   }
   const cols = (n, q, r, a) => add(n.padEnd(22) + String(q).padStart(4) + String(r).padStart(9) + String(a).padStart(11));
   cols('ITEM', 'QTY', 'RATE', 'TOTAL'); rule('-');
-  for (const i of items) wrap(dishName(i.n), 21).forEach((l, k) => k ? add(l) : cols(l, i.q, money(i.p), money(i.p * i.q)));
+  for (const i of items) wrap(i.custom ? i.n.toUpperCase() : dishName(i.n), 21).forEach((l, k) => k ? add(l) : cols(l, i.q, money(i.p), money(i.p * i.q)));
   rule('-');
   add(`Items : ${items.reduce((n, i) => n + i.q, 0)}`); lr('Sub Total :', `INR ${money(total)}`); add('');
   lr('Total :', `INR ${money(total)}`, 1); add(''); rule('-');
@@ -96,7 +95,7 @@ export function kotRows({ id, time, items, extra, customer, persons, table, note
   if (show.kName === true && customer?.name) mid(`Customer: ${customer.name}`);
   if (show.kPersons === true && persons) mid(`Persons: ${persons}`);
   add('-'.repeat(B));
-  for (const i of list) wrap(`${i.q} X ${dishName(i.n).toUpperCase()}`, B).forEach(l => add(l, 1, false, true));
+  for (const i of list) wrap(`${i.q} X ${(i.custom ? i.n : dishName(i.n)).toUpperCase()}`, B).forEach(l => add(l, 1, false, true));
   if (note) wrap(`NOTE: ${String(note).toUpperCase()}`, B).forEach(l => add(l, 0, false, true));
   add('-'.repeat(B));
   if (show.kNo !== false) mid(`Invoice Number: INV-${no.ddmm}-${String(no.n).padStart(4, '0')}`);

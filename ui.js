@@ -1,5 +1,6 @@
 // Phone layout for the tab bar, Online Orders and Dine-In. It rearranges the buttons the app already draws.
 import { TABLES, joinedOf, billName, takenBy, freeSeats } from './seats.js';
+import { hasUnpriced } from './price.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const rs = n => '₹' + Number(n).toLocaleString('en-IN');
@@ -97,7 +98,9 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
         const b = tap('chip' + (o.method === m ? ' done' : ''), m, () => { if (o.method !== m) set(method, m) });
         b.setAttribute('aria-pressed', o.method === m); pills2.append(b, ' ');
       }
-      pills2.append(tap('chip ' + (o.paid === 'Paid' ? 'done' : 'due'), o.paid, () => set(paid, o.paid === 'Paid' ? 'Pending' : 'Paid')));
+      const status2 = tap('chip ' + (o.paid === 'Paid' ? 'done' : 'due'), o.paid, () => set(paid, o.paid === 'Paid' ? 'Pending' : 'Paid'));
+      status2.disabled = o.paid !== 'Paid' && hasUnpriced(o);
+      pills2.append(status2);
       pay.append(pills2);
       const next = { 'New Order': ['Start Preparing', 'Preparing'], Preparing: ['Mark Delivered', 'Delivered'], Cancelled: ['Reopen order', 'New Order'] }[state];
       const go = tap('go wide', next ? next[0] : 'Delivered ✓', () => set(status, next[1]));
@@ -232,7 +235,7 @@ document.addEventListener('toggle', e => {
 // Opens and Closes: labels in one column, clock boxes lined up in the other.
 document.head.append(el('style', '', '.times{display:grid!important;grid-template-columns:1fr auto;gap:14px;align-items:center}.times>div{display:contents}.times input[type=time]{width:9.5em;margin:0}.sync{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0}.sync .badge{min-width:0}'));
 
-// Last menu sync, with a manual button, on the Menu tab and under Account / Sign In.
+// Last menu sync, with a manual button, on the Menu tab and in Settings > Sync Menu.
 let syncing = false;
 const syncRows = [el('div', 'sync'), el('div', 'sync')];
 for (const row of syncRows) {
@@ -245,7 +248,7 @@ for (const row of syncRows) {
   row.append(el('span', 'badge'), now);
 }
 $('menu').prepend(syncRows[0]);
-$('signedIn').closest('details').append(syncRows[1]);
+$('syncCard').append(syncRows[1]);
 function drawSync() {
   let at = 0;
   try { at = Number(localStorage.getItem('lastMenuSyncedAt')) || 0 } catch {}
@@ -253,7 +256,7 @@ function drawSync() {
   const waiting = window.menuSync?.waiting() || 0;
   for (const row of syncRows) {
     row.firstChild.textContent = `Last synced: ${time}${waiting ? ` · ${waiting} waiting` : ''}`;
-    row.lastChild.textContent = syncing ? 'Syncing…' : 'Sync Now';
+    row.lastChild.textContent = syncing ? 'Syncing…' : row === syncRows[1] ? 'Sync Menu Now' : 'Sync Now';
     row.lastChild.disabled = syncing;
   }
 }

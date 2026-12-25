@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build:web": "rm -rf www && mkdir www && cp index.html receipt.js search.js ui.js autoprint.js toast.js back.js cloud.js seats.js cartbar.js billui.js firebase-config.js manifest.webmanifest *.png www/"
+    "build:web": "rm -rf www && mkdir www && cp index.html receipt.js search.js ui.js autoprint.js toast.js back.js cloud.js price.js seats.js cartbar.js billui.js firebase-config.js manifest.webmanifest *.png www/"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
