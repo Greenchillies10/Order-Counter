@@ -98,19 +98,37 @@ final class OrderStore {
         return f.format(new Date());
     }
 
-    /** Same rule as billNumber() in receipt.js: one number per bill, restarting every day. */
-    static synchronized JSONObject billNumber(Context c, String id) throws JSONException {
+    /**
+     * One number per bill, restarting every day. The shared counter is asked first; without it the bill
+     * takes this phone's offline series, such as K7B-1, which no other phone can issue.
+     */
+    static JSONObject billNumber(Context c, String id, String token) throws JSONException {
+        JSONObject known = knownNumber(c, id);
+        if (known != null) return known;
+        JSONObject config = get(c, "config"), nos = config.optJSONObject("billNos");
+        String day = format("ddMMyyyy");
+        int last = nos != null && day.equals(nos.optString("day")) ? nos.optInt("last") : 0;
+        return saveNumber(c, id, day, Cloud.number(config, token, id, day, last));
+    }
+
+    private static synchronized JSONObject knownNumber(Context c, String id) throws JSONException {
         JSONObject nos = get(c, "config").optJSONObject("billNos"), mine = get(c, "allocated");
         JSONObject map = nos == null ? null : nos.optJSONObject("map");
         if (map != null && map.has(id)) return map.getJSONObject(id);
-        if (mine.has(id)) return mine.getJSONObject(id);
-        String day = format("ddMMyyyy");
-        int last = nos != null && day.equals(nos.optString("day")) ? nos.optInt("last") : 0;
-        for (Iterator<String> ids = mine.keys(); ids.hasNext(); ) {
-            JSONObject o = mine.getJSONObject(ids.next());
-            if (day.equals(o.optString("day"))) last = Math.max(last, o.optInt("n"));
+        return mine.has(id) ? mine.getJSONObject(id) : null;
+    }
+
+    private static synchronized JSONObject saveNumber(Context c, String id, String day, Object n) throws JSONException {
+        JSONObject known = knownNumber(c, id);
+        if (known != null) return known;
+        JSONObject mine = get(c, "allocated");
+        if (n == null) {
+            SharedPreferences p = prefs(c);
+            int off = day.equals(p.getString("offDay", "")) ? p.getInt("off", 0) + 1 : 1;
+            p.edit().putString("offDay", day).putInt("off", off).commit();
+            n = get(c, "config").optString("deviceTag", "X") + "B-" + off;
         }
-        JSONObject number = new JSONObject().put("n", last + 1).put("ddmm", format("ddMM")).put("day", day);
+        JSONObject number = new JSONObject().put("n", n).put("ddmm", format("ddMM")).put("day", day);
         mine.put(id, number);
         put(c, "allocated", mine);
         return number;

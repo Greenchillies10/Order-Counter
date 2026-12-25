@@ -121,9 +121,11 @@ public class CounterNativePlugin extends Plugin {
         }
         try {
             JSONObject config = new JSONObject(call.getData().toString());
-            config.remove("idToken");        // the push service needs no sign-in of its own
+            // The push service signs in with the refresh token to use the shared counter and order list.
+            String refresh = config.optString("refreshToken");
+            config.remove("idToken");
             config.remove("refreshToken");
-            OrderStore.prefs(context).edit().remove("idToken").remove("refreshToken").commit();
+            OrderStore.prefs(context).edit().remove("idToken").putString("refreshToken", refresh).commit();
             OrderStore.saveConfig(context, config);
         } catch (JSONException e) {
             call.reject("Bad settings", e);

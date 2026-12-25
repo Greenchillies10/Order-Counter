@@ -29,6 +29,8 @@ public class OrderPushService extends FirebaseMessagingService {
     private static final String LOUD = "orders";
     private static final int PROBLEM = 2, TRIES = 5;
     private static final long STALE = 30 * 60 * 1000L;
+    /** Signs this push's reads and counter writes. Null when offline. */
+    private String token;
 
     @Override
     public void onMessageReceived(RemoteMessage message) {
@@ -41,7 +43,10 @@ public class OrderPushService extends FirebaseMessagingService {
             if (!OrderStore.seen(this, key)) {
                 String order = message.getData().get("order");
                 if (order == null) alert(key.hashCode(), "New order", "Tap to open the order.", route(key, "", 0, ""));
-                else receive(config, key, new JSONObject(order));
+                else {
+                    token = Cloud.token(this, config);
+                    receive(config, key, new JSONObject(order));
+                }
             }
             printWaiting(config);
         } catch (Exception e) {
@@ -98,15 +103,27 @@ public class OrderPushService extends FirebaseMessagingService {
             JSONObject o = (JSONObject) raw;
             for (Iterator<String> i = o.keys(); i.hasNext(); ) values.add(o.optInt(i.next()));
         }
-        for (int n : values) if (n >= 1 && n <= 10 && n != table && set.size() < 2) set.add(n);
+        // Only tables 6-10 combine: a host plus up to four others.
+        for (int n : values) if (table >= 6 && table <= 10 && n >= 6 && n <= 10 && n != table && set.size() < 4) set.add(n);
         return new ArrayList<>(set);
     }
 
     /** Open bills from the app, plus those started by pushes that the app has not saved yet. */
     private List<JSONObject> openBills(JSONObject config) throws JSONException {
         List<JSONObject> bills = new ArrayList<>();
-        JSONArray saved = config.optJSONArray("openBills");
-        if (saved != null) for (int i = 0; i < saved.length(); i++) bills.add(saved.getJSONObject(i));
+        // The shared list includes bills opened on the other phone. Without it, use what the app last saw.
+        JSONObject shared = Cloud.sharedOrders(config, token);
+        if (shared != null && shared.length() > 0) {
+            for (Iterator<String> i = shared.keys(); i.hasNext(); ) {
+                JSONObject entry = shared.optJSONObject(i.next());
+                if (entry == null || !entry.has("json")) continue;
+                JSONObject o = new JSONObject(entry.getString("json"));
+                if ("dine-in".equals(o.optString("orderType")) && !o.has("closedAt")) bills.add(o);
+            }
+        } else {
+            JSONArray saved = config.optJSONArray("openBills");
+            if (saved != null) for (int i = 0; i < saved.length(); i++) bills.add(saved.getJSONObject(i));
+        }
         JSONObject pending = OrderStore.get(this, "pending");
         for (Iterator<String> i = pending.keys(); i.hasNext(); ) bills.add(pending.getJSONObject(i.next()));
         return bills;
@@ -239,8 +256,8 @@ public class OrderPushService extends FirebaseMessagingService {
             t.kName = receipt.optBoolean("kName", false);
             t.kPersons = receipt.optBoolean("kPersons", false);
         }
-        JSONObject number = OrderStore.billNumber(this, billId);
-        t.no = number.getInt("n");
+        JSONObject number = OrderStore.billNumber(this, billId, token);
+        t.no = number.getString("n");
         t.ddmm = number.getString("ddmm");
         OrderStore.edit(this, "jobs", key, new JSONObject().put("tries", 0).put("at", System.currentTimeMillis())
                 .put("data", Base64.encodeToString(Kot.build(t), Base64.NO_WRAP)));

@@ -23,7 +23,7 @@ final class Kot {
     static final class Ticket {
         String shop = "Green Chillies", table = "Delivery", persons = "", customer = "", note = "";
         boolean extra, kShop, kToken = true, kNo = true, kName, kPersons;
-        int no; String ddmm = ""; long time;
+        String no = "", ddmm = ""; long time;
         final List<Line> items = new ArrayList<>();
     }
 
@@ -138,7 +138,9 @@ final class Kot {
         }
         if (!t.note.isEmpty()) for (String l : wrap("NOTE: " + t.note.toUpperCase(Locale.US), B)) add(out, l, 0, false, true);
         add(out, rule, 0, false, false);
-        if (t.kNo) mid(out, String.format(Locale.US, "Invoice Number: INV-%s-%04d", t.ddmm, t.no), 0);
+        String padded = t.no;
+        while (padded.length() < 4) padded = "0" + padded;
+        if (t.kNo) mid(out, "Invoice Number: INV-" + t.ddmm + "-" + padded, 0);
         mid(out, "Total Items: " + t.items.size() + " | Total Qty: " + qty, 0);
         out.append("\n\n\n\n");
         return out.toString().getBytes(StandardCharsets.ISO_8859_1);
