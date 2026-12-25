@@ -149,7 +149,7 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
     const card = source.cloneNode(true), kitchen = card.querySelector('[data-k=kitchen]'), now = kitchen.value;
     const shut = tap('', '✕', () => {}); shut.dataset.close = 1;
     const more = el('details', 'more', '<summary aria-label="More actions">⋮</summary><div></div>');
-    more.lastChild.append(card.querySelector('[data-act=tableClear]'));
+    more.lastChild.append(card.querySelector('[data-act=tableMove]'), card.querySelector('[data-act=tableClear]'));
     card.querySelector('.badge').replaceWith(more, shut);
     kitchen.closest('label').classList.add('gone');
     card.querySelector('[data-act=printKot]').before(tap('chip wide k ' + now, `Kitchen: ${now}`, () => set(kitchen, now === 'Served' ? 'Preparing' : 'Served')));
@@ -175,7 +175,7 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
         const tile = el('div', 'tile busy');
         const body = tap('open', `<div><b>${esc(billName(t))}</b><span class="k ${cooking(t) ? '' : 'Served'}">${cooking(t) ? 'Preparing' : 'Served'}</span></div><div><small>${esc(t.persons || '?')} persons</small><b>${rs(t.total)}</b></div><div>${timer(t.ts)}</div>`, () => { openId = t.id; drawSheet() });
         tile.append(body);
-        if (i === bills.length - 1 && !host && freeSeats(takenBy(bills.map(b => ({ seat: b.seat || '' })))).length) tile.append(el('button', '', '+ Seat'));
+        if (i === bills.length - 1 && !host && freeSeats(takenBy(bills.map(b => ({ seat: b.seat || '' }))), n).length) tile.append(el('button', '', '+ Seat'));
         Object.assign(tile.querySelector('button:not(.open)')?.dataset || {}, { act: 'tableNew', id: n });
         return tile;
       });

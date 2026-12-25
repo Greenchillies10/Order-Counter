@@ -2,7 +2,8 @@
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured, keyOf } from './firebase-config.js';
 import { autoPrint, hasOrder } from './autoprint.js';
 import { joinedOf, takenBy } from './seats.js';
-import { DEFAULTS, load } from './receipt.js';
+import { DEFAULTS, load, adoptNumber, offlineNumber, deviceTag, today } from './receipt.js';
+import { mergeOrder, stable, allLines } from './sync.js';
 
 const native = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.CounterNative : null;
 // In the app, new orders wait while it is off screen: the background service handles them then.
@@ -24,8 +25,9 @@ function adoptNumbers(allocated = {}) {
     if (d.map[id]) continue;
     d.map[id] = { n, ddmm };
     changed = true;
-    if (order(day) > order(d.day)) { d.day = day; d.last = n }
-    else if (day === d.day) d.last = Math.max(d.last || 0, n);
+    const last = typeof n === 'number' ? n : 0;
+    if (order(day) > order(d.day)) { d.day = day; d.last = last }
+    else if (day === d.day) d.last = Math.max(d.last || 0, last);
   }
   if (changed) try { localStorage.setItem('billNos', JSON.stringify(d)) } catch {}
 }
@@ -72,9 +74,185 @@ function occupiedTables() {
   return tables;
 }
 
-export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
+// ---- orders shared between phones
+const SHARED = 'admin_orders', COUNTER = 'counters/daily', BASE = 'syncBase';
+const DAY = 864e5, dayText = t => new Date(t).toLocaleDateString('en-CA');
+// Unfinished orders, and anything touched today.
+const current = o => (o.orderType === 'dine-in' ? !o.closedAt : !['Delivered', 'Cancelled'].includes(o.status))
+  || dayText(Math.max(o.ts || 0, o.closedAt || 0)) === dayText(Date.now());
+
+export function createCloud({ getMenu, onAdopt, onOrder, onConfig, onShared, onNumbers, status }) {
   let api = null, database = null, auth = null, user = null, stopListening = null, stopConfig = null, sentTables = null;
   let idToken = '', sentNative = null, sentToken = '', intake = Promise.resolve();
+  let connected = false, ready = false, stopShared = null, sharedStops = [], numbering = Promise.resolve();
+  // base[id] = { rev, order }: the last copy this phone and the database agreed on.
+  let base = load(BASE, {});
+  const flying = new Set(), seenWhileFlying = new Map(), wanted = new Set();
+  const saveBase = () => { try { localStorage.setItem(BASE, JSON.stringify(base)) } catch {} };
+  // Throws if the saved orders cannot be read, so a damaged list is never mistaken for deletions.
+  const localOrders = () => new Map(JSON.parse(localStorage.getItem('orders') || '[]').map(o => [keyOf(o.id), o]));
+  const parse = v => { try { return v?.json ? JSON.parse(v.json) : null } catch { return null } };
+  const failed = () => status('Orders are not syncing between phones. Check the admin_orders and counters database rules.', user);
+
+  // Database copy -> this phone.
+  function receiveShared(key, value, changes) {
+    if (!value || !(value.deleted || value.json)) return;
+    if (flying.has(key)) return void seenWhileFlying.set(key, value);
+    const known = base[key], rev = value.rev || 0;
+    if (known && rev <= known.rev) return;
+    const local = localOrders().get(key) || null;
+    if (value.deleted) {
+      delete base[key];
+      if (local) changes.push({ id: local.id, order: null, before: local });
+      return;
+    }
+    const theirs = parse(value);
+    if (!theirs) return;
+    if (value.no) adoptNumber(theirs.id, value.no);
+    // Deleted on this phone and not sent yet: the delete goes out next.
+    const merged = !local && known ? null : mergeOrder(known?.order || null, local, theirs);
+    base[key] = { rev, order: theirs };
+    if (merged && stable(merged) !== stable(local)) changes.push({ id: merged.id, order: merged, before: local });
+  }
+  function apply(changes) {
+    if (changes.length) onShared(changes);
+    saveBase();
+    sharedPrint(changes);
+  }
+
+  // This phone -> database.
+  function pushShared() {
+    if (!user || !ready) return;
+    let local;
+    try { local = localOrders() } catch { return }
+    for (const key of new Set([...local.keys(), ...Object.keys(base)])) {
+      const mine = local.get(key) || null, known = base[key];
+      if (flying.has(key) || (mine && known && stable(mine) === stable(known.order)) || (!known && !current(mine))) continue;
+      send(key, mine, known);
+    }
+  }
+  async function send(key, mine, known) {
+    flying.add(key);
+    try {
+      const no = mine && load('billNos', {}).map?.[mine.id];
+      const result = await api.runTransaction(api.ref(database, SHARED + '/' + key), cur => {
+        if (cur?.deleted) return cur;
+        const rev = (cur?.rev || 0) + 1, keep = cur?.kotPrinted ? { kotPrinted: cur.kotPrinted } : {};
+        if (!mine) return { ...keep, deleted: true, rev, at: Date.now() };
+        const merged = mergeOrder(known?.order || null, mine, parse(cur)) || mine;
+        const number = cur?.no || no;
+        return { ...keep, json: JSON.stringify(merged), rev, at: Date.now(), ...(number ? { no: number } : {}) };
+      }, { applyLocally: false });
+      const value = result.snapshot.val(), changes = [], now = localOrders().get(key) || null;
+      if (!value || value.deleted) {
+        delete base[key];
+        if (now) changes.push({ id: now.id, order: null, before: now });
+      } else {
+        const agreed = parse(value);
+        base[key] = { rev: value.rev, order: agreed };
+        // Keeps anything changed on this phone while the write was on its way.
+        const next = now && mergeOrder(mine, now, agreed);
+        if (next && stable(next) !== stable(now)) changes.push({ id: next.id, order: next, before: now });
+      }
+      flying.delete(key);
+      const later = seenWhileFlying.get(key);
+      seenWhileFlying.delete(key);
+      if (later) receiveShared(key, later, changes);
+      apply(changes);
+    } catch {
+      // Tried again by the timer.
+      flying.delete(key);
+      seenWhileFlying.delete(key);
+    }
+  }
+  function watchShared() {
+    ready = false;
+    stopShared = api.onValue(api.ref(database, SHARED), snap => {
+      const all = snap.val() || {}, changes = [], first = !ready;
+      try { for (const [key, value] of Object.entries(all)) receiveShared(key, value, changes) } catch { return }
+      ready = true;
+      apply(changes);
+      pushShared();
+      // Finished orders older than four days are tidied out of the shared list.
+      if (first) for (const [key, value] of Object.entries(all)) {
+        const o = parse(value);
+        if (value.at < Date.now() - 4 * DAY && (value.deleted || (o && !current(o)))) {
+          delete base[key];
+          api.remove(api.ref(database, SHARED + '/' + key)).catch(() => {});
+        }
+      }
+    }, failed);
+  }
+
+  // ---- one daily invoice and token counter for all phones
+  const haveNumber = id => load('billNos', {}).map?.[id];
+  async function assign(id) {
+    if (haveNumber(id)) return;
+    if (!user || !connected) return;
+    const now = today(), key = keyOf(id), saved = load('billNos', {});
+    const result = await api.runTransaction(api.ref(database, COUNTER), cur => {
+      const fresh = cur?.day !== now.day;
+      // The first number of the day continues from anything this phone already issued today.
+      const next = fresh ? { day: now.day, last: saved.day === now.day ? saved.last || 0 : 0, map: {} } : { ...cur, map: { ...cur.map } };
+      if (next.map[key] === undefined) next.map[key] = ++next.last;
+      return next;
+    }, { applyLocally: false });
+    const n = result.snapshot.val()?.map?.[key];
+    if (n === undefined) return;
+    // A number printed while waiting stays; the database is corrected to match it.
+    const printed = haveNumber(id);
+    if (printed) return api.set(api.ref(database, COUNTER + '/map/' + key), printed.n);
+    adoptNumber(id, { n, ddmm: now.ddmm, day: now.day });
+    onNumbers?.();
+  }
+  // Waits up to 4 seconds. Without internet the bill takes this phone's own offline series.
+  function reserve(id) {
+    if (haveNumber(id) || !user) return Promise.resolve();
+    wanted.add(id);
+    const job = numbering = numbering.then(() => assign(id)).catch(failed).finally(() => wanted.delete(id));
+    return Promise.race([job, new Promise(done => setTimeout(done, 4000))]).then(() => { if (!haveNumber(id)) offlineNumber(id) });
+  }
+  // Listing an order asks for its number without ever falling back to the offline series.
+  function request(id) {
+    if (!user || !connected || haveNumber(id) || wanted.has(id)) return;
+    wanted.add(id);
+    numbering = numbering.then(() => assign(id)).catch(failed).finally(() => wanted.delete(id));
+  }
+  function watchCounter() {
+    return api.onValue(api.ref(database, COUNTER), snap => {
+      const value = snap.val(), now = today();
+      if (value?.day !== now.day) return;
+      let changed = false;
+      for (const [key, n] of Object.entries(value.map || {})) {
+        const order = [...localOrders().values()].find(o => keyOf(o.id) === key);
+        if (order && adoptNumber(order.id, { n, ddmm: now.ddmm, day: now.day })) changed = true;
+      }
+      if (changed) onNumbers?.();
+    }, failed);
+  }
+
+  // A customer order that arrived through the other phone still alerts here, and the primary phone prints it.
+  async function sharedPrint(changes) {
+    const keysOf = o => !o ? [] : o.orderType === 'dine-in' ? o.keys || [] : o.online ? [o.id] : [];
+    for (const { order, before } of changes) {
+      if (!order || order.closedAt || order.status === 'Cancelled') continue;
+      for (const key of keysOf(order)) {
+        const batch = (order.extras || []).find(x => x.key === key);
+        const at = batch?.ts || order.ts;
+        if (keysOf(before).includes(key) || Date.now() - at > 10 * 60000 || (native && document.hidden)) continue;
+        let printKot = true;
+        if (native) try { printKot = (await native.claimOrder({ key })).printKot } catch {}
+        await reserve(order.id);
+        onOrder.alert(order, !!batch);
+        autoPrint(key, { timestamp: at }, !printKot);
+      }
+    }
+  }
+  window.billCounter = {
+    request,
+    reset: () => user && api.set(api.ref(database, COUNTER), { day: today().day, last: 0 }).catch(failed)
+  };
+
 
   // Saves this phone's FCM address so the Apps Script relay can push to it.
   async function savePushToken() {
@@ -102,7 +280,8 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
       menu: getMenu().map(m => ({ id: keyOf(m.id), n: m.n, c: m.c || 'Other', p: m.p })),
       openBills: load('orders', []).filter(o => o.orderType === 'dine-in' && !o.closedAt)
         .map(o => ({ id: o.id, tableNumber: o.tableNumber, seat: o.seat || '', persons: o.persons || '', joinedTables: joinedOf(o) })),
-      billNos: load('billNos', {})
+      billNos: load('billNos', {}),
+      deviceTag: deviceTag()
     };
     const json = JSON.stringify(settings);
     if (json === sentNative) return;
@@ -118,7 +297,8 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
 
   // Writes table_status only when it changes. A paid or cleared table drops out, which deletes it.
   function syncTables() {
-    if (!user) return;
+    // Waits for the other phone's orders, so an old list cannot free a busy table.
+    if (!user || !ready) return;
     let tables, json;
     try { tables = occupiedTables(); json = JSON.stringify(tables) } catch { return }
     if (json === sentTables) return;
@@ -203,6 +383,9 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
     } catch {}
     // Remove from the queue only after the order is safely saved on this phone.
     if (await onOrder(snap.key, value)) {
+      pushShared();
+      const saved = JSON.parse(localStorage.getItem('orders') || '[]').find(o => o.id === snap.key || o.keys?.includes(snap.key));
+      if (saved) await reserve(saved.id);
       if (!known) autoPrint(snap.key, value, !printKot);
       api.remove(snap.ref).catch(() => {}); syncTables(); syncNative();
     }
@@ -218,6 +401,10 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
     } catch { status('Could not reach the online menu. It will retry when you reopen the app.', user) }
     flush();
     flushConfig();
+    stopShared?.();
+    sharedStops.forEach(stop => stop());
+    watchShared();
+    sharedStops = [watchCounter(), api.onValue(api.ref(database, '.info/connected'), s => { connected = s.val() === true; if (connected) onNumbers?.() })];
     stopConfig?.();
     stopConfig = api.onValue(api.ref(database, CONFIG_PATH), snap => {
       if (pendingConfig() || !snap.exists()) return;
@@ -247,7 +434,10 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
         sentTables = sentNative = null;
         sentStage.clear();
         sentToken = '';
+        try { u ? localStorage.setItem('cloudNumbers', 'on') : localStorage.removeItem('cloudNumbers') } catch {}
         stopListening?.(); stopListening = null;
+        stopShared?.(); stopShared = null; ready = false;
+        sharedStops.forEach(stop => stop()); sharedStops = [];
         stopConfig?.(); stopConfig = null;
         status(u ? (native ? 'Signed in. Customer orders arrive even when the app is closed.' : 'Signed in. Customer orders arrive while the app is open.') : 'Sign in to publish your menu and receive customer orders.', u);
         if (!u) return native?.syncBackgroundConfig({ signedOut: true }).catch(() => {});
@@ -261,12 +451,15 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, status }) {
       });
       document.addEventListener('visibilitychange', resume);
       // Picks up printer, switch, receipt, menu and table changes.
-      setInterval(() => { syncTables(); syncNative(); syncStatus() }, 2000);
+      setInterval(() => { pushShared(); syncTables(); syncNative(); syncStatus() }, 2000);
     } catch { status('Could not connect. Check the internet, then reopen the app.', null) }
   }
 
   return {
     start,
+    reserve,
+    // Called after every change to the orders on this phone.
+    ordersChanged: () => setTimeout(() => { pushShared(); syncTables() }, 50),
     save: m => queue(m.id, publicDish(m)),
     remove: id => queue(id, null),
     publishAll,

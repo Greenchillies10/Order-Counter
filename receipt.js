@@ -36,18 +36,48 @@ export const DEFAULTS = { name: 'Green Chillies', addr: 'NEAR VINAYAKA MISSION M
 export const load = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f } catch { return f } };
 const stamp = t => Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).formatToParts(new Date(t)).map(p => [p.type, p.value]));
 // One number per bill: a reprint keeps the number it was first given.
-function billNumber(id) {
-  const now = stamp(Date.now()), today = now.day + now.month, day = today + now.year, d = load('billNos', {});
+export function today() {
+  const now = stamp(Date.now()), ddmm = now.day + now.month;
+  return { ddmm, day: ddmm + now.year };
+}
+const saveNumbers = d => {
+  const keys = Object.keys(d.map);
+  for (const k of keys.slice(0, Math.max(0, keys.length - 1000))) delete d.map[k];
+  try { localStorage.setItem('billNos', JSON.stringify(d)) } catch {}
+};
+// A number issued by the shared counter. Returns false if this bill already has one.
+export function adoptNumber(id, { n, ddmm, day }) {
+  const d = load('billNos', {}), now = today();
   d.map ||= {};
-  if (d.day !== day) { d.day = day; d.last = 0 }
+  if (d.map[id]) return false;
+  d.map[id] = { n, ddmm };
+  if (d.day !== now.day) Object.assign(d, { day: now.day, last: 0, off: 0 });
+  if (typeof n === 'number' && (!day || day === now.day)) d.last = Math.max(d.last || 0, n);
+  saveNumbers(d);
+  return true;
+}
+export function deviceTag() {
+  let tag = load('deviceTag', '');
+  if (!tag) {
+    tag = 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)] + (2 + Math.floor(Math.random() * 8));
+    try { localStorage.setItem('deviceTag', JSON.stringify(tag)) } catch {}
+  }
+  return tag;
+}
+const shared = () => { try { return localStorage.getItem('cloudNumbers') === 'on' } catch { return false } };
+function issue(id, offline) {
+  const now = today(), d = load('billNos', {});
+  d.map ||= {};
+  if (d.day !== now.day) Object.assign(d, { day: now.day, last: 0, off: 0 });
   if (!d.map[id]) {
-    d.map[id] = { n: ++d.last, ddmm: today };
-    const keys = Object.keys(d.map);
-    for (const k of keys.slice(0, Math.max(0, keys.length - 1000))) delete d.map[k];
-    try { localStorage.setItem('billNos', JSON.stringify(d)) } catch {}
+    // Offline numbers carry this phone's tag, such as K7-1, so two phones cannot issue the same one.
+    d.map[id] = { n: offline ? `${deviceTag()}-${d.off = (d.off || 0) + 1}` : ++d.last, ddmm: now.ddmm };
+    saveNumbers(d);
   }
   return d.map[id];
 }
+export const offlineNumber = id => issue(id, true);
+const billNumber = id => load('billNos', {}).map?.[id] || issue(id, shared());
 // Rows are { t, size, mid } or { logo }, so the printer and the preview share one layout.
 export function billRows({ id, time, items, total, method, status, customer, table }, sample) {
   const info = { ...DEFAULTS, ...load('rcpt', {}) }, show = load('rcptShow', {}), on = k => show[k] !== false;
@@ -111,7 +141,12 @@ const render = rows => !rows.length ? '' : rows.map(r => r.logo
 // Today's orders get their number as soon as they are listed; older ones only show a number they already have.
 window.invoiceNo = (id, ts) => {
   const day = t => { const d = stamp(t); return d.day + d.month + d.year };
-  const no = load('billNos', {}).map?.[id] || (day(ts) === day(Date.now()) && billNumber(id));
+  let no = load('billNos', {}).map?.[id];
+  if (!no && day(ts) === day(Date.now())) {
+    // With phones sharing one counter, the number is asked for and appears a moment later.
+    if (shared()) window.billCounter?.request(id);
+    else no = billNumber(id);
+  }
   return no ? `INV-${no.ddmm}-${String(no.n).padStart(4, '0')}` : '';
 };
 export const tableLine = name => name.replace(/^Table /, 'Table: T').replace(/ \+ /g, ' + T').replace(' — ', ' / ');

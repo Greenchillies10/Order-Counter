@@ -106,6 +106,7 @@ setTimeout(() => {
     if (!armed) { reset.textContent = 'Tap again to restart at 0001'; armed = setTimeout(() => { armed = 0; reset.textContent = 'Reset Daily Counter' }, 4000); return }
     clearTimeout(armed); armed = 0; reset.textContent = 'Reset Daily Counter';
     save('billNos', { ...load('billNos', {}), last: 0 });
+    window.billCounter?.reset();
     $('msg').textContent = 'The next new bill will be 0001.';
   };
 });
