@@ -149,10 +149,17 @@ const amount=i=>needsPrice(i)?'No price':rs(i.p*i.q);
 // Price boxes for unpriced items, and for custom items until the bill is paid.
 const priceDraft={};
 document.addEventListener('input',e=>{if(e.target.dataset.price)priceDraft[e.target.dataset.price]=e.target.value});
+document.head.insertAdjacentHTML('beforeend','<style>.prow{display:flex;justify-content:space-between;align-items:center;gap:8px}.prow .pin{display:flex;align-items:center;gap:6px;white-space:nowrap;margin:0}.prow input{width:6em;margin:0}.prow [hidden]{display:none}.flock{display:flex;gap:8px;align-items:center}.flock input{flex:1;min-width:0}</style>');
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-pedit]');if(!b)return;
+ const row=b.closest('.prow'),input=row.querySelector('input');
+ priceDraft[b.dataset.pedit]=input.value;
+ row.querySelector('[data-shut]').hidden=true;row.querySelector('[data-open]').hidden=false;input.focus();
+});
 function priceBox(o){
  const rows=priceRows(o).filter(r=>needsPrice(r.item)||(r.item.custom&&o.paid!=='Paid'));
  if(!rows.length||o.status==='Cancelled')return'';
- return `<div class="pricebox">${rows.map(({list,b,i,item})=>{const key=`${o.id}:${list}:${b}:${i}`;return `<div class="line"><span>${esc(item.q)} × ${esc(item.n)}<small>Price for one</small></span><span class="pin"><input type="number" min="1" step="any" inputmode="decimal" placeholder="₹ Price" aria-label="Price for ${esc(item.n)}" data-price="${esc(key)}" value="${esc(priceDraft[key]??(item.p>0?item.p:''))}">${btn('setPrice',o.id,'Save',`data-list="${list}" data-b="${b}" data-i="${i}"`)}</span></div>`}).join('')}${hasUnpriced(o)?`<div class="danger" role="alert">${PRICE_FIRST}</div>`:''}</div>`
+ return `<div class="pricebox">${rows.map(({list,b,i,item})=>{const key=`${o.id}:${list}:${b}:${i}`;if(o.orderType!=='dine-in'){const open=key in priceDraft;return `<div class="line prow"><span>${esc(item.q)} × ${esc(item.n)}</span><span class="pin"><span data-shut ${open?'hidden':''}>${rs(item.p*item.q)} · <button type="button" data-pedit="${esc(key)}">Edit</button></span><span data-open ${open?'':'hidden'}>₹ <input type="number" min="1" step="any" inputmode="decimal" placeholder="amount" aria-label="Price for one ${esc(item.n)}" data-price="${esc(key)}" value="${esc(priceDraft[key]??(item.p>0?item.p:''))}">${btn('setPrice',o.id,'Save',`data-list="${list}" data-b="${b}" data-i="${i}"`)}</span></span></div>`}return `<div class="line"><span>${esc(item.q)} × ${esc(item.n)}<small>Price for one</small></span><span class="pin"><input type="number" min="1" step="any" inputmode="decimal" placeholder="₹ Price" aria-label="Price for ${esc(item.n)}" data-price="${esc(key)}" value="${esc(priceDraft[key]??(item.p>0?item.p:''))}">${btn('setPrice',o.id,'Save',`data-list="${list}" data-b="${b}" data-i="${i}"`)}</span></div>`}).join('')}${hasUnpriced(o)?`<div class="danger" role="alert">${PRICE_FIRST}</div>`:''}</div>`
 }
 async function setPrice(o,b){
  const {list,b:batch,i}=b.dataset,key=`${o.id}:${list}:${batch}:${i}`;
@@ -307,7 +314,7 @@ function draw(){
  const rows=orders.filter(o=>o.orderType!=='dine-in'&&o.phone.replace(/\D/g,'').includes(q)&&(!d||dayOf(o.ts)===d)&&(!fl||(fl==='pending'?o.paid==='Pending'&&statusOf(o)!=='Cancelled':statusOf(o)===fl))).sort((a,b)=>b.ts-a.ts);
  $('list').innerHTML=rows.map(o=>`<div class="box ticket ${statusOf(o).split(' ')[0]}">
  <div class="head"><h2><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></h2>${ic('delOrder',o.id,'del','Delete order')}</div><small>${new Date(o.ts).toLocaleString('en-IN')}${o.online?' · Online order':''}</small>${o.note?`<div class="danger">${esc(o.note)}</div>`:''}<div><b>${esc(o.addr)}</b></div>${o.name?`<small>${esc(o.name)}</small>`:''}
- ${o.items.map(i=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${amount(i)}</span></div>`).join('')}
+ ${o.items.filter(i=>o.status==='Cancelled'||!(needsPrice(i)||(i.custom&&o.paid!=='Paid'))).map(i=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${amount(i)}</span></div>`).join('')}
  <div class="mark sum"><span>Total</span><span>${rs(o.total)}</span></div>
  ${priceBox(o)}
  ${(o.extras||[]).length?'<div class="sub">Additional</div>'+o.extras.map((x,b)=>`<small>Added at ${time(x.ts)}: ${x.items.map(i=>`${i.q} × ${esc(i.n)}`).join(', ')}</small>${btn('printExtra',o.id,'Print Additional KOT',`class="wide" data-b="${-b-1}"`)}`).join(''):''}
@@ -348,7 +355,18 @@ function phoneChanged(){
  $('suggest').innerHTML=hits.map(p=>{const o=customer(p);return btn('pickPhone',p,esc(p)+(o.name?' · '+esc(o.name):''))}).join('');
 }
 function usePhone(p){$('phone').value=p;phoneChanged()}
-$('phone').addEventListener('input',phoneChanged);
+$('phone').addEventListener('input',()=>{if(!editId)phoneChanged()});
+for(const k of ['phone','name','addr']){
+ const input=$(k),row=document.createElement('div'),b=document.createElement('button');
+ row.className='flock';input.before(row);b.type='button';b.textContent='Edit';b.hidden=true;row.append(input,b);
+ b.onclick=()=>{
+  if(input.disabled){input.disabled=false;b.textContent='Confirm';return input.focus()}
+  const v=input.value.trim();
+  if(k==='phone'&&!/^\d{10}$/.test(v))return say('The phone number must be exactly 10 digits.');
+  if(k==='addr'&&!v)return say('Add a delivery location.');
+  input.value=v;input.disabled=true;b.textContent='Edit';say();
+ };
+}
 // Stops the keyboard closing before the tap on a suggestion lands.
 $('suggest').addEventListener('mousedown',e=>e.preventDefault());
 
@@ -418,8 +436,18 @@ function drawTables(){
 // Paid bills stay printable for the rest of the day.
 function paidToday(){
  const done=orders.filter(o=>o.orderType==='dine-in'&&o.closedAt&&o.paid==='Paid'&&dayOf(o.closedAt)===dayOf(Date.now())).sort((a,b)=>b.closedAt-a.closedAt);
- return done.length?`<div class="box"><h2>Paid today</h2>${done.map(t=>`<div class="line"><span>${billName(t)}<small>${time(t.closedAt)} · ${rs(t.total)} · ${esc(t.method)}</small></span>${btn('printBill',t.id,'Print Bill')}</div>`).join('')}</div>`:''
+ return done.length?`<div class="box"><h2>Paid today</h2>${done.map(t=>`<div class="line"><span>${billName(t)}<small>${time(t.closedAt)} · ${rs(t.total)} · ${esc(t.method)}</small></span><span class="chip done">Paid</span>${btn('printBill',t.id,'Print Bill')}<details class="more"><summary aria-label="More actions">⋮</summary><div><button type="button" data-unpay="${esc(t.id)}">Revert to Unpaid</button></div></details></div>`).join('')}</div>`:''
 }
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-unpay]');if(!b)return;
+ b.closest('details').open=false;
+ const t=orders.find(o=>o.id===b.dataset.unpay);if(!t||t.paid!=='Paid')return;
+ const n=t.tableNumber,taken=takenAt(n);
+ if(taken==='WHOLE'||(t.seat?[...t.seat].some(x=>taken.includes(x)):taken.length>0))return say(`Table ${n} is in use. Settle that bill first, then revert this one.`);
+ if(!confirm(`Are you sure you want to mark this bill as Unpaid? This will deduct ${rs(t.total)} from today's paid revenue until settled again.`))return;
+ const{closedAt,joinedTables,...rest}=t,joined=joinedOf(t).filter(isFree);
+ if(await put('orders',{...rest,paid:'Pending',method:'',...(joined.length?{joinedTables:joined}:{})}))say(`${billName(t)} is open and unpaid again.`)
+});
 async function tableAction(act,n,b,sure){
  const seat=b.dataset.seat||'';
  if(act==='tableNew'||act==='tableAdd'){
@@ -520,7 +548,7 @@ function load(s){
  for(const k of ['phone','name','addr'])$(k).value=s[k];$('cook').value=s.cook||'';
  setMethod(s.method);
  $('suggest').innerHTML='';
- for(const k of ['phone','name','addr'])$(k).readOnly=!!editId;
+ for(const k of ['phone','name','addr']){$(k).disabled=!!editId;const b=$(k).nextElementSibling;b.hidden=!editId;b.textContent='Edit'}
  for(const i of document.querySelectorAll('#method input'))i.disabled=!!editId;
  $('recent').hidden=!native||!!editId||!!table;
  $('tableFields').hidden=!table;refreshSeat();$('tSeat').disabled=seatLocked;$('tPersons').value=tpersons;$('tPersonsBox').hidden=seatLocked;
@@ -566,13 +594,14 @@ $('place').onclick=async()=>{
  if(editId&&!old)return say('That order was deleted. Tap Cancel edit.');
  if(!editId&&!/^\d{10}$/.test(phone))return say('The phone number must be exactly 10 digits.');
  if(!editId&&!addr)return say('Add a delivery location.');
+ if(editId&&['phone','name','addr'].some(k=>!$(k).disabled))return say('Tap Confirm on the customer field first.');
  if(!items.length)return say('Add at least one dish.');
  $('place').disabled=true;
  if(old&&closedOrder(old))return say('This order is locked.');
  if(old&&!addOnly&&late(old))return say('The edit time is over. Tap Cancel edit, then open the order again to add dishes.');
  const order=!old?{id:crypto.randomUUID(),orderType:'online',status:'New Order',ts:Date.now(),phone,name,addr,items,cook,total:cartTotal(),method:getMethod(),paid:'Pending'}
-  :addOnly?{...old,extras:[...(old.extras||[]),{ts:Date.now(),items,cook}],total:old.total+cartTotal()}
-  :{...old,items,cook,extras:[],added:[],total:cartTotal()};
+  :addOnly?{...old,phone,name,addr,extras:[...(old.extras||[]),{ts:Date.now(),items,cook}],total:old.total+cartTotal()}
+  :{...old,phone,name,addr,items,cook,extras:[],added:[],total:cartTotal()};
  const more=addOnly;
  if(await put('orders',order)){finish();show('orders');if(more&&localStorage.getItem('autoKot')==='on')print(receipt('printExtra',order,-order.extras.length))}
  $('place').disabled=false
