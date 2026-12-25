@@ -2,22 +2,30 @@
   "rules": {
     "public_config": {
       ".read": true,
-      ".write": "auth != null && auth.uid === 'PASTE_YOUR_ADMIN_UID'"
+      ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"
     },
     "public_menu": {
       ".read": true,
-      ".write": "auth != null && auth.uid === 'PASTE_YOUR_ADMIN_UID'"
+      ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"
     },
     "table_status": {
       ".read": true,
-      ".write": "auth != null && auth.uid === 'PASTE_YOUR_ADMIN_UID'"
+      ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"
     },
     "admin_tokens": {
-      "$uid": { ".read": "auth != null && auth.uid === $uid && auth.uid === 'PASTE_YOUR_ADMIN_UID'", ".write": "auth != null && auth.uid === $uid && auth.uid === 'PASTE_YOUR_ADMIN_UID'" }
+      "$uid": { ".read": "auth != null && auth.uid === $uid && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'", ".write": "auth != null && auth.uid === $uid && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'" }
+    },
+    "admin_orders": {
+      ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
+      ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"
+    },
+    "counters": {
+      ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
+      ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"
     },
     "green chillies 10": {
-      ".read": "auth != null && auth.uid === 'PASTE_YOUR_ADMIN_UID'",
-      ".write": "auth != null && auth.uid === 'PASTE_YOUR_ADMIN_UID'",
+      ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
+      ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
       "$order": {
         ".write": "!data.exists() && newData.exists()",
         ".validate": "newData.child('orderType').val() === 'dine-in' ? newData.hasChildren(['tableNumber','persons','items','total','timestamp']) : newData.hasChildren(['name','phone','location','payment','items','total','createdAt'])",
@@ -29,6 +37,9 @@
         },
         "location": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
+        },
+        "gps": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
         },
         "payment": {
           ".validate": "newData.val() === 'Cash' || newData.val() === 'UPI'"
@@ -76,7 +87,7 @@
         },
         "joinedTables": {
           "$i": {
-            ".validate": "($i === '0' || $i === '1') && newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
+            ".validate": "($i === '0' || $i === '1' || $i === '2' || $i === '3') && newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
           }
         },
         "upiRef": {
