@@ -82,6 +82,10 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
       const more = el('details', 'more', '<summary aria-label="More actions">⋮</summary><div></div>');
       if (state !== 'Cancelled') more.lastChild.append(tap('', 'Cancel order', b => b.dataset.sure ? set(status, 'Cancelled') : (b.dataset.sure = 1, b.textContent = 'Tap again to cancel')));
       if (state === 'Delivered' || state === 'Preparing') more.lastChild.append(tap('', 'Move back to New', () => set(status, 'New Order')));
+      if (o.paid === 'Paid') more.lastChild.append(tap('', 'Revert to Unpaid', () => {
+        more.open = false;
+        if (confirm(`Are you sure you want to mark this bill as Unpaid? This will deduct ${rs(o.total)} from today's paid revenue until settled again.`)) set(paid, 'Pending');
+      }));
       del.className = 'danger'; del.innerHTML = 'Delete order'; more.lastChild.append(del); top.append(more);
       const contact = el('div', 'act', `<a class="call" href="tel:${phone}">📞 Call</a><a class="call" href="https://wa.me/91${phone}" target="_blank" rel="noopener">💬 WhatsApp</a>`);
       for (const old of [card.querySelector('.head'), card.querySelector('.head+small')]) old?.remove();
@@ -98,7 +102,7 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
         const b = tap('chip' + (o.method === m ? ' done' : ''), m, () => { if (o.method !== m) set(method, m) });
         b.setAttribute('aria-pressed', o.method === m); pills2.append(b, ' ');
       }
-      const status2 = tap('chip ' + (o.paid === 'Paid' ? 'done' : 'due'), o.paid, () => set(paid, o.paid === 'Paid' ? 'Pending' : 'Paid'));
+      const status2 = tap('chip ' + (o.paid === 'Paid' ? 'done' : 'due'), o.paid, () => { if (o.paid !== 'Paid') set(paid, 'Paid') });
       status2.disabled = o.paid !== 'Paid' && hasUnpriced(o);
       pills2.append(status2);
       pay.append(pills2);
