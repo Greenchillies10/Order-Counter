@@ -19,6 +19,21 @@
       ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
       ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"
     },
+    "order_alerts": {
+      ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
+      "$orderId": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
+        "choice": {
+          ".write": "data.parent().child('options').exists() && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['action','chosenAt']) && (newData.child('action').val() === 'drop' ? !newData.child('chosenId').exists() : newData.child('action').val() === 'swap' && newData.child('chosenId').isString() && root.child('order_alerts/' + $orderId + '/options/' + newData.child('chosenId').val()).exists())",
+          "action": { ".validate": "newData.val() === 'swap' || newData.val() === 'drop'" },
+          "chosenId": { ".validate": "newData.isString() && newData.val().length <= 120" },
+          "chosenAt": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
     "settings": {
       "delivery": { ".read": true, ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'" }
     },

@@ -133,6 +133,8 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 <div id="call" role="status" hidden><button class="go" id="callUse"></button><button id="callX" aria-label="Dismiss">✕</button></div>
 <script src="toast.js"></script><script src="back.js"></script>
 <script type="module">
+import { initOos, oosBtn } from './oos.js';
+import { allLines } from './sync.js';
 import { kot, bill, base64, plain, tableLine } from './receipt.js';
 import './delivery.js';
 import './billui.js';
@@ -285,7 +287,15 @@ function drawBar(){
  }),!$('new').hidden);
  placeLabel()
 }
+function drawOosEdit(){
+ const o=editId?orders.find(x=>x.id===editId):table&&seatLocked?openBill(table,tseat):null;
+ let box=$('oosEdit');
+ if(!box){box=document.createElement('div');box.id='oosEdit';box.className='box';$('new').prepend(box)}
+ box.hidden=!o;
+ box.innerHTML=o?'<div class="sub">Dishes on this order</div>'+allLines(o).map(i=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${oosBtn(o,i)}</span></div>`).join(''):'';
+}
 function drawCart(){
+ drawOosEdit();
  // Changes made in the drawer must not move the menu behind it.
  const before=drawer.isOpen()?$('pick').getBoundingClientRect().top:null;
  drawPick();
@@ -312,11 +322,11 @@ function draw(){
  const rows=orders.filter(o=>o.orderType!=='dine-in'&&o.phone.replace(/\D/g,'').includes(q)&&(!d||dayOf(o.ts)===d)&&(!fl||(fl==='pending'?o.paid==='Pending'&&statusOf(o)!=='Cancelled':statusOf(o)===fl))).sort((a,b)=>b.ts-a.ts);
  $('list').innerHTML=rows.map(o=>`<div class="box ticket ${statusOf(o).split(' ')[0]}">
  <div class="head"><h2><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></h2>${ic('delOrder',o.id,'del','Delete order')}</div><small>${new Date(o.ts).toLocaleString('en-IN')}${o.online?' · Online order':''}</small>${o.note?`<div class="danger">${esc(o.note)}</div>`:''}<div><b>${esc(o.addr)}</b></div>${o.name?`<small>${esc(o.name)}</small>`:''}
- ${o.items.filter(i=>o.status==='Cancelled'||!(needsPrice(i)||(i.custom&&o.paid!=='Paid'))).map(i=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${amount(i)}</span></div>`).join('')}
+ ${o.items.filter(i=>o.status==='Cancelled'||!(needsPrice(i)||(i.custom&&o.paid!=='Paid'))).map(i=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${amount(i)} ${oosBtn(o,i)}</span></div>`).join('')}
  <div class="mark sum"><span>Total</span><span>${rs(o.total)}</span></div>
  ${priceBox(o)}
- ${(o.extras||[]).length?'<div class="sub">Additional</div>'+o.extras.map((x,b)=>`<small>Added at ${time(x.ts)}: ${x.items.map(i=>`${i.q} × ${esc(i.n)}`).join(', ')}</small>${btn('printExtra',o.id,'Print Additional KOT',`class="wide" data-b="${-b-1}"`)}`).join(''):''}
- ${(o.added||[]).length?'<div class="sub">Additional</div>'+o.added.map((x,b)=>`<small>Added at ${time(x.ts)}: ${x.items.map(i=>`${i.q} × ${esc(i.n)}`).join(', ')}</small>${btn('printExtra',o.id,'Print Additional KOT',`class="wide" data-b="${b}"`)}`).join(''):''}
+ ${(o.extras||[]).length?'<div class="sub">Additional</div>'+o.extras.map((x,b)=>`<small>Added at ${time(x.ts)}: ${x.items.map(i=>`${i.q} × ${esc(i.n)} ${oosBtn(o,i)}`).join(', ')}</small>${btn('printExtra',o.id,'Print Additional KOT',`class="wide" data-b="${-b-1}"`)}`).join(''):''}
+ ${(o.added||[]).length?'<div class="sub">Additional</div>'+o.added.map((x,b)=>`<small>Added at ${time(x.ts)}: ${x.items.map(i=>`${i.q} × ${esc(i.n)} ${oosBtn(o,i)}`).join(', ')}</small>${btn('printExtra',o.id,'Print Additional KOT',`class="wide" data-b="${b}"`)}`).join(''):''}
  ${[o.cook,...(o.extras||[]).map(x=>x.cook)].filter(Boolean).map(c=>`<div class="danger">Note: ${esc(c)}</div>`).join('')}
  <div class="printrow">${btn('printKot',o.id,'Print KOT')}${btn('printBill',o.id,'Print Bill',hasUnpriced(o)?'disabled':'')}</div>
  ${btn('editOrder',o.id,'Edit order / add dishes','class="wide"')}
@@ -429,7 +439,7 @@ function paidItems(t){
 }
 function billCard(t){
  const n=t.tableNumber,seat=t.seat||'',data=`data-seat="${seat}"`;
- const lines=(items,b)=>items.map((i,k)=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${amount(i)}${btn('tableLess',n,'−',`class="mini" ${data} data-b="${b}" data-i="${k}" aria-label="Remove one ${esc(i.n)}"`)}</span></div>`).join('');
+ const lines=(items,b)=>items.map((i,k)=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${amount(i)} ${oosBtn(t,i)}${btn('tableLess',n,'−',`class="mini" ${data} data-b="${b}" data-i="${k}" aria-label="Remove one ${esc(i.n)}"`)}</span></div>`).join('');
  const extras=(t.extras||[]).map((x,b)=>x.items.length?`<small>Ordered at ${time(x.ts)}</small>${lines(x.items,b)}${x.cook?`<div class="danger">Note: ${esc(x.cook)}</div>`:''}<button type="button" class="chip wide k ${x.kitchen||t.kitchen}" data-kb="${b}" data-id="${esc(t.id)}">Kitchen: ${esc(x.kitchen||t.kitchen)}</button>${btn('printExtra',t.id,'Print Additional KOT',`class="wide" data-b="${b}"`)}`:'').join('');
  const allowed=personsFor(n),persons=allowed.includes(t.persons)?allowed:[...allowed,t.persons||'Not set'];
  return `<div class="box occupied"><div class="head"><h2>${billName(t)}</h2><span class="badge">Occupied</span></div>
@@ -657,7 +667,7 @@ function load(s){
  for(const k of ['phone','name','addr']){$(k).disabled=!!editId;const b=$(k).nextElementSibling;b.hidden=!editId;b.textContent='Edit'}
  for(const i of document.querySelectorAll('#method input'))i.disabled=!!editId;
  $('recent').hidden=!native||!!editId||!!table;
- $('tableFields').hidden=!table;refreshSeat();$('tSeat').disabled=seatLocked;$('tPersons').value=tpersons;$('tPersonsBox').hidden=seatLocked;
+ $('tableFields').hidden=!table;refreshSeat();drawOosEdit();$('tSeat').disabled=seatLocked;$('tPersons').value=tpersons;$('tPersonsBox').hidden=seatLocked;
  for(const k of ['phone','name','addr','method'])$(k).hidden=!!table;
  $('orderTitle').textContent=table?`${seatLocked?where(table,tseat):'Table '+table}: add dishes`:addOnly?'Additional dishes (original dishes are locked)':editId?'Edit order: add or remove dishes':'Order';$('place').textContent=table?`Add to Table ${table}`:editId?'Save changes':'Place order';$('cancelEdit').hidden=!editId&&!table;
  const last=held.at(-1);
@@ -1110,6 +1120,10 @@ $('day').value=dayOf(Date.now());show('new');draw();
 if('serviceWorker' in navigator&&!window.Capacitor)navigator.serviceWorker.register('sw.js').catch(()=>{});
 navigator.storage?.persist?.().catch(()=>{});
 db=await window.claude?.use('db')||null;
+initOos({getOrders:()=>orders,getMenu:()=>menu,label,cloudKey,put,print,say,
+ kotText:(o,note)=>{const dine=o.orderType==='dine-in';return kot({id:o.id,customer:dine?null:o,table:dine?tableLine(billName(o)):'Delivery',persons:dine?o.persons:'',time:Date.now(),note,items:merged(allLines(o))})},
+ // A draft made from the old dishes must not be saved over the change.
+ after:id=>{held=held.filter(h=>h.editId!==id);if(editId===id){finish();show(orders.find(o=>o.id===id)?.orderType==='dine-in'?'dine':'orders')}else drawOosEdit()}});
 if(db){
  const fail=()=>say('Could not load records. Reload the page.'),rows=s=>s.docs.map(d=>({...d.data(),id:d.id}));
  db.collection('menu').limit(1000).onSnapshot(s=>{menu=rows(s);say();draw()},fail);

@@ -405,6 +405,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, onShared, onN
     sharedStops.forEach(stop => stop());
     watchShared();
     sharedStops = [watchCounter(), api.onValue(api.ref(database, '.info/connected'), s => { connected = s.val() === true; if (connected) onNumbers?.() })];
+    if (window.oos) sharedStops.push(window.oos.watch(api, database));
     stopConfig?.();
     stopConfig = api.onValue(api.ref(database, CONFIG_PATH), snap => {
       if (pendingConfig() || !snap.exists()) return;
