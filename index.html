@@ -59,6 +59,8 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 .join{margin-bottom:8px}#tJoins{margin:6px 0}#tJoins .on{background:var(--leaf);color:var(--on);border-color:var(--leaf)}#split,#move{width:min(94vw,480px);max-height:88vh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px}#split::backdrop,#move::backdrop{background:#0008}#split label{display:flex;align-items:center;gap:10px;min-height:46px;border-bottom:1px solid var(--line)}#split label input{width:24px;height:24px;min-height:0;margin:0;flex:none}#split label span{flex:1;min-width:0;overflow-wrap:anywhere}#split .wide,#move .wide{margin:8px 0 0}#sheet .paidItems{margin:8px 0}.join>summary{cursor:pointer;list-style:none;text-align:center;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:10px;font-weight:600}.join .row{margin-top:6px}
 :root{--cart-bottom:72px}body.has-cart main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))!important}body.has-cart #call{bottom:calc(136px + env(safe-area-inset-bottom,0px))}
 .lock input:disabled{opacity:.6;pointer-events:none}.lock.below{flex-wrap:wrap}.lock.below input{flex:1 1 100%}.lock.below button{flex:1}
+#signIn{position:relative;z-index:1}#signIn input{touch-action:manipulation;pointer-events:auto!important;user-select:text;-webkit-user-select:text}#signIn button{touch-action:manipulation}
+#sunPlaces{border:1px solid var(--line);border-radius:8px;margin:0 0 8px}#sunPlaces label{display:flex;align-items:center;gap:10px;min-height:44px}#sunPlaces input{width:24px;height:24px;min-height:0;margin:0;flex:none}
 </style>
 <main>
 <h1>Order Counter</h1>
@@ -113,7 +115,8 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
    <label for="alertSecs" style="display:block;margin-top:12px">New Order Alert Duration (seconds)</label><div class="lock"><input id="alertSecs" type="number" min="1" max="600" inputmode="numeric" disabled><button type="button" data-edit="alertSecs">Edit</button><button type="button" class="go" data-ok="alertSecs" hidden>Confirm</button><button type="button" data-no="alertSecs" hidden>Cancel</button></div>
    <hr><label class="switch">Pause Online Orders Temporarily<input id="paused" type="checkbox" role="switch"></label>
    <label class="switch">Sunday Special Orders<input id="sunSpecial" type="checkbox" role="switch"></label>
-   <div class="lock sun"><label for="sunPlace">Sunday Special Order Place</label><select id="sunPlace"><option value="">None</option></select></div><small id="sunNote"></small>
+   <fieldset id="sunPlaces"><legend>Sunday Special Order Places</legend></fieldset>
+   <div class="row times"><div><span>Sunday Opening Time</span><input id="sunOpen" type="time" aria-label="Sunday opening time"></div><div><span>Sunday Closing Time</span><input id="sunClose" type="time" aria-label="Sunday closing time"></div></div><small id="sunNote"></small>
    <label class="switch">Open Online Orders on Sunday (All Areas)<input id="sunAll" type="checkbox" role="switch"></label><div id="locSlot"></div></details></div>
   </details>
  <details class="box acc"><summary><h2>Online Payments</h2><span class="badge" id="bPay"></span></summary><small id="payNote">Sign in under Account / Sign In to change these.</small>
@@ -184,7 +187,7 @@ const SORTS={
  status:(a,b)=>rank(a)-rank(b)||(done(a)?b.ts-a.ts:a.ts-b.ts),
  name:(a,b)=>String(a.name||'Customer').localeCompare(String(b.name||'Customer'),'en',{sensitivity:'base'})||a.ts-b.ts
 };
-const sortBy=()=>{let v;try{v=localStorage.getItem('onlineSort')}catch{}return SORTS[v]?v:'status'};
+const sortBy=()=>{let v;try{v=localStorage.getItem('onlineSort')}catch{}return SORTS[v]?v:filter==='Delivered'?'new':['New Order','Preparing'].includes(filter)?'old':'status'};
 let monthly=false,menu=[],orders=[],cart={},editing=null,editId=null,table=null,tseat='',seatLocked=false,tpersons='1',tjoins=[],joinsTouched=false,editSeen='',seatPicked=false,held=[],filter='',auto={name:'',addr:''},db=null,cloud=null;
 const cat=m=>m.c||'Other';
 const say=t=>$('msg').textContent=t||'';
@@ -241,20 +244,21 @@ const menuHead=(c,rows,open)=>renaming===c
 document.addEventListener('input',e=>{if(e.target.id==='catName')renameText=e.target.value});
 async function updateCategory(c,change){for(const m of menu.filter(x=>cat(x)===c))if(!await put('menu',{...m,...change}))return false;return true}
 async function categoryAction(act,c,sure){
- if(act==='catToggle')await updateCategory(c,{coff:!catOff(c)});
+ if(act==='catToggle'&&await menuSure(`Mark category ${c} ${catOff(c)?'Available':'Unavailable'}?`))await updateCategory(c,{coff:!catOff(c)});
  if(act==='catEdit'){renaming=c;renameText=c;draw();$('catName').focus()}
  if(act==='catCancel'){renaming=null;draw()}
  if(act==='catSave'){
   const n=renameText.trim();
   if(!n)return say('Enter a category name.');
   if(categories().some(x=>x!==c&&x.toLowerCase()===n.toLowerCase()))return say('Another category already has that name.');
+  if(n!==c&&!await menuSure(`Rename category ${c} to ${n}?`))return;
   renaming=null;
   if(n===c)return draw();
   await updateCategory(c,{c:n})
  }
  if(act==='catDel'){
   const dishes=menu.filter(m=>cat(m)===c);
-  if(sure(`Delete ${dishes.length}?`))for(const m of dishes)if(!await remove('menu',m.id))break
+  if(await menuSure(`Delete category ${c} and its ${dishes.length} dishes?`))for(const m of dishes)if(!await remove('menu',m.id))break
  }
 }
 function drawCats(pick=$('cat').value){
@@ -275,7 +279,7 @@ function drawPick(){
  };
  $('pick').innerHTML=found.length?list(found,cell,catHead,m=>inCart(m).length?' sel':'',c=>all||opened.pick.has(c)):menu.length?'<small>No matching dish.</small>':'<small>No dishes yet. Add them under Menu.</small>';
 }
-const drawer=cartBar({onOpen:()=>placeLabel(),unpricedText:'Price not set'});
+const drawer=cartBar({onOpen:()=>{drawerCook.value=$('cook').value;placeLabel()},unpricedText:'Price not set'});
 customBar({after:$('pick').previousElementSibling,onAdd:(n,q)=>{cart[crypto.randomUUID()]={n,p:0,q,custom:true};drawCart()}});
 // The same cooking note as on the form, placed above the Subtotal.
 const drawerCook=$('cook').cloneNode();drawerCook.id='drawerCook';drawerCook.setAttribute('aria-label','Cooking Note / Instructions');
@@ -293,6 +297,8 @@ placeBtn.onclick=()=>{
  $(id).focus({preventScroll:true});$(id).scrollIntoView({behavior:'smooth',block:'center'})
 };
 function drawBar(){
+ // The note and button live in the cart sheet; the form keeps them only to save an edit that has an empty cart.
+ $('place').hidden=$('cook').parentElement.hidden=!(editId||table)||Object.keys(cart).length>0;
  drawer.update(Object.entries(cart).map(([k,c])=>{
   const m=menu.find(x=>label(x)===c.n&&x.p===c.p);
   return {name:m?`${m.n} (${cat(m)})`:c.n,price:c.p,qty:c.q,minus:`data-act="less" data-id="${esc(k)}"`,plus:`data-act="more" data-id="${esc(k)}"`}
@@ -764,7 +770,16 @@ document.addEventListener('click',e=>{
  e.preventDefault();e.stopPropagation();
  ask(()=>{if(b.id!=='cancelEdit')discard();bypass=true;b.click();bypass=false});
 },true);
+const sureBox=document.createElement('dialog');sureBox.id='menuSure';
+sureBox.innerHTML='<h2>Are you sure?</h2><p></p><form method="dialog" class="row"><button class="go" value="y">Confirm</button><button value="">Cancel</button></form>';
+document.body.append(sureBox);
+function menuSure(text){
+ if(sureBox.open)return Promise.resolve(false);
+ sureBox.querySelector('p').textContent=text;sureBox.returnValue='';sureBox.showModal();
+ return new Promise(done=>sureBox.addEventListener('close',()=>done(sureBox.returnValue==='y'),{once:true}))
+}
 window.editGuard=()=>{
+ if(sureBox.open){sureBox.close('');return true}
  if(asker.open){asker.close();return true}
  if(!isEditing())return false;
  ask(()=>{const order=editId||table,to=table?'dine':'orders';discard();if(order)show(to)});
@@ -796,9 +811,9 @@ document.addEventListener('click',async e=>{
  if(act==='more'){cart[id].q++;drawCart()}
  if(act==='less'){if(--cart[id].q<1)delete cart[id];drawCart()}
  if(act==='pickPhone')usePhone(id);
- if(act==='toggle'){if(!m.on&&!(m.p>0))say('Set a price with Edit before marking this in stock.');else put('menu',{...m,on:!m.on})}
+ if(act==='toggle'){if(!m.on&&!(m.p>0))say('Set a price with Edit before marking this in stock.');else if(await menuSure(`Mark ${m.n} ${m.on?'Unavailable':'Available'}?`))await put('menu',{...(menu.find(x=>x.id===id)||m),on:!m.on})}
  if(act==='edit'){editing=m;$('dish').value=m.n;$('price').value=m.p||'';drawCats(cat(m));$('newCat').value='';$('formTitle').textContent='Edit dish';scrollTo(0,0);$('dish').focus()}
- if(act==='del'&&sure())remove('menu',id);
+ if(act==='del'&&m&&await menuSure(`Delete ${m.n}?`))remove('menu',id);
  if(act==='editOrder'&&o)editOrder(o);
  if(act==='delOrder'&&sure()&&await remove('orders',id)){cloud?.dropStatus(o);held=held.filter(h=>h.editId!==id);if(editId===id)finish();else load(snapshot())}
 });
@@ -810,6 +825,7 @@ $('save').onclick=async()=>{
  if(!c)return say('Choose a category or name a new one.');
  c=categories().find(x=>x.toLowerCase()===c.toLowerCase())||c;
  const old=editing;
+ if(old&&!await menuSure(`Save changes? ${old.n} ₹${old.p||0} → ${n} ₹${p} (${c})`))return;
  // A new or moved dish goes to the end of its category.
  let o=old&&cat(old)===c?old.o:undefined;
  if(o===undefined){const all=inOrder(),last=all.filter(m=>cat(m)===c).at(-1);if(last){const next=all[all.indexOf(last)+1];o=next?.o!==undefined?(last.o+next.o)/2:(last.o||0)+1000}else o=Math.max(0,...all.map(m=>m.o||0))+1000}
@@ -1004,9 +1020,14 @@ let shopConfig={};
 const editingField=id=>!$(id).disabled;
 // A field being edited keeps what is typed until Confirm or Cancel.
 const showConfig=c=>{shopConfig=c;if(!editingField('shopPhone'))$('shopPhone').value=c.phone||'';fillSun();if(!editingField('scriptUrl'))$('scriptUrl').value=c.scriptUrl||'';$('sunSpecial').checked=!!c.sundaySpecial;$('sunAll').checked=!!c.sundayAll;$('hoursOn').checked=!!c.hoursOn;$('openTime').value=c.openTime||'';$('closeTime').value=c.closeTime||'';$('paused').checked=!!c.paused;pay.show(c);for(const k of ['open','close']){const v=c[k+'Time'];$(k+'AP').textContent=v?`(${v.slice(0,2)%12||12}:${v.slice(3)} ${v.slice(0,2)<12?'AM':'PM'})`:''}badges()};
-const fillSun=()=>{const v=shopConfig.sundayPlace||'',names=activeHostels();$('sunPlace').replaceChildren(new Option('None',''),...names.map(n=>new Option(n,n)));$('sunPlace').value=names.includes(v)?v:'';$('sunNote').textContent=v&&!names.includes(v)?`Saved place "${v}" is not an active hostel. It stays in effect until you pick another.`:''};
+const sunList=c=>(c.sundayPlaces||(c.sundayPlace?[c.sundayPlace]:[])).filter(Boolean);
+// sundayPlace (first choice) is still written for customer pages that only read one.
+const saveSun=list=>saveShop({sundayPlaces:list,sundayPlace:list[0]||''});
+const fillSun=()=>{const on=sunList(shopConfig),names=activeHostels(),all=[...names,...on.filter(n=>!names.includes(n))];
+ $('sunPlaces').replaceChildren($('sunPlaces').querySelector('legend'),...all.map(n=>{const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.value=n;i.checked=on.includes(n);i.onchange=()=>saveSun([...$('sunPlaces').querySelectorAll('input:checked')].map(x=>x.value));l.append(i,names.includes(n)?n:n+' (inactive)');return l}));
+ $('sunOpen').value=shopConfig.sundayOpen||'';$('sunClose').value=shopConfig.sundayClose||''};
 addEventListener('hostels',fillSun);
-addEventListener('hostels-off',e=>{if(e.detail.includes(shopConfig.sundayPlace))saveShop({sundayPlace:''})});
+addEventListener('hostels-off',e=>{const on=sunList(shopConfig),left=on.filter(n=>!e.detail.includes(n));if(left.length<on.length)saveSun(left)});
 const t12=v=>`${v.slice(0,2)%12||12}:${v.slice(3)} ${v.slice(0,2)<12?'AM':'PM'}`;
 function badges(){
  const c=shopConfig,p=savedPrinter(),get=k=>{try{return localStorage.getItem(k)}catch{return null}},last=get('lastExport');
@@ -1129,13 +1150,14 @@ $('login').onclick=async()=>{
  $('login').disabled=false
 };
 $('logout').onclick=()=>cloud.signOut();
+for(const id of['email','password'])$(id).addEventListener('pointerdown',()=>$(id).focus({preventScroll:true}));
 function saveShop(patch){
  if(!cloud)return say('Online ordering has not loaded. Reopen the app.');
  const config={...shopConfig,...patch};
  cloud.saveConfig(config);showConfig(config);
- say(config.hoursOn&&(!config.openTime||!config.closeTime)?'Set both opening and closing times, or hours are not applied.':config.sundaySpecial&&!config.sundayPlace?'Pick a Sunday Special Order Place, or Sunday stays closed.':'Online order settings saved.')
+ say(config.hoursOn&&(!config.openTime||!config.closeTime)?'Set both opening and closing times, or hours are not applied.':config.sundaySpecial&&!sunList(config).length?'Tick at least one Sunday place, or Sunday stays closed.':!config.sundayOpen!==!config.sundayClose?'Set both Sunday opening and closing times.':'Online order settings saved.')
 }
-for(const[id,key]of[['hoursOn','hoursOn'],['sunSpecial','sundaySpecial'],['sunAll','sundayAll'],['paused','paused'],['openTime','openTime'],['closeTime','closeTime'],['sunPlace','sundayPlace']])
+for(const[id,key]of[['hoursOn','hoursOn'],['sunSpecial','sundaySpecial'],['sunAll','sundayAll'],['paused','paused'],['openTime','openTime'],['closeTime','closeTime'],['sunOpen','sundayOpen'],['sunClose','sundayClose']])
  $(id).onchange=()=>saveShop({[key]:$(id).type==='checkbox'?$(id).checked:$(id).value});
 function lock(id,locked){
  $(id).disabled=locked;

@@ -31,10 +31,6 @@ const show = rows => {
 };
 // The auto-print switches are added after this file loads.
 setTimeout(() => {
-  const shop = el('label', 'Print Shop Name on Customer Bill<input type="checkbox" role="switch">', box); shop.className = 'switch';
-  const shopBox = shop.querySelector('input');
-  shopBox.checked = load('rcptShow', {}).billShop !== false;
-  shopBox.onchange = () => save('rcptShow', { ...load('rcptShow', {}), billShop: shopBox.checked });
   const sec = el('details', '<summary>Receipt Logo &amp; Header</summary>', box); sec.className = 'nest';
   const pick = el('label', 'Upload Logo<input type="file" accept="image/*">', sec).querySelector('input');
   const thumb = el('img', '', sec); thumb.id = 'logoThumb';
@@ -72,7 +68,7 @@ setTimeout(() => {
     reset();
   }
   el('hr', '', sec); el('h3', 'Bill Visibility', sec);
-  for (const [key, text] of [['logo', 'Print Logo'], ['contact', 'Show Address &amp; Contact'], ['customer', 'Show Customer Details (Delivery)'], ['payment', 'Show Payment Method &amp; Status'], ['token', 'Show Token Number']]) {
+  for (const [key, text] of [['logo', 'Print Logo'], ['billShop', 'Show Shop Name'], ['contact', 'Show Address &amp; Contact'], ['customer', 'Show Customer Details (Delivery)'], ['payment', 'Show Payment Method &amp; Status'], ['token', 'Show Token Number']]) {
     const row = el('label', `${text}<input type="checkbox" role="switch">`, sec); row.className = 'switch';
     const input = row.querySelector('input');
     input.checked = load('rcptShow', {})[key] !== false;

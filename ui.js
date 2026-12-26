@@ -98,6 +98,8 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
   const toggle = tap('wide', 'Search / Date ▾', () => { search.hidden = !search.hidden; mark() });
   const mark = () => toggle.textContent = `Search / Date ${search.hidden ? '▾' : '▴'}${$('date').value || $('q').value ? ' • filter on' : ''}`;
   search.before(toggle);
+  const card = document.createElement('div'); card.className = 'box'; card.style.cssText = 'padding:8px;margin-bottom:8px';
+  toggle.before(card); card.append(pills); pills.style.margin = '0';
 
   function drawOnline() {
     const all = orders(), date = $('date').value, q = $('q').value.replace(/\D/g, '');
