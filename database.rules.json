@@ -19,6 +19,27 @@
       ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
       ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"
     },
+    "order_status": {
+      "$orderId": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
+        ".validate": "newData.hasChildren(['status','total','deliveryMode','updatedAt'])",
+        "status": { ".validate": "newData.isString() && newData.val().matches(/^(received|preparing|ready|delivered|cancelled)$/)" },
+        "items": {
+          "$i": {
+            ".validate": "newData.hasChildren(['n','p','q'])",
+            "n": { ".validate": "newData.isString()" },
+            "p": { ".validate": "newData.isNumber()" },
+            "q": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "total": { ".validate": "newData.isNumber()" },
+        "deliveryMode": { ".validate": "newData.isString() && newData.val().matches(/^(delivery|hostel|takeaway|dine-in)$/)" },
+        "updatedAt": { ".validate": "newData.val() <= now" },
+        "$other": { ".validate": false }
+      }
+    },
     "order_alerts": {
       ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
       "$orderId": {

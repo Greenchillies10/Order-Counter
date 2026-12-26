@@ -173,6 +173,8 @@ async function setPrice(o,b){
 const STAT=['New Order','Preparing','Out for Delivery','Delivered','Cancelled'], PAY=['Cash','UPI'];
 // Orders saved as Out for Delivery count as New Order.
 const statusOf=o=>STAT.includes(o.status)?o.status:'New Order';
+// Online list order: new, then in progress, then finished.
+const rank=o=>({'New Order':0,Delivered:2,Cancelled:3})[statusOf(o)]??1;
 let monthly=false,menu=[],orders=[],cart={},editing=null,editId=null,table=null,tseat='',seatLocked=false,tpersons='1',tjoins=[],joinsTouched=false,editSeen='',seatPicked=false,held=[],filter='',auto={name:'',addr:''},db=null,cloud=null;
 const cat=m=>m.c||'Other';
 const say=t=>$('msg').textContent=t||'';
@@ -319,7 +321,7 @@ function draw(){
 
  const q=$('q').value.replace(/\D/g,''),d=$('date').value,fl=filter;
  document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('on',b.dataset.filter===filter));
- const rows=orders.filter(o=>o.orderType!=='dine-in'&&o.phone.replace(/\D/g,'').includes(q)&&(!d||dayOf(o.ts)===d)&&(!fl||(fl==='pending'?o.paid==='Pending'&&statusOf(o)!=='Cancelled':statusOf(o)===fl))).sort((a,b)=>b.ts-a.ts);
+ const rows=orders.filter(o=>o.orderType!=='dine-in'&&o.phone.replace(/\D/g,'').includes(q)&&(!d||dayOf(o.ts)===d)&&(!fl||(fl==='pending'?o.paid==='Pending'&&statusOf(o)!=='Cancelled':statusOf(o)===fl))).sort((a,b)=>rank(a)-rank(b)||b.ts-a.ts);
  $('list').innerHTML=rows.map(o=>`<div class="box ticket ${statusOf(o).split(' ')[0]}">
  <div class="head"><h2><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></h2>${ic('delOrder',o.id,'del','Delete order')}</div><small>${new Date(o.ts).toLocaleString('en-IN')}${o.online?' · Online order':''}</small>${o.note?`<div class="danger">${esc(o.note)}</div>`:''}<div><b>${esc(o.addr)}</b></div>${o.name?`<small>${esc(o.name)}</small>`:''}
  ${o.items.filter(i=>o.status==='Cancelled'||!(needsPrice(i)||(i.custom&&o.paid!=='Paid'))).map(i=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${amount(i)} ${oosBtn(o,i)}</span></div>`).join('')}
@@ -775,7 +777,7 @@ document.addEventListener('click',async e=>{
  if(act==='edit'){editing=m;$('dish').value=m.n;$('price').value=m.p||'';drawCats(cat(m));$('newCat').value='';$('formTitle').textContent='Edit dish';scrollTo(0,0);$('dish').focus()}
  if(act==='del'&&sure())remove('menu',id);
  if(act==='editOrder'&&o)editOrder(o);
- if(act==='delOrder'&&sure()&&await remove('orders',id)){held=held.filter(h=>h.editId!==id);if(editId===id)finish();else load(snapshot())}
+ if(act==='delOrder'&&sure()&&await remove('orders',id)){cloud?.dropStatus(o);held=held.filter(h=>h.editId!==id);if(editId===id)finish();else load(snapshot())}
 });
 $('cat').onchange=()=>{$('newCat').hidden=$('cat').value!=='+';if($('cat').value==='+')$('newCat').focus()};
 $('save').onclick=async()=>{
@@ -1098,7 +1100,12 @@ $('settings').addEventListener('change',badges);
 document.querySelectorAll('.acc').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)document.querySelectorAll('.acc').forEach(x=>{if(x!==d)x.open=false})}));
 document.querySelectorAll('.acc').forEach(d=>d.addEventListener('toggle',badges));
 
-document.addEventListener('change',e=>{const{k,id}=e.target.dataset,o=orders.find(o=>o.id===id);if(!k||!o)return;if(k==='paid'&&e.target.value==='Paid'&&hasUnpriced(o)){say(PRICE_FIRST);return draw()}put('orders',{...o,[k]:e.target.value})});
+document.addEventListener('change',e=>{const{k,id}=e.target.dataset,o=orders.find(o=>o.id===id);if(!k||!o)return;if(k==='paid'&&e.target.value==='Paid'&&hasUnpriced(o)){say(PRICE_FIRST);return draw()}const next={...o,[k]:e.target.value};if(k==='paid')delete next.paidAmount;put('orders',next)});
+// The balance left by a swap has been collected or refunded.
+document.addEventListener('click',e=>{
+ const id=e.target.closest('[data-settle]')?.dataset.settle,o=id&&orders.find(o=>o.id===id);if(!o)return;
+ const{paidAmount,...rest}=o;put('orders',rest)
+});
 document.addEventListener('click',e=>{
  const h=e.target.closest('[data-head]'),x=e.target.closest('[data-clear]');
  if(x){$(x.dataset.clear).value='';draw()}

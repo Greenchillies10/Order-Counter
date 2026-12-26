@@ -49,8 +49,22 @@ details.more>div{position:absolute;right:0;z-index:3;background:var(--card);bord
 #sheet .box{border:0;margin:0;padding:6px}
 nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!important;margin:0!important}main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}#sheet{z-index:50!important}#call{z-index:41}#sheet>div{padding-top:0!important}#discard{width:min(92vw,400px);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px}#discard::backdrop{background:#0008}#sheet .wide{width:100%;margin-inline:0}#sheet .pay{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}#sheet .pay>button{width:100%;margin:0;min-width:0}#sheet .stick{position:sticky;top:0;z-index:10;background:var(--card);padding:8px 0 6px;border-bottom:1px solid var(--line)}
 #orders .ticket{padding:14px;border-radius:14px;margin-bottom:10px;box-shadow:0 1px 5px #00000012}.ticket .place{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}.ticket .act{margin:10px 0}.ticket .act.contact{display:grid;grid-template-columns:1fr 1fr}
+#orders .ticket.isnew{border:2px solid var(--gold);border-top-width:6px;background:color-mix(in srgb,var(--gold) 10%,var(--card))}
+#orders .ticket.shut{padding:0 10px}.ticket.shut>:not(.fold){display:none!important}
+.fold{display:grid;gap:2px;width:100%;text-align:left;border:0;background:none;padding:8px 0;font-weight:400}.fold>span{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 8px}.fold b{min-width:0;overflow-wrap:anywhere}
+.fold .tag,.fold .state{border:1px solid var(--line);border-radius:20px;padding:0 8px;font-size:.75rem;font-weight:700}.fold .state{background:var(--leaf);color:var(--on)}.fold .state.s0{background:#ffe08a;color:#17261c}.fold .state.s1{background:#2f6fb3;color:#fff}.fold .state.s3{background:#b3372b;color:#fff}
 #orders .ticket.flash{border:3px solid #22a55a;animation:flash 1s ease-in-out 4}@keyframes flash{0%,100%{box-shadow:0 0 0 0 #22a55a00}50%{box-shadow:0 0 0 7px #22a55a80}}`));
   let flashId = null;
+  // New orders are always open. Of all the others, only the one last tapped is.
+  let openCard = null;
+  const lastState = new Map();
+  const fold = () => {
+    for (const card of $('list').querySelectorAll('.ticket[data-id]')) {
+      const shut = card.dataset.state !== 'New Order' && card.dataset.id !== openCard;
+      card.classList.toggle('shut', shut);
+      card.querySelector('.fold').setAttribute('aria-expanded', !shut);
+    }
+  };
 
   const icons = { new: 'M12 5v14M5 12h14', orders: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', dine: 'M3 9h18M5 9l-2 11M19 9l2 11M12 9v11', menu: 'M4 6h16M4 12h16M4 18h16', reports: 'M5 20V10M12 20V4M19 20v-7', settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6' };
   const names = { new: 'New', orders: 'Online', dine: 'Dine-In', menu: 'Menu', reports: 'Reports', settings: 'Settings' };
@@ -79,7 +93,13 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
       if (!o) continue;
       const status = card.querySelector('[data-k=status]'), method = card.querySelector('[data-k=method]'), paid = card.querySelector('[data-k=paid]');
       const phone = String(o.phone).replace(/\D/g, '').slice(-10), state = statusOf(o);
-      const top = el('div', 'top', `<div><b>${esc(o.name || 'Customer')}</b> · ${esc(o.phone)}<small>${[new Date(o.ts).toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/[ap]m/, x => x.toUpperCase()), window.invoiceNo?.(o.id, o.ts)].filter(Boolean).join(' · ')}</small><div class="place"><b>${esc(o.addr)}</b>${state === 'New Order' || state === 'Preparing' ? ' ' + timer(o.ts) : ''}</div>${o.note ? `<div class="danger">${esc(o.note)}</div>` : ''}</div>`);
+      // Accepting or delivering an order closes its card, from this phone or the other one.
+      const was = lastState.get(o.id);
+      if (was && was !== state && openCard === o.id && (was === 'New Order' || state === 'Delivered')) openCard = null;
+      lastState.set(o.id, state);
+      card.dataset.id = o.id; card.dataset.state = state;
+      card.classList.toggle('isnew', state === 'New Order');
+      const top = el('div', 'top', `<div><small>${[new Date(o.ts).toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/[ap]m/, x => x.toUpperCase()), window.invoiceNo?.(o.id, o.ts)].filter(Boolean).join(' · ')}</small><div class="place"><b>${esc(o.addr)}</b>${state === 'New Order' || state === 'Preparing' ? ' ' + timer(o.ts) : ''}</div>${o.note ? `<div class="danger">${esc(o.note)}</div>` : ''}</div>`);
       const more = el('details', 'more', '<summary aria-label="More actions">⋮</summary><div></div>');
       if (state !== 'Cancelled') more.lastChild.append(tap('', 'Cancel order', b => b.dataset.sure ? set(status, 'Cancelled') : (b.dataset.sure = 1, b.textContent = 'Tap again to cancel')));
       if (state !== 'New Order' && state !== 'Cancelled') more.lastChild.append(tap('', 'Move back to New', () => set(status, 'New Order')));
@@ -94,13 +114,23 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
         contact.insertAdjacentHTML('beforeend', `<a class="call" href="${esc(o.gps)}" target="_blank" rel="noopener">🗺️ Map</a><a class="call" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">📤 Share Location</a>`);
       }
       const norm = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' '), ten = v => String(v || '').replace(/\D/g, '').slice(-10);
-      if (norm(o.name) && phone.length === 10 && all.some(x => x.id !== o.id && x.ts < o.ts && x.status === 'Delivered' && norm(x.name) === norm(o.name) && ten(x.phone) === phone))
-        top.querySelector('b').insertAdjacentHTML('beforebegin', '<span style="color:#16a34a;font-weight:800" title="Delivered before" aria-label="Verified repeat customer">✓ </span>');
-      top.firstElementChild.insertAdjacentHTML('beforeend', `<span class="chip">${esc(orderMode(o))}</span>${shortfall(o) ? `<div class="danger">${esc(shortfall(o))}</div>` : ''}`);
+      const verified = norm(o.name) && phone.length === 10 && all.some(x => x.id !== o.id && x.ts < o.ts && x.status === 'Delivered' && norm(x.name) === norm(o.name) && ten(x.phone) === phone);
+      const mode = orderMode(o), number = window.invoiceNo?.(o.id, o.ts) || '#' + String(o.id).replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase();
+      const stateText = { 'New Order': 'New', Preparing: 'Preparing', 'Out for Delivery': 'Out for Delivery', Delivered: 'Delivered', Cancelled: 'Cancelled' }[state];
+      const tone = { 'New Order': 's0', Preparing: 's1', Cancelled: 's3' }[state] || '';
+      const head = tap('fold', `<span><b>${esc(number)}</b><span class="tag">${esc(mode.split(':')[0])}</span><span class="state ${tone}">${stateText}</span></span><span><b>${verified ? '<span style="color:#16a34a;font-weight:800" title="Delivered before" aria-label="Verified repeat customer">✓ </span>' : ''}${esc(o.name || 'Customer')}</b><b>${rs(o.total)}</b></span><span>${esc(o.phone)}</span>`, () => {
+        const from = card.getBoundingClientRect().top;
+        openCard = openCard === o.id ? null : o.id;
+        fold();
+        // Keeps the tapped card in place when one above it closes.
+        scrollBy({ top: card.getBoundingClientRect().top - from, behavior: 'instant' });
+      });
+      // The hostel's name is only in the full chip.
+      top.firstElementChild.insertAdjacentHTML('beforeend', `${mode.startsWith('HOSTEL') ? `<span class="chip">${esc(mode)}</span>` : ''}${shortfall(o) ? `<div class="danger">${esc(shortfall(o))}</div>` : ''}`);
       for (const old of [card.querySelector('.head'), card.querySelector('.head+small')]) old?.remove();
       // The old name, address and note lines are replaced by the header above.
       for (const old of [...card.children]) { if (old.matches('.line,.mark')) break; old.remove() }
-      card.prepend(top, contact);
+      card.prepend(head, top, contact);
       const row = el('div', 'act');
       for (const [act, text] of [['printKot', 'KOT'], ['printBill', 'Bill'], ['editOrder', '+ Edit Dishes']]) {
         const b = card.querySelector(`[data-act=${act}]`); b.textContent = text; b.className = ''; row.append(b);
@@ -123,9 +153,13 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
       card.append(row, pay);
       const proof = [o.upiVerified && o.paid === 'Paid' && '<span class="chip done">✓ Verified via UPI Alert</span>', o.upiDup && o.paid !== 'Paid' && '<span class="chip due">Check GPay — Duplicate Match</span>', o.upiRef && `<small>UPI ref ${esc(o.upiRef)}</small>`].filter(Boolean);
       if (proof.length) card.append(el('div', 'pay', proof.join('')));
+      // A swap after payment leaves money to collect or give back.
+      const due = o.paid === 'Paid' && o.paidAmount != null ? o.total - o.paidAmount : 0;
+      if (due) card.append(el('div', 'pay', `<b class="danger">Paid ${rs(o.paidAmount)} (${esc(o.method)}). ${due > 0 ? 'Collect' : 'Refund'} ${rs(Math.abs(due))}</b><button type="button" data-settle="${esc(o.id)}">Settled</button>`));
       card.append(go);
       card.classList.toggle('flash', o.id === flashId);
     }
+    fold();
   }
 
   // Dine-In: a two-column grid, with each bill opening in a bottom sheet.
@@ -219,7 +253,8 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
     pills.querySelector('[data-filter=""]').click();
     const card = () => [...$('list').querySelectorAll('[data-act=delOrder]')].find(b => b.dataset.id === o.id)?.closest('.ticket');
     if (!card()) return false;
-    flashId = o.id;
+    flashId = openCard = o.id;
+    fold();
     setTimeout(() => {
       card()?.classList.add('flash');
       card()?.scrollIntoView({ behavior: 'smooth', block: 'center' });

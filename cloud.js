@@ -4,6 +4,7 @@ import { autoPrint, hasOrder } from './autoprint.js';
 import { joinedOf, takenBy } from './seats.js';
 import { DEFAULTS, load, adoptNumber, offlineNumber, deviceTag, today } from './receipt.js';
 import { mergeOrder, stable, allLines } from './sync.js';
+import { orderMode } from './delivery.js';
 
 const native = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.CounterNative : null;
 // In the app, new orders wait while it is off screen: the background service handles them then.
@@ -309,26 +310,57 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, onShared, onN
     });
   }
 
-  // Customers see only one word per order. No names, phones, items or prices go here.
-  const sentStage = new Map();
+  // Public mirror for customer tracking: stage, dishes, total and mode. Never names, phones, addresses or notes.
+  const SENT = 'statusSent', acked = load(SENT, {}), sentStatus = new Map(Object.entries(acked));
+  const lines = list => (list || []).map(i => ({ n: String(i.n), p: Number(i.p) || 0, q: Number(i.q) || 0 }));
+  const modeOf = o => o.orderType === 'dine-in' ? 'dine-in' : orderMode(o).split(':')[0].toLowerCase();
+  const body = (status, items, total, deliveryMode) => ({ status, items, total: Number(total) || 0, deliveryMode });
+
+  // One entry per customer order key: an online order, or each customer batch on a table bill.
+  function mirrors(o, all) {
+    const cancelled = o.status === 'Cancelled';
+    if (o.orderType !== 'dine-in') {
+      const stage = { Preparing: 'preparing', 'Out for Delivery': 'ready', Delivered: 'delivered', Cancelled: 'cancelled' }[o.status] || 'received';
+      return o.online ? [[o.id, body(stage, lines(allLines(o)), o.total, modeOf(o))]] : [];
+    }
+    const split = all.some(x => x.splitOf === o.id);
+    return (o.keys || []).map(id => {
+      const batch = (o.extras || []).find(x => x.key === id);
+      let items = lines(batch ? batch.items : id === o.id ? o.items : []), total = items.reduce((t, i) => t + i.p * i.q, 0);
+      // Split Bill moves paid dishes off this bill. The customer still sees everything they ordered.
+      const before = split && sentStatus.get(keyOf(id));
+      if (before) ({ items = [], total } = JSON.parse(before));
+      const kitchen = batch?.kitchen || o.kitchen;
+      const stage = cancelled || (!items.length && !split) ? 'cancelled' : o.closedAt ? 'delivered' : kitchen === 'Served' ? 'ready' : 'preparing';
+      return [id, body(stage, items, total, 'dine-in')];
+    });
+  }
+  function writeStatus(id, value) {
+    const key = keyOf(id), json = JSON.stringify(value);
+    if (sentStatus.get(key) === json) return;
+    sentStatus.set(key, json);
+    api.set(api.ref(database, 'order_status/' + key), { ...value, updatedAt: api.serverTimestamp() }).then(() => {
+      acked[key] = json;
+      for (const old of Object.keys(acked).slice(0, -300)) delete acked[old];
+      try { localStorage.setItem(SENT, JSON.stringify(acked)) } catch {}
+    }, () => {
+      status('Customer order tracking was not updated. Publish the new database rules.', user);
+      setTimeout(() => sentStatus.delete(key), 30000);
+    });
+  }
   function syncStatus() {
-    if (!user) return;
-    const recent = Date.now() - 2 * 864e5, stages = {};
-    for (const o of load('orders', [])) {
-      if (o.status === 'Cancelled' || Math.max(o.ts || 0, o.closedAt || 0) < recent) continue;
-      if (o.orderType === 'dine-in') for (const key of o.keys || []) {
-        const kitchen = (o.extras || []).find(x => x.key === key)?.kitchen || o.kitchen;
-        stages[key] = o.closedAt ? 'delivered' : kitchen === 'Served' ? 'ready' : 'preparing';
-      } else if (o.online) stages[o.id] = o.status === 'Delivered' ? 'delivered' : o.status === 'Preparing' ? 'preparing' : o.status === 'Out for Delivery' ? 'ready' : 'received';
+    // Waits for the other phone's orders, so an old stage cannot replace a newer one.
+    if (!user || !ready) return;
+    const all = load('orders', []), recent = Date.now() - 2 * 864e5;
+    for (const o of all) {
+      if (Math.max(o.ts || 0, o.closedAt || 0) < recent) continue;
+      for (const [id, value] of mirrors(o, all)) writeStatus(id, value);
     }
-    for (const [id, stage] of Object.entries(stages)) {
-      if (sentStage.get(id) === stage) continue;
-      sentStage.set(id, stage);
-      api.set(api.ref(database, 'order_status/' + keyOf(id)), stage).catch(() => {
-        status('Customer order tracking was not updated. Check the order_status database rule.', user);
-        setTimeout(() => sentStage.delete(id), 30000);
-      });
-    }
+  }
+  // A deleted order must not stay "preparing" on the customer's page.
+  function dropStatus(o) {
+    if (!user || !o) return;
+    for (const id of o.orderType === 'dine-in' ? o.keys || [] : o.online ? [o.id] : []) writeStatus(id, body('cancelled', [], 0, modeOf(o)));
   }
 
   // Settings changed on this phone wait until the server confirms them. Otherwise the online copy wins.
@@ -384,6 +416,8 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, onShared, onN
     // Remove from the queue only after the order is safely saved on this phone.
     if (await onOrder(snap.key, value)) {
       pushShared();
+      // Mirrored before the queue entry goes, so the customer always has something to read.
+      syncStatus();
       const saved = JSON.parse(localStorage.getItem('orders') || '[]').find(o => o.id === snap.key || o.keys?.includes(snap.key));
       if (saved) await reserve(saved.id);
       if (!known) autoPrint(snap.key, value, !printKot);
@@ -433,7 +467,6 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, onShared, onN
         user = u;
         changed();
         sentTables = sentNative = null;
-        sentStage.clear();
         sentToken = '';
         try { u ? localStorage.setItem('cloudNumbers', 'on') : localStorage.removeItem('cloudNumbers') } catch {}
         stopListening?.(); stopListening = null;
@@ -460,7 +493,8 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, onShared, onN
     start,
     reserve,
     // Called after every change to the orders on this phone.
-    ordersChanged: () => setTimeout(() => { pushShared(); syncTables() }, 50),
+    ordersChanged: () => setTimeout(() => { pushShared(); syncTables(); syncStatus() }, 50),
+    dropStatus,
     save: m => queue(m.id, publicDish(m)),
     remove: id => queue(id, null),
     publishAll,
