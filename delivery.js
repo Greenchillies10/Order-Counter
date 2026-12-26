@@ -22,8 +22,9 @@ const BEYOND = 99999;
 const list = () => Object.values(read().hostels || []).map(h => typeof h === 'string' ? { name: h } : h);
 export const activeHostels = () => list().filter(h => h.name && h.enabled !== false).map(h => h.name);
 
-$('locSlot').innerHTML = `<hr><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>Shop Location</b><span><span class="badge" id="dLocState"></span> <a id="dLocLink" target="_blank" rel="noopener">View on Map</a></span></div>
-<div class="row"><button type="button" id="dHere">Use Current Location</button><button type="button" id="dPick">Pick on Map</button></div>`;
+$('locSlot').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Shop Location</b><span class="badge" id="dLocState" style="white-space:nowrap"></span></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button type="button" id="dHere">Use Current Location</button><button type="button" id="dPick">Pick on Map</button></div>
+<a id="dLocLink" target="_blank" rel="noopener">View on Map</a>`;
 const box = document.createElement('div');
 box.innerHTML = `<details class="nest sub"><summary><span>Distance-based minimum order</span><span class="badge" id="bMin"></span></summary>
 <label class="switch">Enable Distance-Based Minimum Order<input id="dMinOn" type="checkbox" role="switch"></label>
@@ -94,7 +95,7 @@ function paintLists(c, set) {
   $('dMinOn').checked = c.minOrderEnabled === true; paintMin();
   if (!editing) { showHostels(); lockHostels(true) }
   $('bHostels').textContent = `${activeHostels().length} active`;
-  $('dLocState').textContent = set ? '✅ Shop Location Set' : '⚠️ Not Set';
+  $('dLocState').textContent = set ? '✅ Set' : '⚠️ Not Set';
   $('dLocLink').hidden = !set;
   if (set) $('dLocLink').href = `https://www.google.com/maps?q=${c.lat},${c.lng}`;
   dispatchEvent(new Event('hostels'));
