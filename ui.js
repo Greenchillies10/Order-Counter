@@ -1,3 +1,4 @@
+import { orderMode, shortfall, isTakeaway } from './delivery.js';
 // Phone layout for the tab bar, Online Orders and Dine-In. It rearranges the buttons the app already draws.
 import { TABLES, joinedOf, billName, takenBy, freeSeats } from './seats.js';
 import { hasUnpriced } from './price.js';
@@ -8,7 +9,7 @@ const orders = () => { try { return JSON.parse(localStorage.getItem('orders')) |
 const el = (tag, cls, html = '') => Object.assign(document.createElement(tag), { className: cls, innerHTML: html });
 const set = (select, value) => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })) };
 const tap = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = e => run(b, e); return b };
-const statusOf = o => ['Preparing', 'Delivered', 'Cancelled'].includes(o.status) ? o.status : 'New Order';
+const statusOf = o => ['Preparing', 'Out for Delivery', 'Delivered', 'Cancelled'].includes(o.status) ? o.status : 'New Order';
 
 // Minutes since the order, amber from 20 and red from 35.
 const age = ts => {
@@ -47,7 +48,7 @@ details.more>div{position:absolute;right:0;z-index:3;background:var(--card);bord
 #sheet>div{background:var(--card);width:100%;max-width:600px;margin:auto auto 0;max-height:88%;overflow:auto;border-radius:14px 14px 0 0;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
 #sheet .box{border:0;margin:0;padding:6px}
 nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!important;margin:0!important}main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}#sheet{z-index:50!important}#call{z-index:41}#sheet>div{padding-top:0!important}#discard{width:min(92vw,400px);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px}#discard::backdrop{background:#0008}#sheet .wide{width:100%;margin-inline:0}#sheet .pay{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}#sheet .pay>button{width:100%;margin:0;min-width:0}#sheet .stick{position:sticky;top:0;z-index:10;background:var(--card);padding:8px 0 6px;border-bottom:1px solid var(--line)}
-#orders .ticket{padding:14px;border-radius:14px;margin-bottom:10px;box-shadow:0 1px 5px #00000012}.ticket .place{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}.ticket .act{margin:10px 0}
+#orders .ticket{padding:14px;border-radius:14px;margin-bottom:10px;box-shadow:0 1px 5px #00000012}.ticket .place{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}.ticket .act{margin:10px 0}.ticket .act.contact{display:grid;grid-template-columns:1fr 1fr}
 #orders .ticket.flash{border:3px solid #22a55a;animation:flash 1s ease-in-out 4}@keyframes flash{0%,100%{box-shadow:0 0 0 0 #22a55a00}50%{box-shadow:0 0 0 7px #22a55a80}}`));
   let flashId = null;
 
@@ -56,7 +57,7 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
   for (const b of document.querySelectorAll('nav button')) b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[b.dataset.tab]}"/></svg>${names[b.dataset.tab]}`;
 
   // Filters in one row, with date and phone search behind a toggle.
-  const pills = $('pills'), search = $('date').closest('.box'), labels = { '': 'All', 'New Order': 'New', Preparing: 'Preparing', Delivered: 'Delivered', pending: 'Pending', Cancelled: 'Cancelled' };
+  const pills = $('pills'), search = $('date').closest('.box'), labels = { '': 'All', 'New Order': 'New', Preparing: 'Preparing', 'Out for Delivery': 'Out for Delivery', Delivered: 'Delivered', pending: 'Pending', Cancelled: 'Cancelled' };
   for (const [value, text] of Object.entries(labels)) { const b = pills.querySelector(`[data-filter="${value}"]`); b.innerHTML = text + '<b></b>'; pills.append(b) }
   search.hidden = true;
   const toggle = tap('wide', 'Search / Date ▾', () => { search.hidden = !search.hidden; mark() });
@@ -81,13 +82,21 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
       const top = el('div', 'top', `<div><b>${esc(o.name || 'Customer')}</b> · ${esc(o.phone)}<small>${[new Date(o.ts).toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/[ap]m/, x => x.toUpperCase()), window.invoiceNo?.(o.id, o.ts)].filter(Boolean).join(' · ')}</small><div class="place"><b>${esc(o.addr)}</b>${state === 'New Order' || state === 'Preparing' ? ' ' + timer(o.ts) : ''}</div>${o.note ? `<div class="danger">${esc(o.note)}</div>` : ''}</div>`);
       const more = el('details', 'more', '<summary aria-label="More actions">⋮</summary><div></div>');
       if (state !== 'Cancelled') more.lastChild.append(tap('', 'Cancel order', b => b.dataset.sure ? set(status, 'Cancelled') : (b.dataset.sure = 1, b.textContent = 'Tap again to cancel')));
-      if (state === 'Delivered' || state === 'Preparing') more.lastChild.append(tap('', 'Move back to New', () => set(status, 'New Order')));
+      if (state !== 'New Order' && state !== 'Cancelled') more.lastChild.append(tap('', 'Move back to New', () => set(status, 'New Order')));
       if (o.paid === 'Paid') more.lastChild.append(tap('', 'Revert to Unpaid', () => {
         more.open = false;
         if (confirm(`Are you sure you want to mark this bill as Unpaid? This will deduct ${rs(o.total)} from today's paid revenue until settled again.`)) set(paid, 'Pending');
       }));
       del.className = 'danger'; del.innerHTML = 'Delete order'; more.lastChild.append(del); top.append(more);
-      const contact = el('div', 'act', `<a class="call" href="tel:${phone}">📞 Call</a>${o.gps ? `<a class="call" href="${esc(o.gps)}" target="_blank" rel="noopener">🗺️ Map</a>` : ''}<a class="call" href="https://wa.me/91${phone}" target="_blank" rel="noopener">💬 WhatsApp</a>`);
+      const contact = el('div', 'act contact', `<a class="call" href="tel:${phone}">📞 Call</a><a class="call" href="https://wa.me/91${phone}" target="_blank" rel="noopener">💬 WhatsApp</a>`);
+      if (o.gps) {
+        const text = `Delivery\nName: ${o.name || 'Customer'}\nPhone: ${o.phone}\nAddress: ${o.addr}\nTotal: ₹${o.total} (${o.paid === 'Paid' ? 'paid' : 'collect'})\nLocation: ${o.gps}`;
+        contact.insertAdjacentHTML('beforeend', `<a class="call" href="${esc(o.gps)}" target="_blank" rel="noopener">🗺️ Map</a><a class="call" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">📤 Share Location</a>`);
+      }
+      const norm = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' '), ten = v => String(v || '').replace(/\D/g, '').slice(-10);
+      if (norm(o.name) && phone.length === 10 && all.some(x => x.id !== o.id && x.ts < o.ts && x.status === 'Delivered' && norm(x.name) === norm(o.name) && ten(x.phone) === phone))
+        top.querySelector('b').insertAdjacentHTML('beforebegin', '<span style="color:#16a34a;font-weight:800" title="Delivered before" aria-label="Verified repeat customer">✓ </span>');
+      top.firstElementChild.insertAdjacentHTML('beforeend', `<span class="chip">${esc(orderMode(o))}</span>${shortfall(o) ? `<div class="danger">${esc(shortfall(o))}</div>` : ''}`);
       for (const old of [card.querySelector('.head'), card.querySelector('.head+small')]) old?.remove();
       // The old name, address and note lines are replaced by the header above.
       for (const old of [...card.children]) { if (old.matches('.line,.mark')) break; old.remove() }
@@ -106,7 +115,7 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
       status2.disabled = o.paid !== 'Paid' && hasUnpriced(o);
       pills2.append(status2);
       pay.append(pills2);
-      const next = { 'New Order': ['Start Preparing', 'Preparing'], Preparing: ['Mark Delivered', 'Delivered'], Cancelled: ['Reopen order', 'New Order'] }[state];
+      const next = { 'New Order': ['Start Preparing', 'Preparing'], Preparing: isTakeaway(o) ? ['Mark Delivered', 'Delivered'] : ['Out for Delivery', 'Out for Delivery'], 'Out for Delivery': ['Mark Delivered', 'Delivered'], Cancelled: ['Reopen order', 'New Order'] }[state];
       const go = tap('go wide', next ? next[0] : 'Delivered ✓', () => set(status, next[1]));
       go.disabled = !next;
       card.querySelector('.mark').remove();
@@ -114,11 +123,6 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
       card.append(row, pay);
       const proof = [o.upiVerified && o.paid === 'Paid' && '<span class="chip done">✓ Verified via UPI Alert</span>', o.upiDup && o.paid !== 'Paid' && '<span class="chip due">Check GPay — Duplicate Match</span>', o.upiRef && `<small>UPI ref ${esc(o.upiRef)}</small>`].filter(Boolean);
       if (proof.length) card.append(el('div', 'pay', proof.join('')));
-      if (state === 'Preparing' && o.online) {
-        const ready = tap('wide', o.ready ? '✓ Customer sees: Out for Delivery / Ready' : '🛵 Out for Delivery / Ready', () => {});
-        if (o.ready) ready.disabled = true; else ready.dataset.ready = o.id;
-        card.append(ready);
-      }
       card.append(go);
       card.classList.toggle('flash', o.id === flashId);
     }

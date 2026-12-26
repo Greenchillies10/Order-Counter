@@ -10,7 +10,7 @@ const enabled = (k, initial) => (get(k) ?? initial) === 'on';
 const native = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.CounterNative : null;
 
 // Two switches under Settings > Printing.
-for (const [key, initial, text] of [['autoBill', 'off', 'Auto-print Customer Bill when a new order arrives'], ['autoKot', 'off', 'Primary Printing Phone (Auto-Print on This Device)']]) {
+for (const [key, initial, text] of [['autoBill', 'off', 'Auto-print Customer Bill when a new order arrives'], ['autoKotNew', 'on', 'Auto-print KOT when a new order arrives'], ['autoKot', 'off', 'Primary Printing Phone (Auto-Print on This Device)']]) {
   const row = document.createElement('label');
   row.className = 'switch';
   row.innerHTML = `${text}<input type="checkbox" role="switch">`;
@@ -59,7 +59,8 @@ export function autoPrint(key, incoming, kotDone) {
   const persons = dine && o.persons !== 'Not set' ? o.persons : '';
   // A follow-up order joins an open table bill, so only its own dishes go to the kitchen.
   const extra = dine && o.id !== key ? o.extras?.find(x => x.ts === Number(incoming?.timestamp)) || o.extras?.at(-1) : null;
-  if (!kotDone && enabled('autoKot', 'off')) enqueue(kot({ id: o.id, extra: !!extra, customer: dine ? null : o, table: dine ? tableLine(billName(o)) : 'Delivery', persons, note: extra ? extra.cook : [o.cook, ...(dine ? [] : (o.extras || []).map(x => x.cook))].filter(Boolean).join('; '), time: extra ? extra.ts : o.ts, items: extra ? extra.items : merged(o.items) }), key);
+  const done = json('kotAuto', []);
+  if (!kotDone && enabled('autoKot', 'off') && enabled('autoKotNew', 'on') && !done.includes(key) && localStorage.setItem('kotAuto', JSON.stringify([...done, key].slice(-200))) === undefined) enqueue(kot({ id: o.id, extra: !!extra, customer: dine ? null : o, table: dine ? tableLine(billName(o)) : 'Delivery', persons, note: extra ? extra.cook : [o.cook, ...(dine ? [] : (o.extras || []).map(x => x.cook))].filter(Boolean).join('; '), time: extra ? extra.ts : o.ts, items: extra ? extra.items : merged(o.items) }), key);
   if (enabled('autoBill', 'off') && hasUnpriced(o)) document.getElementById('msg').textContent = 'Bill not auto-printed. ' + PRICE_FIRST + '.';
   else if (enabled('autoBill', 'off')) enqueue(bill({ id: o.id, time: o.ts, total: o.total, method: 'Credit', status: 'Unpaid', items: merged([...o.items, ...(o.extras || []).flatMap(x => x.items)]),
     customer: dine ? null : o, table: dine ? tableLine(billName(o)) : 'Delivery' }));

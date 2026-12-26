@@ -19,6 +19,9 @@
       ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
       ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"
     },
+    "settings": {
+      "delivery": { ".read": true, ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'" }
+    },
     "counters": {
       ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
       ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"

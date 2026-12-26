@@ -106,7 +106,7 @@ export function billRows({ id, time, items, total, method, status, customer, tab
   if (on('payment')) { mid('PAYMENT'); lr('Method:', method); lr('Status:', status) }
   rule('.');
   if (on('token')) mid(`Token: #${no.n}`, 17);
-  mid(table || 'Delivery', 17);
+  mid((customer && globalThis.orderMode?.(customer)) || table || 'Delivery', 17);
   mid(info.foot);
   return rows;
 }
@@ -120,7 +120,7 @@ export function kotRows({ id, time, items, extra, customer, persons, table, note
   if (show.kShop === true) mid(info.name, 1);
   if (extra) mid('ADDITIONAL KOT', 1);
   if (show.kToken !== false) mid(`Token: #${no.n}`, 1);
-  mid(!table || table === 'Delivery' ? 'Delivery - Online' : `${table} - Dine-in`, 1);
+  mid(!table || table === 'Delivery' ? (customer && globalThis.orderMode?.(customer)) || 'Delivery - Online' : `${table} - Dine-in`, 1);
   if (show.kNo !== false) mid(`Date: ${d.day}-${d.month}-${d.year} ${+d.hour}:${d.minute} ${d.dayPeriod.toUpperCase()}`);
   if (show.kName === true && customer?.name) mid(`Customer: ${customer.name}`);
   if (show.kPersons === true && persons) mid(`Persons: ${persons}`);

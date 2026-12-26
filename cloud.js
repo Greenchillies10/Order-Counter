@@ -271,7 +271,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, onShared, onN
     if (!native || !user || !idToken) return;
     const printer = load('printer', null), show = load('rcptShow', {});
     let auto = false, screen = false;
-    try { auto = localStorage.getItem('autoKot') === 'on'; screen = localStorage.getItem('btprint') === 'off' } catch {}
+    try { auto = localStorage.getItem('autoKot') === 'on' && localStorage.getItem('autoKotNew') !== 'off'; screen = localStorage.getItem('btprint') === 'off' } catch {}
     const settings = {
       databaseURL: firebaseConfig.databaseURL, apiKey: firebaseConfig.apiKey, ordersPath: ORDERS_PATH,
       idToken, refreshToken: user.refreshToken,
@@ -319,7 +319,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, onShared, onN
       if (o.orderType === 'dine-in') for (const key of o.keys || []) {
         const kitchen = (o.extras || []).find(x => x.key === key)?.kitchen || o.kitchen;
         stages[key] = o.closedAt ? 'delivered' : kitchen === 'Served' ? 'ready' : 'preparing';
-      } else if (o.online) stages[o.id] = o.status === 'Delivered' ? 'delivered' : o.status === 'Preparing' ? (o.ready ? 'ready' : 'preparing') : 'received';
+      } else if (o.online) stages[o.id] = o.status === 'Delivered' ? 'delivered' : o.status === 'Preparing' ? 'preparing' : o.status === 'Out for Delivery' ? 'ready' : 'received';
     }
     for (const [id, stage] of Object.entries(stages)) {
       if (sentStage.get(id) === stage) continue;

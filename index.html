@@ -80,7 +80,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 </section>
 
 <section id="orders" hidden>
- <div class="pills" id="pills" role="group" aria-label="Filter orders"><button data-filter="">All Orders</button><button data-filter="New Order">New Orders</button><button data-filter="Preparing">Preparing</button><button data-filter="Delivered">Delivered</button><button data-filter="Cancelled">Cancelled</button><button data-filter="pending">Payment Pending</button></div>
+ <div class="pills" id="pills" role="group" aria-label="Filter orders"><button data-filter="">All Orders</button><button data-filter="New Order">New Orders</button><button data-filter="Preparing">Preparing</button><button data-filter="Out for Delivery">Out for Delivery</button><button data-filter="Delivered">Delivered</button><button data-filter="Cancelled">Cancelled</button><button data-filter="pending">Payment Pending</button></div>
  <div class="box"><div class="row"><input id="date" type="date" aria-label="Orders on date"><button id="allDates">All dates</button></div>
   <div class="row" style="margin-top:8px"><input id="q" type="tel" placeholder="Search by phone number"></div></div>
  <div id="list"></div>
@@ -134,6 +134,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 <script src="toast.js"></script><script src="back.js"></script>
 <script type="module">
 import { kot, bill, base64, plain, tableLine } from './receipt.js';
+import './delivery.js';
 import './billui.js';
 import { PRICE_FIRST, needsPrice, priceRows, hasUnpriced } from './price.js';
 import { cartBar, customBar } from './cartbar.js';
@@ -167,7 +168,7 @@ async function setPrice(o,b){
  delete priceDraft[key];
  if(await put('orders',copy))say('Price added.')
 }
-const STAT=['New Order','Preparing','Delivered','Cancelled'], PAY=['Cash','UPI'];
+const STAT=['New Order','Preparing','Out for Delivery','Delivered','Cancelled'], PAY=['Cash','UPI'];
 // Orders saved as Out for Delivery count as New Order.
 const statusOf=o=>STAT.includes(o.status)?o.status:'New Order';
 let monthly=false,menu=[],orders=[],cart={},editing=null,editId=null,table=null,tseat='',seatLocked=false,tpersons='1',tjoins=[],joinsTouched=false,editSeen='',seatPicked=false,held=[],filter='',auto={name:'',addr:''},db=null,cloud=null;
@@ -1087,8 +1088,7 @@ $('settings').addEventListener('change',badges);
 document.querySelectorAll('.acc').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)document.querySelectorAll('.acc').forEach(x=>{if(x!==d)x.open=false})}));
 document.querySelectorAll('.acc').forEach(d=>d.addEventListener('toggle',badges));
 
-document.addEventListener('change',e=>{const{k,id}=e.target.dataset,o=orders.find(o=>o.id===id);if(!k||!o)return;if(k==='paid'&&e.target.value==='Paid'&&hasUnpriced(o)){say(PRICE_FIRST);return draw()}put('orders',{...o,[k]:e.target.value,...(k==='status'?{ready:false}:{})})});
-document.addEventListener('click',e=>{const id=e.target.closest('[data-ready]')?.dataset.ready,o=id&&orders.find(o=>o.id===id);if(o)put('orders',{...o,ready:true})});
+document.addEventListener('change',e=>{const{k,id}=e.target.dataset,o=orders.find(o=>o.id===id);if(!k||!o)return;if(k==='paid'&&e.target.value==='Paid'&&hasUnpriced(o)){say(PRICE_FIRST);return draw()}put('orders',{...o,[k]:e.target.value})});
 document.addEventListener('click',e=>{
  const h=e.target.closest('[data-head]'),x=e.target.closest('[data-clear]');
  if(x){$(x.dataset.clear).value='';draw()}
@@ -1116,4 +1116,3 @@ if(db){
  db.collection('orders').orderBy('ts','desc').limit(1000).onSnapshot(s=>{orders=rows(s);draw()},fail);
 }else{loadCard();menu=local.get('menu');orders=local.get('orders');say('Records are saved on this device only.');draw();startCloud()}
 </script>
-<script src="customerbadge.js"></script>
