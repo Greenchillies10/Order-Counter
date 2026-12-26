@@ -87,7 +87,7 @@ try{setAppTheme(localStorage.getItem('appTheme'))}catch{setAppTheme()}
 <div id="msg" role="status">Loading…</div>
 
 <section id="new" class="cols">
- <div class="box"><h2 id="orderTitle">Order</h2>
+ <div class="box"><h2 id="orderTitle">Order Details</h2>
   <div id="tableFields" hidden><label id="tPersonsBox">Number of Persons<select id="tPersons"></select></label><label>Seat / Table<select id="tSeat"></select></label><div id="tJoinBox" hidden><div>Combine tables <small>Occupied tables cannot be picked.</small></div><div class="row" id="tJoins"></div></div><small id="tNote" class="danger"></small></div>
   <button class="wide" id="resume" hidden></button>
   <input id="phone" type="tel" inputmode="numeric" autocomplete="off" placeholder="Phone number (10 digits)" aria-label="Phone number"><div id="suggest"></div>
@@ -97,7 +97,7 @@ try{setAppTheme(localStorage.getItem('appTheme'))}catch{setAppTheme()}
   <div id="method" class="paypick" role="radiogroup" aria-label="Payment method"><label><input type="radio" name="method" value="Cash" checked><span>Cash</span></label><label><input type="radio" name="method" value="UPI"><span>UPI</span></label></div>
   <div id="paidNote" class="danger"></div><label>Cooking Note / Instructions<input id="cook" maxlength="200" placeholder="e.g., No sugar in juice, less spicy, no onion"></label>
   <div class="row"><button class="go" id="place">Place order</button><button id="cancelEdit" hidden>Cancel edit</button></div></div>
- <div class="box"><h2>Menu</h2><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="pick"></div></div>
+ <div id="menuRows"><button type="button" class="mrow" id="mcOpen" aria-expanded="false" aria-haspopup="dialog"><span>📖 Browse Menu Card</span><em hidden></em></button><button type="button" class="mrow" id="quickOpen" aria-expanded="false" aria-controls="quick"><span>🔍 Quick Search &amp; Category List</span><em hidden></em></button><div class="box" id="quick" hidden><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="pick"></div></div></div>
 </section>
 
 <section id="orders" hidden>
@@ -176,6 +176,7 @@ import {activeHostels} from './delivery.js';
 import './billui.js';
 import { PRICE_FIRST, needsPrice, priceRows, hasUnpriced } from './price.js';
 import { cartBar, customBar } from './cartbar.js';
+import { menuCard } from './menucard.js';
 import { payments } from './payui.js';
 import { TABLES, PERSONS, isSeat, seatText, joinedOf, billName, takenBy, freeSeats, autoSeat, canCombine, seatsAt, maxParty, personsFor, capacity, suggestJoins } from './seats.js';
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -301,8 +302,17 @@ function drawCats(pick=$('cat').value){
 const cartTotal=()=>Object.values(cart).reduce((t,c)=>t+c.p*c.q,0);
 // The cart lines for a menu dish, matched the same way addDish matches them.
 const inCart=m=>Object.keys(cart).filter(k=>cart[k].n===label(m)&&cart[k].p===m.p);
+// Out of stock dishes are hidden, unless already in the cart so they can still be removed.
+const inStock=m=>!!m&&m.on!==false&&!m.coff,shown=m=>inStock(m)||inCart(m).length>0;
+let card;
+function drawMenuRows(){
+ const q=Object.values(cart).reduce((t,c)=>t+c.q,0);
+ for(const e of document.querySelectorAll('#menuRows .mrow em')){e.textContent=`${q} selected`;e.hidden=!q}
+ card?.refresh()
+}
 function drawPick(){
- const all=searching('pick','find'),found=menu.filter(m=>matches(m.n,cat(m),$('find').value));
+ drawMenuRows();
+ const all=searching('pick','find'),found=menu.filter(m=>shown(m)&&matches(m.n,cat(m),$('find').value));
  const cell=m=>{
   const keys=inCart(m),q=keys.reduce((t,k)=>t+cart[k].q,0),k=keys.at(-1);
   if(!q)return m.on&&!m.coff?btn('add',m.id,'Add'):'';
@@ -310,6 +320,15 @@ function drawPick(){
  };
  $('pick').innerHTML=found.length?list(found,cell,catHead,m=>inCart(m).length?' sel':'',c=>all||opened.pick.has(c)):menu.length?'<small>No matching dish.</small>':'<small>No dishes yet. Add them under Menu.</small>';
 }
+card=menuCard({
+ button:$('mcOpen'),label,
+ menu:()=>menu.length?Object.fromEntries(menu.filter(shown).map(m=>[m.id,m])):null,
+ available:id=>inStock(menu.find(m=>m.id===id)),
+ add:id=>{const m=menu.find(m=>m.id===id);if(!inStock(m))return false;addDish(m);return true},
+ qty:id=>{const m=menu.find(m=>m.id===id);return m?inCart(m).reduce((t,k)=>t+cart[k].q,0):0},
+ sub:id=>{const m=menu.find(m=>m.id===id),k=m&&inCart(m).at(-1);if(!k)return;if(--cart[k].q<1)delete cart[k];drawCart()}
+});
+$('quickOpen').onclick=()=>{const box=$('quick');box.hidden=!box.hidden;$('quickOpen').setAttribute('aria-expanded',!box.hidden)};
 const drawer=cartBar({onOpen:()=>{drawerCook.value=$('cook').value;placeLabel()},unpricedText:'Price not set'});
 customBar({after:$('pick').previousElementSibling,onAdd:(n,q)=>{cart[crypto.randomUUID()]={n,p:0,q,custom:true};drawCart()}});
 // The same cooking note as on the form, placed above the Subtotal.
@@ -731,7 +750,7 @@ function load(s){
  $('recent').hidden=!native||!!editId||!!table;
  $('tableFields').hidden=!table;refreshSeat();drawOosEdit();$('tSeat').disabled=seatLocked;$('tPersons').value=tpersons;$('tPersonsBox').hidden=seatLocked;
  for(const k of ['phone','name','addr','method'])$(k).hidden=!!table;
- $('orderTitle').textContent=table?`${seatLocked?where(table,tseat):'Table '+table}: add dishes`:addOnly?'Additional dishes (original dishes are locked)':editId?'Edit order: add or remove dishes':'Order';$('place').textContent=table?`Add to Table ${table}`:editId?'Save changes':'Place order';$('cancelEdit').hidden=!editId&&!table;
+ $('orderTitle').textContent=table?`${seatLocked?where(table,tseat):'Table '+table}: add dishes`:addOnly?'Additional dishes (original dishes are locked)':editId?'Edit order: add or remove dishes':'Order Details';$('place').textContent=table?`Add to Table ${table}`:editId?'Save changes':'Place order';$('cancelEdit').hidden=!editId&&!table;
  const last=held.at(-1);
  $('resume').hidden=!last;
  if(last)$('resume').textContent=last.table?`Resume ${last.seatLocked?where(last.table,last.seat):'Table '+last.table}`:`Resume held ${last.editId?'edit':'order'}${last.phone?' for '+last.phone:''}`;
