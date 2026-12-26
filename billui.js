@@ -31,6 +31,10 @@ const show = rows => {
 };
 // The auto-print switches are added after this file loads.
 setTimeout(() => {
+  const shop = el('label', 'Print Shop Name on Customer Bill<input type="checkbox" role="switch">', box); shop.className = 'switch';
+  const shopBox = shop.querySelector('input');
+  shopBox.checked = load('rcptShow', {}).billShop !== false;
+  shopBox.onchange = () => save('rcptShow', { ...load('rcptShow', {}), billShop: shopBox.checked });
   const sec = el('details', '<summary>Receipt Logo &amp; Header</summary>', box); sec.className = 'nest';
   const pick = el('label', 'Upload Logo<input type="file" accept="image/*">', sec).querySelector('input');
   const thumb = el('img', '', sec); thumb.id = 'logoThumb';

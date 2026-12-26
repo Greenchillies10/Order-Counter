@@ -1,6 +1,7 @@
 // Online menu and incoming customer orders. The counter keeps working if this cannot load.
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured, keyOf } from './firebase-config.js';
 import { autoPrint, hasOrder } from './autoprint.js';
+const ADDITIONS = 'order_additions';
 import { joinedOf, takenBy } from './seats.js';
 import { DEFAULTS, load, adoptNumber, offlineNumber, deviceTag, today } from './receipt.js';
 import { mergeOrder, stable, allLines } from './sync.js';
@@ -82,7 +83,7 @@ const DAY = 864e5, dayText = t => new Date(t).toLocaleDateString('en-CA');
 const current = o => (o.orderType === 'dine-in' ? !o.closedAt : !['Delivered', 'Cancelled'].includes(o.status))
   || dayText(Math.max(o.ts || 0, o.closedAt || 0)) === dayText(Date.now());
 
-export function createCloud({ getMenu, onAdopt, onOrder, onConfig, onShared, onNumbers, status }) {
+export function createCloud({ getMenu, onAdopt, onOrder, onAddition, onConfig, onShared, onNumbers, status }) {
   let api = null, database = null, auth = null, user = null, stopListening = null, stopConfig = null, sentTables = null;
   let idToken = '', sentNative = null, sentToken = '', intake = Promise.resolve();
   let connected = false, ready = false, stopShared = null, sharedStops = [], numbering = Promise.resolve();
@@ -326,11 +327,13 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, onShared, onN
     const split = all.some(x => x.splitOf === o.id);
     return (o.keys || []).map(id => {
       const batch = (o.extras || []).find(x => x.key === id);
-      let items = lines(batch ? batch.items : id === o.id ? o.items : []), total = items.reduce((t, i) => t + i.p * i.q, 0);
+      // Dishes this customer added later count towards their own tracking.
+      const more = (o.extras || []).filter(x => x.for === id);
+      let items = lines([...(batch ? batch.items : id === o.id ? o.items : []), ...more.flatMap(x => x.items)]), total = items.reduce((t, i) => t + i.p * i.q, 0);
       // Split Bill moves paid dishes off this bill. The customer still sees everything they ordered.
       const before = split && sentStatus.get(keyOf(id));
       if (before) ({ items = [], total } = JSON.parse(before));
-      const kitchen = batch?.kitchen || o.kitchen;
+      const kitchen = more.some(x => x.kitchen === 'Preparing') ? 'Preparing' : batch?.kitchen || o.kitchen;
       const stage = cancelled || (!items.length && !split) ? 'cancelled' : o.closedAt ? 'delivered' : kitchen === 'Served' ? 'ready' : 'preparing';
       return [id, body(stage, items, total, 'dine-in')];
     });
@@ -425,6 +428,27 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, onShared, onN
     }
   }
 
+  // ---- dishes a customer adds to a running order
+  let additions = {}, adding = false;
+  async function sweepAdditions() {
+    // Waits for the other phone's orders, so the dishes join the latest copy.
+    if (adding || !user || !ready || !onAddition) return;
+    adding = true;
+    try {
+      for (const [key, list] of Object.entries(additions)) {
+        for (const [addId, value] of Object.entries(list || {}).sort((a, b) => (a[1]?.createdAt || 0) - (b[1]?.createdAt || 0))) {
+          await onScreen();
+          // Leaves the queue only after the dishes are saved on this phone.
+          if (!await onAddition(key, addId, value)) continue;
+          pushShared(); syncStatus();
+          await api.remove(api.ref(database, ADDITIONS + '/' + key + '/' + addId));
+        }
+      }
+    } catch {}
+    adding = false;
+  }
+  setInterval(sweepAdditions, 3000);
+
   async function listen() {
     const menuRef = api.ref(database, MENU_PATH);
     try {
@@ -439,6 +463,8 @@ export function createCloud({ getMenu, onAdopt, onOrder, onConfig, onShared, onN
     sharedStops.forEach(stop => stop());
     watchShared();
     sharedStops = [watchCounter(), api.onValue(api.ref(database, '.info/connected'), s => { connected = s.val() === true; if (connected) onNumbers?.() })];
+    sharedStops.push(api.onValue(api.ref(database, ADDITIONS), s => { additions = s.val() || {}; sweepAdditions() },
+      () => status('Added dishes cannot be read. Publish the new database rules.', user)));
     if (window.oos) sharedStops.push(window.oos.watch(api, database));
     stopConfig?.();
     stopConfig = api.onValue(api.ref(database, CONFIG_PATH), snap => {

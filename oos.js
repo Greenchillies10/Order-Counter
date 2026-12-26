@@ -11,7 +11,7 @@ const active = o => o && (o.orderType === 'dine-in' ? !o.closedAt : !['Delivered
 
 export const oosBtn = (o, i) => active(o) ? `<button type="button" class="mini danger" data-oos="${esc(o.id)}" data-n="${esc(i.n)}" data-p="${Number(i.p)}">Unavailable</button>` : '';
 
-export function initOos({ getOrders, getMenu, label, cloudKey, put, print, say, kotText, after }) {
+export function initOos({ getOrders, getMenu, label, cloudKey, put, say, after }) {
   let net = null, alerts = {};
   const box = document.createElement('dialog');
   box.id = 'oos';
@@ -57,13 +57,13 @@ export function initOos({ getOrders, getMenu, label, cloudKey, put, print, say, 
     if (empty) Object.assign(copy, { status: 'Cancelled', closedAt: Date.now() });
     const paid = paidBase(o), due = paid === null ? 0 : copy.total - paid;
     if (due) copy.paidAmount = paid; else delete copy.paidAmount;
+    // The primary printing phone turns this record into the REVISED KOT.
+    copy.revised = [...(o.revised || []), { id: crypto.randomUUID(), ts: Date.now(), gone: { n, q: had }, next: next ? [{ n: next.n, q: next.q || had }] : [] }];
     if (!await put('orders', copy)) return false;
     after(id);
     const what = next ? `${n} changed to ${next.q || had} x ${next.n}` : `${n} removed`;
     const money = due ? `Paid ${rs(paid)} by ${o.method || 'UPI'}. ${balance(due)}.` : '';
     say(`${what}. New total ${rs(copy.total)}. ${money}`);
-    const note = `UPDATED ORDER: ${what}${money ? '. ' + money : ''}`;
-    await print(empty ? `ORDER CANCELLED\n${o.name || o.phone || ''}\n${note.replace(/₹/g, 'Rs.')}\n\n\n\n` : kotText(copy, note));
     return true;
   }
 
@@ -109,7 +109,7 @@ ${to ? '<button type="button" class="wide go" data-do="ask">Ask the customer</bu
     const picker = () => {
       box.innerHTML = `${title}<input data-search placeholder="Search dishes or initials" aria-label="Search dishes"><div class="chips">${['', ...cats].map(c => `<button type="button" data-chip="${esc(c)}">${esc(c || 'All')}</button>`).join('')}</div><div class="list"></div>
 <div class="qty"><span data-name></span><button type="button" data-step="-1" aria-label="Less">−</button><b data-count></b><button type="button" data-step="1" aria-label="More">+</button></div><p data-sum></p>
-<button type="button" class="wide go" data-do="swap">Swap and print KOT</button><button type="button" class="wide danger" data-do="drop">Cancel This Item</button><button type="button" class="wide" data-do="back">Back</button>`;
+<button type="button" class="wide go" data-do="swap">Swap item</button><button type="button" class="wide danger" data-do="drop">Cancel This Item</button><button type="button" class="wide" data-do="back">Back</button>`;
       query = '';
       paint();
     };

@@ -64,6 +64,30 @@
         }
       }
     },
+    "order_additions": {
+      ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
+      ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
+      "$orderId": {
+        "$additionId": {
+          ".write": "!data.exists() && newData.exists() && (root.child('order_status').child($orderId).child('status').val() === 'received' || root.child('order_status').child($orderId).child('status').val() === 'preparing' || root.child('order_status').child($orderId).child('status').val() === 'ready')",
+          ".validate": "newData.hasChildren(['items','createdAt'])",
+          "items": {
+            "$i": {
+              ".validate": "$i.matches(/^([0-9]|[1-4][0-9])$/) && newData.hasChildren(['id','n','q'])",
+              "id": { ".validate": "newData.isString() && newData.val().length <= 120" },
+              "n": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100" },
+              "p": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+              "q": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50" },
+              "custom": { ".validate": "newData.isBoolean()" },
+              "$other": { ".validate": false }
+            }
+          },
+          "note": { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "createdAt": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
     "settings": {
       "delivery": { ".read": true, ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'" }
     },

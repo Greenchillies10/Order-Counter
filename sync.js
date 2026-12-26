@@ -20,7 +20,7 @@ function mergeLines(base = [], mine = [], theirs = []) {
 }
 
 // Added batches are matched by their online order key or their time.
-const batchKey = x => x.key || String(x.ts);
+const batchKey = x => x.key || x.add || String(x.ts);
 function mergeBatches(base = [], mine = [], theirs = []) {
   const map = list => new Map(list.map(x => [batchKey(x), x]));
   const b = map(base), a = map(mine), t = map(theirs), out = [];
@@ -51,7 +51,8 @@ export function mergeOrder(base, mine, theirs) {
     let v;
     if (k === 'items') v = mergeLines(base?.items, mine.items, theirs.items);
     else if (k === 'extras' || k === 'added') v = mergeBatches(base?.[k], mine[k], theirs[k]);
-    else if (k === 'keys') v = [...new Set([...(theirs.keys || []), ...(mine.keys || [])])];
+    else if (k === 'keys' || k === 'addIds') v = [...new Set([...(theirs[k] || []), ...(mine[k] || [])])];
+    else if (k === 'revised') v = [...new Map([...(theirs.revised || []), ...(mine.revised || [])].map(r => [r.id, r])).values()];
     // A field this phone changed is kept; anything else takes the database copy.
     else v = base && !same(mine[k], base[k]) ? mine[k] : k in theirs ? theirs[k] : base && k in base ? undefined : mine[k];
     if (v !== undefined) out[k] = v;

@@ -88,7 +88,7 @@ export function billRows({ id, time, items, total, method, status, customer, tab
   const no = sample ? { n: 1, ddmm: stamp(Date.now()).day + stamp(Date.now()).month } : billNumber(id);
   const d = stamp(time), logo = load('logo', null);
   if (on('logo') && logo) rows.push({ logo });
-  mid(info.name, 1);
+  if (on('billShop')) mid(info.name, 1);
   if (on('contact')) { mid(info.addr); mid(`Email: ${info.email}`); mid(`Phone: ${info.phone}`) }
   add(''); mid('INVOICE', 1); rule('=');
   lr(`Date: ${d.day}-${d.month}-${d.year} ${d.hour}:${d.minute} ${d.dayPeriod.toUpperCase()}`, `No: INV-${no.ddmm}-${String(no.n).padStart(4, '0')}`);
@@ -131,6 +131,39 @@ export function kotRows({ id, time, items, extra, customer, persons, table, note
   if (show.kNo !== false) mid(`Invoice Number: INV-${no.ddmm}-${String(no.n).padStart(4, '0')}`);
   mid(`Total Items: ${list.length} | Total Qty: ${list.reduce((n, i) => n + i.q, 0)}`);
   return rows;
+}
+// Slips for an order the kitchen already has: customer add-ons, and swaps of unavailable dishes.
+const dishText = i => (i.custom ? i.n : dishName(i.n)).toUpperCase();
+function runningRows(o, table, title, body) {
+  const rows = [], add = (t, size = 0, mid = false, bold = false) => rows.push({ t, size, mid, bold });
+  const mid = (t, size) => wrap(t, 48).forEach(l => add(l, size, true));
+  const line = (t, size = 1) => wrap(t, B).forEach(l => add(l, size, false, true));
+  const no = billNumber(o.id), d = stamp(o.ts), dine = o.orderType === 'dine-in';
+  title.forEach(t => mid(t, 1));
+  line(`Order ID: INV-${no.ddmm}-${String(no.n).padStart(4, '0')}`, 0);
+  line(`Customer: ${o.name || (dine ? table : 'Customer')}`, 0);
+  line(dine ? `${table} - Dine-in` : globalThis.orderMode?.(o) || 'Delivery - Online', 0);
+  line(`Original Order Time: ${d.day}-${d.month}-${d.year} ${+d.hour}:${d.minute} ${d.dayPeriod.toUpperCase()}`, 0);
+  add('-'.repeat(B));
+  body(line);
+  add('-'.repeat(B));
+  return rows;
+}
+export function addonKot(o, batch, table) {
+  const list = batch.items.filter(i => !i.nokot && i.n !== 'Delivery Charge');
+  if (!list.length) return '';
+  return render(runningRows(o, table, ['*** ADDITIONAL ORDER KOT ***'], line => {
+    for (const i of list) line(`${i.q} X ${dishText(i)}`);
+    if (batch.cook) line(`NOTE: ${String(batch.cook).toUpperCase()}`, 0);
+  }));
+}
+export function revisedKot(o, change, table) {
+  return render(runningRows(o, table, ['*** REVISED / REPLACEMENT KOT', '(ALREADY RUNNING) ***'], line => {
+    line(`UNAVAILABLE: ${change.gone.q} X ${dishText(change.gone)}`, 0);
+    if (!change.next.length) return line('NO REPLACEMENT - DO NOT MAKE THIS ITEM');
+    line('REPLACEMENT:', 0);
+    for (const i of change.next) line(`${i.q} X ${dishText(i)}`);
+  }));
 }
 // GS ! sets the size (1 = double height, 17 = double height and width). GS v 0 prints the logo.
 export const kot = data => render(kotRows(data));

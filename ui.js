@@ -17,6 +17,23 @@ const age = ts => {
   return { text: m < 60 ? `${m}m ago` : `${Math.floor(m / 60)}h ${m % 60}m ago`, level: m >= 35 ? ' late' : m >= 20 ? ' warn' : '' };
 };
 const timer = ts => { const a = age(ts); return `<span class="age${a.level}" data-ts="${Number(ts)}">${a.text}</span>` };
+// Online cards: the badge turns gradually from green (new) through amber (20 min) to red (40 min).
+const ago = ts => {
+  const m = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+  const hue = m <= 20 ? 120 - m * 4 : Math.max(0, 40 - (m - 20) * 2);
+  return { text: m < 60 ? `${m}m ago` : `${Math.floor(m / 60)}h ${m % 60}m ago`, color: `hsl(${hue} 80% 72%)` };
+};
+const clock = ts => new Date(ts).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/[ap]m/i, x => x.toUpperCase());
+setInterval(() => document.querySelectorAll('.ago[data-ts]').forEach(e => { const a = ago(Number(e.dataset.ts)); e.textContent = a.text; e.style.background = a.color }), 15000);
+// Customer add-ons not yet opened on this phone.
+const addedAt = o => Math.max(0, ...(o.extras || []).filter(x => x.add && x.items.length).map(x => x.got || x.ts));
+const seenAddons = () => { try { return JSON.parse(localStorage.getItem('seenAddons')) || {} } catch { return {} } };
+const unseen = o => !['Delivered', 'Cancelled'].includes(o.status) && addedAt(o) > (seenAddons()[o.id] || 0);
+const markSeen = o => {
+  const all = { ...seenAddons(), [o.id]: addedAt(o) };
+  try { localStorage.setItem('seenAddons', JSON.stringify(Object.fromEntries(Object.entries(all).slice(-300)))) } catch {}
+};
+window.unseenAddon = unseen;
 setInterval(() => document.querySelectorAll('.age[data-ts]').forEach(e => { const a = age(Number(e.dataset.ts)); e.textContent = a.text; e.className = 'age' + a.level }), 15000);
 
 function start() {
@@ -51,16 +68,20 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
 #orders .ticket{padding:14px;border-radius:14px;margin-bottom:10px;box-shadow:0 1px 5px #00000012}.ticket .place{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}.ticket .act{margin:10px 0}.ticket .act.contact{display:grid;grid-template-columns:1fr 1fr}
 #orders .ticket.isnew{border:2px solid var(--gold);border-top-width:6px;background:color-mix(in srgb,var(--gold) 10%,var(--card))}
 #orders .ticket.shut{padding:0 10px}.ticket.shut>:not(.fold){display:none!important}
-.fold{display:grid;gap:2px;width:100%;text-align:left;border:0;background:none;padding:8px 0;font-weight:400}.fold>span{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 8px}.fold b{min-width:0;overflow-wrap:anywhere}
+.fold{display:grid;gap:2px;width:100%;text-align:left;border:0;background:none;padding:8px 0;font-weight:400}.fold>span{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 8px}.fold b{min-width:0;overflow-wrap:anywhere}.fold>.when{justify-content:flex-start;font-weight:700}.ago{border-radius:20px;padding:0 8px;font-size:.8rem;font-weight:700;color:#17261c;white-space:nowrap}
+.pulse{border-radius:20px;padding:1px 10px;font-size:.8rem;font-weight:800;color:#fff;animation:pulse 1.1s ease-in-out infinite}.newpill{background:#d9480f}.addpill{background:#7b2cbf}@keyframes pulse{50%{transform:scale(1.12);box-shadow:0 0 0 5px #d9480f40}}
+.ticket.shut .newchip,.ticket:not(.shut) .newpill{display:none}
+.sortrow{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:8px;white-space:nowrap}.sortrow select{margin:0;min-width:0}
+.addon{display:block}.aline{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
 .fold .tag,.fold .state{border:1px solid var(--line);border-radius:20px;padding:0 8px;font-size:.75rem;font-weight:700}.fold .state{background:var(--leaf);color:var(--on)}.fold .state.s0{background:#ffe08a;color:#17261c}.fold .state.s1{background:#2f6fb3;color:#fff}.fold .state.s3{background:#b3372b;color:#fff}
 #orders .ticket.flash{border:3px solid #22a55a;animation:flash 1s ease-in-out 4}@keyframes flash{0%,100%{box-shadow:0 0 0 0 #22a55a00}50%{box-shadow:0 0 0 7px #22a55a80}}`));
   let flashId = null;
-  // New orders are always open. Of all the others, only the one last tapped is.
+  // Every card starts minimised. Only the one last tapped is open.
   let openCard = null;
   const lastState = new Map();
   const fold = () => {
     for (const card of $('list').querySelectorAll('.ticket[data-id]')) {
-      const shut = card.dataset.state !== 'New Order' && card.dataset.id !== openCard;
+      const shut = card.dataset.id !== openCard;
       card.classList.toggle('shut', shut);
       card.querySelector('.fold').setAttribute('aria-expanded', !shut);
     }
@@ -99,7 +120,7 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
       lastState.set(o.id, state);
       card.dataset.id = o.id; card.dataset.state = state;
       card.classList.toggle('isnew', state === 'New Order');
-      const top = el('div', 'top', `<div><small>${[new Date(o.ts).toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/[ap]m/, x => x.toUpperCase()), window.invoiceNo?.(o.id, o.ts)].filter(Boolean).join(' · ')}</small><div class="place"><b>${esc(o.addr)}</b>${state === 'New Order' || state === 'Preparing' ? ' ' + timer(o.ts) : ''}</div>${o.note ? `<div class="danger">${esc(o.note)}</div>` : ''}</div>`);
+      const top = el('div', 'top', `<div><small>${[new Date(o.ts).toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/[ap]m/, x => x.toUpperCase()), window.invoiceNo?.(o.id, o.ts)].filter(Boolean).join(' · ')}</small><div class="place"><b>${esc(o.addr)}</b></div>${o.note ? `<div class="danger">${esc(o.note)}</div>` : ''}</div>`);
       const more = el('details', 'more', '<summary aria-label="More actions">⋮</summary><div></div>');
       if (state !== 'Cancelled') more.lastChild.append(tap('', 'Cancel order', b => b.dataset.sure ? set(status, 'Cancelled') : (b.dataset.sure = 1, b.textContent = 'Tap again to cancel')));
       if (state !== 'New Order' && state !== 'Cancelled') more.lastChild.append(tap('', 'Move back to New', () => set(status, 'New Order')));
@@ -118,10 +139,14 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
       const mode = orderMode(o), number = window.invoiceNo?.(o.id, o.ts) || '#' + String(o.id).replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase();
       const stateText = { 'New Order': 'New', Preparing: 'Preparing', 'Out for Delivery': 'Out for Delivery', Delivered: 'Delivered', Cancelled: 'Cancelled' }[state];
       const tone = { 'New Order': 's0', Preparing: 's1', Cancelled: 's3' }[state] || '';
-      const head = tap('fold', `<span><b>${esc(number)}</b><span class="tag">${esc(mode.split(':')[0])}</span><span class="state ${tone}">${stateText}</span></span><span><b>${verified ? '<span style="color:#16a34a;font-weight:800" title="Delivered before" aria-label="Verified repeat customer">✓ </span>' : ''}${esc(o.name || 'Customer')}</b><b>${rs(o.total)}</b></span><span>${esc(o.phone)}</span>`, () => {
+      const head = tap('fold', `<span><b>${esc(number)}</b><span class="tag">${esc(mode.split(':')[0])}</span>${state === 'New Order' ? '<span class="pulse newpill">NEW</span><span class="state s0 newchip">New</span>' : `<span class="state ${tone}">${stateText}</span>`}${unseen(o) ? '<span class="pulse addpill">+ ADD-ON</span>' : ''}</span><span class="when">${clock(o.ts)}${state === 'Delivered' || state === 'Cancelled' ? '' : `<span class="ago" data-ts="${Number(o.ts)}" style="background:${ago(o.ts).color}">${ago(o.ts).text}</span>`}</span><span><b>${verified ? '<span style="color:#16a34a;font-weight:800" title="Delivered before" aria-label="Verified repeat customer">✓ </span>' : ''}${esc(o.name || 'Customer')}</b><b>${rs(o.total)}</b></span><span>${esc(o.phone)}</span>`, () => {
         const from = card.getBoundingClientRect().top;
         openCard = openCard === o.id ? null : o.id;
+        const bumped = unseen(o);
+        if (bumped) markSeen(o);
         fold();
+        // Once seen, the card drops back to its sorted place.
+        if (bumped) { window.redrawOrders?.(); return }
         // Keeps the tapped card in place when one above it closes.
         scrollBy({ top: card.getBoundingClientRect().top - from, behavior: 'instant' });
       });
@@ -254,6 +279,7 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
     const card = () => [...$('list').querySelectorAll('[data-act=delOrder]')].find(b => b.dataset.id === o.id)?.closest('.ticket');
     if (!card()) return false;
     flashId = openCard = o.id;
+    markSeen(o);
     fold();
     setTimeout(() => {
       card()?.classList.add('flash');
