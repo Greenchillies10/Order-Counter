@@ -163,6 +163,16 @@ ${to ? '<button type="button" class="wide go" data-do="ask">Ask the customer</bu
     open(b.dataset.oos, b.dataset.n, Number(b.dataset.p));
   });
 
+  // The replacement for a customer's swap: a suggested dish, or one they picked from the mini-menu.
+  // The counter's own name and price win over whatever the customer's phone sent.
+  function replacement(a, c) {
+    const id = cloudKey(c.chosenId), opt = a.options?.[id], sent = c.item;
+    const m = getMenu().find(x => cloudKey(x.id) === id);
+    const n = m ? label(m) : opt?.n ?? sent?.n, p = m?.p ?? opt?.p ?? sent?.p;
+    const q = Math.min(50, Math.max(1, Math.round(Number(c.qty) || 1)));
+    return n && Number.isFinite(p) ? { n, p, q } : null;
+  }
+
   const busy = new Set();
   async function handle(key, a) {
     const o = byKey(key);
@@ -182,9 +192,13 @@ ${to ? '<button type="button" class="wide go" data-do="ask">Ask the customer</bu
         return null;
       }, { applyLocally: false });
       if (done.committed && taken) {
-        const c = taken.choice, opt = c.action === 'swap' ? taken.options?.[c.chosenId] : null;
-        const m = opt && getMenu().find(x => cloudKey(x.id) === c.chosenId);
-        if ((c.action === 'drop' || opt) && !await apply(o.id, taken.itemName, taken.price, opt && { n: opt.n, p: m?.p ?? opt.p })) await net.api.set(refTo(key), taken);
+        const c = taken.choice, next = c.action === 'swap' ? replacement(taken, c) : null;
+        if (c.action === 'swap' && !next) {
+          // Put the alert back without the reply, so the customer can choose again.
+          const { choice, ...waiting } = taken;
+          await net.api.set(refTo(key), waiting);
+          say('The customer picked a dish this phone does not have. The alert is waiting again.');
+        } else if ((c.action === 'drop' || next) && !await apply(o.id, taken.itemName, taken.price, next)) await net.api.set(refTo(key), taken);
       }
     } catch { say('A customer reply could not be applied. It will retry.') }
     busy.delete(key);

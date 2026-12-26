@@ -47,9 +47,18 @@
         ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
         "choice": {
           ".write": "data.parent().child('options').exists() && !data.exists() && newData.exists()",
-          ".validate": "newData.hasChildren(['action','chosenAt']) && (newData.child('action').val() === 'drop' ? !newData.child('chosenId').exists() : newData.child('action').val() === 'swap' && newData.child('chosenId').isString() && root.child('order_alerts/' + $orderId + '/options/' + newData.child('chosenId').val()).exists())",
+          ".validate": "newData.hasChildren(['action','chosenAt']) && (newData.child('action').val() === 'drop' ? !newData.child('chosenId').exists() : newData.child('action').val() === 'swap' && newData.child('chosenId').isString())",
           "action": { ".validate": "newData.val() === 'swap' || newData.val() === 'drop'" },
           "chosenId": { ".validate": "newData.isString() && newData.val().length <= 120" },
+          "item": {
+            ".validate": "newData.hasChildren(['id','n','p'])",
+            "id": { ".validate": "(newData.isString() && newData.val().length <= 120) || newData.isNumber()" },
+            "n": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100" },
+            "p": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "c": { ".validate": "newData.isString() && newData.val().length <= 100" },
+            "$other": { ".validate": false }
+          },
+          "qty": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50" },
           "chosenAt": { ".validate": "newData.val() === now" },
           "$other": { ".validate": false }
         }
