@@ -117,7 +117,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
    <label class="switch">Sunday Special Orders<input id="sunSpecial" type="checkbox" role="switch"></label>
    <fieldset id="sunPlaces"><legend>Sunday Special Order Places</legend></fieldset>
    <div class="row times"><div><span>Sunday Opening Time</span><input id="sunOpen" type="time" aria-label="Sunday opening time"></div><div><span>Sunday Closing Time</span><input id="sunClose" type="time" aria-label="Sunday closing time"></div></div><small id="sunNote"></small>
-   <label class="switch">Open Online Orders on Sunday (All Areas)<input id="sunAll" type="checkbox" role="switch"></label><div id="locSlot"></div></details></div>
+   <label class="switch">Open Online Orders on Sunday (All Areas)<input id="sunAll" type="checkbox" role="switch"></label><div id="locSlot"></div><hr><label for="customerTheme">Customer Menu Theme</label><select id="customerTheme"><option value="premium">Premium Cream &amp; Gold (default)</option><option value="classic">Classic Dark Green</option></select></details></div>
   </details>
  <details class="box acc"><summary><h2>Online Payments</h2><span class="badge" id="bPay"></span></summary><small id="payNote">Sign in under Account / Sign In to change these.</small>
   <div id="paySettings" hidden>
@@ -1019,7 +1019,7 @@ const pay=payments({getOrders:()=>orders,put,save:patch=>saveShop(patch),say,nat
 let shopConfig={};
 const editingField=id=>!$(id).disabled;
 // A field being edited keeps what is typed until Confirm or Cancel.
-const showConfig=c=>{shopConfig=c;if(!editingField('shopPhone'))$('shopPhone').value=c.phone||'';fillSun();if(!editingField('scriptUrl'))$('scriptUrl').value=c.scriptUrl||'';$('sunSpecial').checked=!!c.sundaySpecial;$('sunAll').checked=!!c.sundayAll;$('hoursOn').checked=!!c.hoursOn;$('openTime').value=c.openTime||'';$('closeTime').value=c.closeTime||'';$('paused').checked=!!c.paused;pay.show(c);for(const k of ['open','close']){const v=c[k+'Time'];$(k+'AP').textContent=v?`(${v.slice(0,2)%12||12}:${v.slice(3)} ${v.slice(0,2)<12?'AM':'PM'})`:''}badges()};
+const showConfig=c=>{shopConfig=c;if(!editingField('shopPhone'))$('shopPhone').value=c.phone||'';fillSun();if(!editingField('scriptUrl'))$('scriptUrl').value=c.scriptUrl||'';$('sunSpecial').checked=!!c.sundaySpecial;$('sunAll').checked=!!c.sundayAll;$('hoursOn').checked=!!c.hoursOn;$('openTime').value=c.openTime||'';$('closeTime').value=c.closeTime||'';$('paused').checked=!!c.paused;$('customerTheme').value=c.customerTheme==='classic'?'classic':'premium';pay.show(c);for(const k of ['open','close']){const v=c[k+'Time'];$(k+'AP').textContent=v?`(${v.slice(0,2)%12||12}:${v.slice(3)} ${v.slice(0,2)<12?'AM':'PM'})`:''}badges()};
 const sunList=c=>(c.sundayPlaces||(c.sundayPlace?[c.sundayPlace]:[])).filter(Boolean);
 // sundayPlace (first choice) is still written for customer pages that only read one.
 const saveSun=list=>saveShop({sundayPlaces:list,sundayPlace:list[0]||''});
@@ -1157,7 +1157,7 @@ function saveShop(patch){
  cloud.saveConfig(config);showConfig(config);
  say(config.hoursOn&&(!config.openTime||!config.closeTime)?'Set both opening and closing times, or hours are not applied.':config.sundaySpecial&&!sunList(config).length?'Tick at least one Sunday place, or Sunday stays closed.':!config.sundayOpen!==!config.sundayClose?'Set both Sunday opening and closing times.':'Online order settings saved.')
 }
-for(const[id,key]of[['hoursOn','hoursOn'],['sunSpecial','sundaySpecial'],['sunAll','sundayAll'],['paused','paused'],['openTime','openTime'],['closeTime','closeTime'],['sunOpen','sundayOpen'],['sunClose','sundayClose']])
+for(const[id,key]of[['hoursOn','hoursOn'],['sunSpecial','sundaySpecial'],['sunAll','sundayAll'],['paused','paused'],['customerTheme','customerTheme'],['openTime','openTime'],['closeTime','closeTime'],['sunOpen','sundayOpen'],['sunClose','sundayClose']])
  $(id).onchange=()=>saveShop({[key]:$(id).type==='checkbox'?$(id).checked:$(id).value});
 function lock(id,locked){
  $(id).disabled=locked;
