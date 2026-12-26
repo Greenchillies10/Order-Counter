@@ -28,11 +28,40 @@ box.innerHTML = `<hr><b>Delivery distance and hostels</b>
 <div id="dTierBox"><div id="dTiers"></div><button type="button" class="wide" id="dAdd">Add tier</button></div>
 </div>
 <label>Maximum radius (km)<input id="dMax" type="number" min="0" step="any"></label>
-<label>Whitelisted hostels, one per line: name, latitude, longitude (location optional)<textarea id="dHostels" rows="4" style="width:100%;font:inherit"></textarea></label>
+<div style="border:2px solid var(--leaf);border-radius:10px;padding:10px;margin:10px 0">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Hostel Names</b><button type="button" id="dHostelEdit">Edit Hostels</button></div>
+<small id="dHostelNote"></small>
+<fieldset id="dHostelSet" disabled style="border:0;padding:0;margin:0;min-width:0"><div id="dHostels"></div><button type="button" class="wide" id="dHostelAdd">Add hostel</button></fieldset>
+</div>
 <button type="button" class="wide go" id="dSave">Save delivery settings</button>`;
 $('shopSettings').append(box);
 let dirty = false;
-box.addEventListener('input', e => { if (e.target.id !== 'dMinOn') dirty = true });
+// Hostel inputs are saved by their own button, so they do not mark the other fields as edited.
+box.addEventListener('input', e => { if (e.target.id !== 'dMinOn' && !e.target.closest('#dHostelSet')) dirty = true });
+let editing = false, loaded = false;
+function addHostel(h = {}) {
+  const row = document.createElement('div');
+  row.style.cssText = 'border-bottom:1px solid var(--line);padding:8px 0';
+  row.innerHTML = `<input class="hname" maxlength="80" placeholder="Hostel name" aria-label="Hostel name" style="width:100%;margin:0 0 6px"><div style="display:flex;gap:8px"><input class="hlat" inputmode="decimal" placeholder="Latitude (optional)" aria-label="Latitude" style="flex:1;min-width:0;margin:0"><input class="hlng" inputmode="decimal" placeholder="Longitude (optional)" aria-label="Longitude" style="flex:1;min-width:0;margin:0"></div><label class="switch">Sunday Delivery<input class="hsun" type="checkbox" role="switch"></label><button type="button">Remove</button>`;
+  row.querySelector('.hname').value = h.name ?? '';
+  row.querySelector('.hlat').value = h.lat ?? '';
+  row.querySelector('.hlng').value = h.lng ?? '';
+  row.querySelector('.hsun').checked = h.sundayAllowed === true;
+  row.querySelector('button').onclick = () => row.remove();
+  $('dHostels').append(row);
+}
+function showHostels() {
+  $('dHostels').replaceChildren();
+  Object.values(read().hostels || []).forEach(h => addHostel(typeof h === 'string' ? { name: h } : h));
+}
+function lockHostels(locked) {
+  editing = !locked;
+  $('dHostelSet').disabled = locked;
+  $('dHostelSet').style.opacity = locked ? '.6' : '';
+  $('dHostelEdit').textContent = locked ? 'Edit Hostels' : 'Save & Lock';
+  $('dHostelEdit').classList.toggle('go', !locked);
+  $('dHostelNote').textContent = locked ? 'Locked. Tap Edit Hostels to make changes.' : 'Unlocked. Changes are saved only when you tap Save & Lock.';
+}
 function paintMin() {
   const on = $('dMinOn').checked;
   $('dTierBox').style.opacity = on ? '' : '.45';
@@ -51,12 +80,13 @@ function addTier(t = {}) {
 function show() {
   const c = read();
   $('dMinOn').checked = c.minOrderEnabled === true; paintMin();
+  if (!editing) showHostels();
   if (dirty) return;
   $('dLat').value = c.lat ?? ''; $('dLng').value = c.lng ?? ''; $('dMax').value = c.maxKm ?? '';
   $('dTiers').replaceChildren();
   (c.tiers || (c.lat == null ? [{ km: 2, min: 150 }, { km: 5, min: 300 }] : [])).forEach(addTier);
-  $('dHostels').value = (c.hostels || []).map(h => [h.name, h.lat, h.lng].filter(v => v != null).join(', ')).join('\n');
 }
+lockHostels(true);
 show();
 const say = t => { $('msg').textContent = t };
 $('dHere').onclick = () => navigator.geolocation.getCurrentPosition(p => { $('dLat').value = p.coords.latitude.toFixed(6); $('dLng').value = p.coords.longitude.toFixed(6); dirty = true }, () => say('Location unavailable. Allow location access and try again.'), { enableHighAccuracy: true, timeout: 15000 });
@@ -74,20 +104,48 @@ $('dMinOn').onchange = async () => {
     say(!on ? 'Minimum order turned off.' : c.tiers?.length && c.lat != null && c.lng != null ? 'Minimum order turned on.' : 'Turned on. Set the shop location and tiers, then Save delivery settings.');
   } catch { undo('Not saved. Publish the new database rules.') }
 };
+$('dHostelAdd').onclick = () => addHostel();
+$('dHostelEdit').onclick = async () => {
+  if (!editing) {
+    // Editing before the saved list arrives could overwrite it with an old copy.
+    if (!loaded) return say('Hostel list not loaded yet. Try again in a moment.');
+    showHostels();
+    return lockHostels(false);
+  }
+  const hostels = [];
+  for (const row of $('dHostels').children) {
+    const val = c => row.querySelector(c).value.trim(), name = val('.hname'), a = val('.hlat'), b = val('.hlng');
+    if (!name && !a && !b) continue;
+    if (!name) return say('Enter a name for every hostel, or remove the row.');
+    if (!!a !== !!b || (a && !(Number.isFinite(+a) && Number.isFinite(+b)))) return say(`Check the latitude and longitude for ${name}, or leave both empty.`);
+    hostels.push({ name, ...(a ? { lat: +a, lng: +b } : {}), sundayAllowed: row.querySelector('.hsun').checked });
+  }
+  $('dHostelEdit').disabled = $('dHostelSet').disabled = true;
+  say('Saving hostels…');
+  try {
+    await fb.update(ref, { hostels });
+    localStorage.setItem(KEY, JSON.stringify({ ...read(), hostels }));
+    lockHostels(true); showHostels();
+    say('Hostels saved and locked.');
+  } catch {
+    $('dHostelSet').disabled = false;
+    say('Hostels not saved. Check the connection and database rules.');
+  }
+  $('dHostelEdit').disabled = false;
+};
 $('dSave').onclick = async () => {
   if (!ref) return say('Not connected yet. Try again in a moment.');
-  const num = v => String(v ?? '').trim() === '' || !Number.isFinite(+v) ? null : +v, lines = id => $(id).value.split('\n').map(l => l.trim()).filter(Boolean);
+  const num = v => String(v ?? '').trim() === '' || !Number.isFinite(+v) ? null : +v;
   const tiers = [...$('dTiers').children].map(r => ({ km: num(r.querySelector('.tkm').value), min: num(r.querySelector('.tmin').value) }));
   if (tiers.some(t => !(t.km > 0) || t.min === null || t.min < 0)) return say('Fill in a distance above 0 and an amount for every tier, or remove the row.');
-  const hostels = lines('dHostels').map(l => { const [name, a, b] = l.split(','), lat = num(a), lng = num(b); return { name: name.trim(), ...(lat != null && lng != null ? { lat, lng } : {}) } });
-  const data = { lat: num($('dLat').value), lng: num($('dLng').value), maxKm: num($('dMax').value), tiers: tiers.sort((a, b) => a.km - b.km), hostels, minOrderEnabled: $('dMinOn').checked };
-  try { await fb.set(ref, data); dirty = false; say('Delivery settings saved.') } catch { say('Not saved. Publish the new database rules.') }
+  const data = { lat: num($('dLat').value), lng: num($('dLng').value), maxKm: num($('dMax').value), tiers: tiers.sort((a, b) => a.km - b.km), minOrderEnabled: $('dMinOn').checked };
+  try { await fb.update(ref, data); dirty = false; say('Delivery settings saved.') } catch { say('Not saved. Publish the new database rules.') }
 };
 // Waits for cloud.js to start Firebase.
 (async function connect() {
   try {
     fb = await import(`${SDK}firebase-database.js`);
     ref = fb.ref(fb.getDatabase(), 'settings/delivery');
-    fb.onValue(ref, s => { if (s.exists()) { localStorage.setItem(KEY, JSON.stringify(s.val())); show() } });
+    fb.onValue(ref, s => { loaded = true; if (s.exists()) { localStorage.setItem(KEY, JSON.stringify(s.val())); show() } });
   } catch { ref = null; setTimeout(connect, 3000) }
 })();
