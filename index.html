@@ -120,19 +120,25 @@ try{setAppTheme(localStorage.getItem('appTheme'))}catch{setAppTheme()}
 <section id="settings" hidden>
  <details class="box acc"><summary><h2>Online Store &amp; Hours</h2><span class="badge" id="bStore"></span></summary><small id="storeNote">Sign in under Account / Sign In to change these.</small>
   <div id="shopSettings" hidden>
-   <details class="nest sub"><summary><span>Store hours, Sunday orders and shop location</span><span class="badge" id="bHours"></span></summary>
-   <div id="locSlot"></div>
-   <hr><label for="shopPhone">Shop Contact Phone</label><div class="lock"><input id="shopPhone" type="tel" maxlength="20" autocomplete="off" placeholder="Optional. Shows a Call Shop button" disabled><button type="button" data-edit="shopPhone">Edit</button><button type="button" class="go" data-ok="shopPhone" hidden>Confirm</button><button type="button" data-no="shopPhone" hidden>Cancel</button></div>
-   <hr><label class="switch">Enable Shop Hours (Mon–Sat)<input id="hoursOn" type="checkbox" role="switch"></label>
-   <div class="row times"><div><span>Opens <b id="openAP"></b></span><input id="openTime" type="time" aria-label="Opens at"></div><div><span>Closes <b id="closeAP"></b></span><input id="closeTime" type="time" aria-label="Closes at"></div></div>
+   <details class="nest sub"><summary><span>Store Status &amp; Details</span><span class="badge" id="bStatus"></span></summary>
+   <label for="shopPhone">Shop Contact Phone</label><div class="lock"><input id="shopPhone" type="tel" maxlength="20" autocomplete="off" placeholder="Optional. Shows a Call Shop button" disabled><button type="button" data-edit="shopPhone">Edit</button><button type="button" class="go" data-ok="shopPhone" hidden>Confirm</button><button type="button" data-no="shopPhone" hidden>Cancel</button></div>
+   <hr><div id="locSlot"></div>
+   <hr><label class="switch">Pause Online Orders Temporarily<input id="paused" type="checkbox" role="switch"></label>
+   <label class="switch"><span style="white-space:nowrap">Closed Today <span style="font-size:11px;font-weight:400;opacity:.65">(turns itself off tomorrow)</span></span><input id="closedToday" type="checkbox" role="switch"></label>
    <hr><label for="editLimit">Order Edit Time Limit (minutes)</label><div class="lock"><input id="editLimit" type="number" min="0" inputmode="numeric" disabled><button type="button" data-edit="editLimit">Edit</button><button type="button" class="go" data-ok="editLimit" hidden>Confirm</button><button type="button" data-no="editLimit" hidden>Cancel</button></div>
    <label for="alertSecs" style="display:block;margin-top:12px">New Order Alert Duration (seconds)</label><div class="lock"><input id="alertSecs" type="number" min="1" max="600" inputmode="numeric" disabled><button type="button" data-edit="alertSecs">Edit</button><button type="button" class="go" data-ok="alertSecs" hidden>Confirm</button><button type="button" data-no="alertSecs" hidden>Cancel</button></div>
-   <hr><label class="switch">Closed Today<input id="closedToday" type="checkbox" role="switch"></label><small>Turns itself off tomorrow.</small>
-   <label class="switch">Pause Online Orders Temporarily<input id="paused" type="checkbox" role="switch"></label>
-   <hr><div class="row times"><div><span>Sunday Opening Time</span><input id="sunOpen" type="time" aria-label="Sunday opening time"></div><div><span>Sunday Closing Time</span><input id="sunClose" type="time" aria-label="Sunday closing time"></div></div><small id="sunNote">Used by whichever Sunday option below is on.</small>
-   <label class="switch">Sunday Special Orders<input id="sunSpecial" type="checkbox" role="switch"></label>
+   </details>
+   <details class="nest sub"><summary><span>Mon – Sat Hours</span><span class="badge" id="bWeek"></span></summary>
+   <label class="switch">Enable Shop Hours (Mon–Sat)<input id="hoursOn" type="checkbox" role="switch"></label>
+   <div class="row times"><div><span>Opens <b id="openAP"></b></span><input id="openTime" type="time" aria-label="Opens at"></div><div><span>Closes <b id="closeAP"></b></span><input id="closeTime" type="time" aria-label="Closes at"></div></div>
+   </details>
+   <details class="nest sub"><summary><span>Sunday Schedule</span><span class="badge" id="bSunday"></span></summary>
+   <div class="row times"><div><span>Sunday Opening Time</span><input id="sunOpen" type="time" aria-label="Sunday opening time"></div><div><span>Sunday Closing Time</span><input id="sunClose" type="time" aria-label="Sunday closing time"></div></div>
    <label class="switch">Sunday All Orders<input id="sunAll" type="checkbox" role="switch"></label>
-   <details class="nest sub"><summary><span>Sunday Special Order Places</span><span class="badge" id="bSun"></span></summary><fieldset id="sunPlaces" aria-label="Sunday Special Order Places"></fieldset></details></details></div>
+   <label class="switch">Sunday Special Orders<input id="sunSpecial" type="checkbox" role="switch"></label>
+   <details class="nest sub" id="sunBox"><summary><span>Sunday Special Order Places</span><span class="badge" id="bSun"></span></summary><fieldset id="sunPlaces" aria-label="Sunday Special Order Places" disabled></fieldset></details>
+   </details>
+  </div>
   </details>
  <details class="box acc"><summary><h2>Printing</h2><span class="badge" id="bPrint"></span></summary><details class="nest"><summary>Direct Bluetooth Print (80mm)</summary><label class="switch">Direct Bluetooth Print<input id="bt" type="checkbox" role="switch"></label><small>On: prints in one tap, on the built-in printer chosen below, otherwise through RawBT. Off: opens Android's print screen, where you can also save a PDF.</small>
   <div id="direct" hidden><label>Built-in ESC/POS printer<select id="printer"></select></label><div class="row"><button id="pairBt">Pair a new printer</button><button id="findBt">Show paired printers</button></div><button class="wide" id="testBt">Test print</button><small>Pair the printer in Android's Bluetooth screen once, come back, tap Show paired printers and choose it.</small></div></details></details>
@@ -1075,7 +1081,10 @@ const istDay=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}
 const istSunday=()=>new Date().toLocaleDateString('en-US',{timeZone:'Asia/Kolkata',weekday:'short'})==='Sun';
 // sundayAll is the older name that customer pages still read, so it wins and both are written.
 const sunAllOn=c=>!!(c.sundayAll??c.sundayAllOrders);
-const showToggles=()=>{const all=sunAllOn(shopConfig);$('sunAll').checked=all;$('sunSpecial').checked=!all&&!!shopConfig.sundaySpecial;$('closedToday').checked=shopConfig.closedDate===istDay()};
+const showToggles=()=>{const all=sunAllOn(shopConfig);$('sunAll').checked=all;$('sunSpecial').checked=!all&&!!shopConfig.sundaySpecial;$('closedToday').checked=shopConfig.closedDate===istDay();lockSun()};
+// Hostel places stay locked unless Sunday Special Orders is on.
+const lockSun=()=>{const on=$('sunSpecial').checked,box=$('sunBox');$('sunPlaces').disabled=!on;box.style.opacity=on?'':'.45';box.firstElementChild.setAttribute('aria-disabled',!on);if(!on)box.open=false};
+$('sunBox').firstElementChild.addEventListener('click',e=>{if(!$('sunSpecial').checked)e.preventDefault()});
 const sunList=c=>(c.sundayPlaces||(c.sundayPlace?[c.sundayPlace]:[])).filter(Boolean);
 // sundayPlace (first choice) is still written for customer pages that only read one.
 const saveSun=list=>saveShop({sundayPlaces:list,sundayPlace:list[0]||''});
@@ -1090,7 +1099,9 @@ function badges(){
  const c=shopConfig,p=savedPrinter(),get=k=>{try{return localStorage.getItem(k)}catch{return null}},last=get('lastExport');
  const shut=c.closedDate===istDay()?'Closed Today':c.paused?'Paused':'',range=(o,e)=>o&&e?`${t12(o)} – ${t12(e)}`:'';
  const hours=!istSunday()?(c.hoursOn&&range(c.openTime,c.closeTime))||'Signed in · no hours':!sunAllOn(c)&&!c.sundaySpecial?'Closed Sunday':'Sun '+(range(c.sundayOpen,c.sundayClose)||'· no hours set');
- $('bHours').textContent=shut||(c.hoursOn&&c.openTime&&c.closeTime?'Hours on':'Hours off');
+ $('bStatus').textContent=shut||'Open';
+ $('bWeek').textContent=(c.hoursOn&&range(c.openTime,c.closeTime))||'Off';
+ $('bSunday').textContent=sunAllOn(c)?'All Orders':c.sundaySpecial?sunList(c).join(', ')||'None selected':'Off';
  $('bStore').textContent=$('signedIn').hidden?'Signed out':shut||hours;
  $('bPrint').textContent=!btOn()?'Print screen':p?p.name||'Direct':'RawBT';
  $('bCalls').textContent=callerOn()?'Caller on':'Caller off';
@@ -1218,8 +1229,8 @@ function saveShop(patch){
 }
 for(const[id,key]of[['hoursOn','hoursOn'],['paused','paused'],['openTime','openTime'],['closeTime','closeTime'],['sunOpen','sundayOpen'],['sunClose','sundayClose']])
  $(id).onchange=()=>saveShop({[key]:$(id).type==='checkbox'?$(id).checked:$(id).value});
-$('sunSpecial').onchange=e=>{const on=e.target.checked;saveShop(on?{sundaySpecial:true,sundayAll:false,sundayAllOrders:false}:{sundaySpecial:false})};
-$('sunAll').onchange=e=>{const on=e.target.checked;saveShop({sundayAll:on,sundayAllOrders:on,...(on&&{sundaySpecial:false})})};
+$('sunSpecial').onchange=e=>{const on=e.target.checked;lockSun();$('sunBox').open=on;if(on)$('sunAll').checked=false;saveShop(on?{sundaySpecial:true,sundayAll:false,sundayAllOrders:false}:{sundaySpecial:false})};
+$('sunAll').onchange=e=>{const on=e.target.checked;if(on){$('sunSpecial').checked=false;lockSun()}saveShop({sundayAll:on,sundayAllOrders:on,...(on&&{sundaySpecial:false})})};
 $('closedToday').onchange=e=>saveShop({closedDate:e.target.checked?istDay():''});
 $('custPick').onclick=e=>{const b=e.target.closest('button');if(b)saveShop({customerTheme:b.dataset.cust})};
 // Rolls Closed Today and the header over at midnight.

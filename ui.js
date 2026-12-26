@@ -347,3 +347,20 @@ if (!window.claude) start();
 
 // Tapping anywhere outside an open ⋮ menu closes it.
 document.addEventListener('pointerdown', e => { for (const d of document.querySelectorAll('details.more[open]')) if (!d.contains(e.target)) d.open = false }, true);
+
+// Keeps a focused Settings field (and the Sign In button) above the on-screen keyboard.
+{
+  const page = document.getElementById('settings');
+  const typing = t => !!t?.matches?.('textarea, input:not([type=checkbox],[type=radio],[type=file],[type=button],[type=time],[type=date])');
+  let scroll, restore;
+  page.addEventListener('focusin', e => {
+    if (!typing(e.target)) return;
+    clearTimeout(scroll); clearTimeout(restore);
+    page.style.paddingBottom = '45vh';
+    scroll = setTimeout(() => (e.target.closest('#signIn') || e.target).scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
+  });
+  // Removed late, so the page does not jump while Sign In is being tapped.
+  page.addEventListener('focusout', () => {
+    restore = setTimeout(() => { if (!(page.contains(document.activeElement) && typing(document.activeElement))) page.style.paddingBottom = '' }, 400);
+  });
+}

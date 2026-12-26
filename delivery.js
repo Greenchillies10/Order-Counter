@@ -26,12 +26,12 @@ $('locSlot').innerHTML = `<div style="display:flex;justify-content:space-between
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button type="button" id="dHere">Use Current Location</button><button type="button" id="dPick">Pick on Map</button></div>
 <a id="dLocLink" target="_blank" rel="noopener">View on Map</a>`;
 const box = document.createElement('div');
-box.innerHTML = `<details class="nest sub"><summary><span>Distance-based minimum order</span><span class="badge" id="bMin"></span></summary>
+box.innerHTML = `<details class="nest sub"><summary><span>Distance-Based Minimum Order</span><span class="badge" id="bMin"></span></summary>
 <label class="switch">Enable Distance-Based Minimum Order<input id="dMinOn" type="checkbox" role="switch"></label>
 <small id="dMinNote"></small>
 <div id="dTierBox"><div style="margin:10px 0"><b>Tier 1 (Near)</b><div>0 km up to <input id="dKm1" type="number" min="0" step="any" inputmode="decimal" aria-label="Tier 1 limit in km" style="width:6em"> km</div><label>Minimum order (₹)<input id="dMin1" type="number" min="0" step="any" inputmode="decimal" style="width:100%"></label></div><div style="margin:10px 0"><b>Tier 2 (Mid)</b><div><span id="dFrom2">…</span> km up to <input id="dKm2" type="number" min="0" step="any" inputmode="decimal" aria-label="Tier 2 limit in km" style="width:6em"> km</div><label>Minimum order (₹)<input id="dMin2" type="number" min="0" step="any" inputmode="decimal" style="width:100%"></label></div><div style="margin:10px 0"><b>Tier 3 (Beyond)</b><div>Beyond <span id="dFrom3">…</span> km</div><label>Minimum order (₹)<input id="dMin3" type="number" min="0" step="any" inputmode="decimal" style="width:100%"></label></div><small id="dPreview" aria-live="polite"></small></div>
 <button type="button" class="wide go" id="dSave">Save minimum order</button></details>
-<details class="nest sub"><summary><span>Hostel names</span><span class="badge" id="bHostels"></span></summary>
+<details class="nest sub"><summary><span>Hostel Names</span><span class="badge" id="bHostels"></span></summary>
 <button type="button" class="wide" id="dHostelEdit">Edit Hostels</button>
 <small id="dHostelNote"></small>
 <fieldset id="dHostelSet" disabled style="border:0;padding:0;margin:0;min-width:0"><div id="dHostels"></div><button type="button" class="wide" id="dHostelAdd">Add hostel</button></fieldset></details>`;
