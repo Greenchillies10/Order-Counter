@@ -44,6 +44,9 @@
         "gps": {
           ".validate": "newData.isString() && newData.val().length <= 120"
         },
+        "deliveryMode": { ".validate": "newData.val() === 'delivery' || newData.val() === 'hostel' || newData.val() === 'takeaway'" },
+        "distanceKm": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "hostelName": { ".validate": "newData.isString() && newData.val().length <= 100" },
         "payment": {
           ".validate": "newData.val() === 'Cash' || newData.val() === 'UPI'"
         },

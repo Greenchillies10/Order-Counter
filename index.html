@@ -1017,7 +1017,7 @@ async function receiveOrder(key,v){
  const notes=[];
  if(total!==num(v.total))notes.push(`Customer was shown ${rs(num(v.total))}. Confirm the total.`);
  if(unknown.length)notes.push('Not on this menu: '+unknown.join(', '));
- const ok=await put('orders',{id:key,orderType:'online',phone,name:text(v.name).slice(0,60),addr:text(v.location).slice(0,200),items,total,method:v.payment==='UPI'?'UPI':'Cash',paid:'Pending',status:'New Order',ts,online:true,...(/^https:\/\/www\.google\.com\/maps\?q=-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(v.gps)?{gps:v.gps}:{}),cook:text(v.note).slice(0,200),note:notes.join(' '),...(/^GC-\d{4}$/.test(v.upiRef)?{upiRef:v.upiRef}:{})});
+ const ok=await put('orders',{id:key,orderType:'online',phone,name:text(v.name).slice(0,60),addr:text(v.location).slice(0,200),items,total,method:v.payment==='UPI'?'UPI':'Cash',paid:'Pending',status:'New Order',ts,online:true,...(/^(https:\/\/www\.google\.com\/maps\?q=)?-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(v.gps)?{gps:v.gps.startsWith('https:')?v.gps:'https://www.google.com/maps?q='+v.gps}:{}),cook:text(v.note).slice(0,200),note:notes.join(' '),...(/^GC-\d{4}$/.test(v.upiRef)?{upiRef:v.upiRef}:{})});
  if(ok)pay.arrived();
  if(ok)announce(`New online order: ${text(v.name).slice(0,30)}, ${rs(total)}`,'orders');
  return ok
