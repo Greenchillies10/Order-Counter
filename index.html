@@ -78,9 +78,14 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 #settings .acc>:not(summary),#settings .acc>:not(summary) *{font-family:'Lora','Crimson Text',Georgia,serif;font-size:14px;font-weight:400}
 #settings .acc .nest>summary .badge,#settings .acc .row .badge{font-size:.75rem}
 /* + New order menu buttons, Order-Menu style */
-#menuRows .mrow{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:52px;margin-bottom:10px;text-align:left;text-transform:none;font-weight:400;font-family:'Lora','Crimson Text',Georgia,serif;background:#FAF6EE;color:#1C3B2B;border:1.5px solid #9A7B3E}
+#menuRows .mrow{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;min-height:52px;margin-bottom:10px;text-align:center;text-transform:none;font-weight:400;font-family:'Lora','Crimson Text',Georgia,serif;background:#FAF6EE;color:#1C3B2B;border:1.5px solid #9A7B3E}
 #menuRows .mrow:active,#menuRows .mrow[aria-expanded=true]{background:linear-gradient(rgba(28,59,43,.14),rgba(28,59,43,.14)),#FAF6EE;border:2px solid #9A7B3E}
 #menuRows .mrow em{font-style:normal;font-size:.75rem;white-space:nowrap;color:#6f5626;background:rgba(154,123,62,.14);border:1px solid #9A7B3E;border-radius:20px;padding:1px 8px}
+/* Online Store & Hours sub-category titles: regular Lora, small arrow, one line */
+#settings #shopSettings .nest.sub>summary,#settings #shopSettings .nest.sub>summary>span:first-child{font-family:'Lora','Crimson Text',Georgia,serif;font-size:14px;font-weight:400;text-transform:none;letter-spacing:normal}
+#settings #shopSettings .nest.sub>summary>span:first-child{flex:1 0 auto;white-space:nowrap}
+#settings #shopSettings .nest.sub>summary>.badge{min-width:0;text-align:right}
+#settings #shopSettings .nest.sub>summary::before{font-size:10px;width:10px}
 /* Are you sure popup */
 #menuSure{min-width:min(300px,90vw)}#menuSure .row{justify-content:center;flex-wrap:nowrap}#menuSure .row button{flex:1 1 0;max-width:160px}
 </style>
