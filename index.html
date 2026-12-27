@@ -102,6 +102,14 @@ input[type=checkbox]{accent-color:#1C3B2B}
 .mv{display:flex;gap:6px;flex:none}
 /* Are you sure popup */
 #menuSure{min-width:min(300px,90vw)}#menuSure .row{justify-content:center;flex-wrap:nowrap}#menuSure .row button{flex:1 1 0;max-width:160px}
+:root[data-app=premium] body{background:#FAF6EE}
+:root[data-app=premium] .box,:root[data-app=premium] .ticket,:root[data-app=premium] .tile,:root[data-app=premium] .tile.busy,:root[data-app=premium] .rep,:root[data-app=premium] .cbar,:root[data-app=premium] #queue,:root[data-app=premium] #menuRows .mrow,:root[data-app=premium] #orders .ticket.isnew{background:#FFFFFF!important}
+:root[data-app=premium] .box,:root[data-app=premium] .tile,:root[data-app=premium] .rep,:root[data-app=premium] #queue,:root[data-app=premium] #menuRows .mrow{border:1px solid #D8CCB4!important}
+:root[data-app=premium] .tile.occupied{border-top:5px solid #9A7B3E!important}
+:root[data-app=premium] nav{background:#1C3B2B!important;border-top:1px solid #9A7B3E!important}
+:root[data-app=premium] nav button{background:transparent!important;color:#D8CCB4!important}
+:root[data-app=premium] nav button.on{background:rgba(250,246,238,.14)!important;color:#FAF6EE!important;border:2px solid #C9A961!important}
+.acts{display:flex;justify-content:flex-end;gap:6px;flex:0 0 132px;flex-shrink:0}
 </style>
 <script>
 // Owner App Theme is saved on this phone only. Premium unless Classic was chosen.
@@ -159,9 +167,9 @@ try{setAppTheme(localStorage.getItem('appTheme'))}catch{setAppTheme()}
    <label class="switch"><span style="white-space:nowrap">Closed Today <span style="font-size:11px;font-weight:400;opacity:.65">(turns itself off tomorrow)</span></span><input id="closedToday" type="checkbox" role="switch"></label>
    <hr><label for="editLimit">Order Edit Time Limit (minutes)</label><div class="lock"><input id="editLimit" type="number" min="0" inputmode="numeric" disabled><button type="button" data-edit="editLimit">Edit</button><button type="button" class="go" data-ok="editLimit" hidden>Confirm</button><button type="button" data-no="editLimit" hidden>Cancel</button></div>
    <label for="alertSecs" style="display:block;margin-top:12px">New Order Alert Duration (seconds)</label><div class="lock"><input id="alertSecs" type="number" min="1" max="600" inputmode="numeric" disabled><button type="button" data-edit="alertSecs">Edit</button><button type="button" class="go" data-ok="alertSecs" hidden>Confirm</button><button type="button" data-no="alertSecs" hidden>Cancel</button></div>
-   <hr><label class="switch">Hide Call Button (Tablet / No-SIM Mode)<input id="hideCall" type="checkbox" role="switch"></label><small>This device only.</small>
+   <hr><label class="switch">Tablet / No-SIM Mode (Forward Number instead of Call)<input id="hideCall" type="checkbox" role="switch"></label><small>This device only.</small>
    <hr><label class="switch">Kitchen Prep Timer<input id="prepOn" type="checkbox" role="switch"></label>
-   <label for="prepMins">Prep time (minutes)</label><input id="prepMins" type="number" min="1" max="240" inputmode="numeric">
+   <label for="prepMins">Prep time (minutes)</label><div class="lock"><input id="prepMins" type="number" min="1" max="240" inputmode="numeric" disabled><button type="button" data-edit="prepMins">Edit</button><button type="button" class="go" data-ok="prepMins" hidden>Save</button></div>
    <div class="pills" id="prepChips" role="group" aria-label="Prep time presets"><button type="button" data-prep="15">15m</button><button type="button" data-prep="25">25m</button><button type="button" data-prep="35">35m</button><button type="button" data-prep="45">45m</button></div>
    </details>
    <details class="nest sub"><summary><span>Mon – Sat Hours</span><span class="badge" id="bWeek"></span></summary>
@@ -324,8 +332,8 @@ const arrows=(act,id,name,first,last)=>`<span class="mv">${btn(act,id,'↑',`cla
 function itemRow(m,i,rows){
  const price=m.p>0?rs(m.p):'No price';
  if(reorder)return `<div class="dish"><span class="dn">${esc(m.n)}${stockNote(m)}</span><span class="pr">${price}</span>${arrows('moveDish',m.id,m.n,i===0,i===rows.length-1)}</div>`;
- if(inline?.id===m.id)return `<div class="dish editing"><input id="inName" data-inline="n" aria-label="Dish name" value="${esc(inline.n)}"><input id="inPrice" data-inline="p" type="number" min="1" inputmode="decimal" placeholder="₹" aria-label="Price" value="${esc(inline.p)}">${btn('inSave',m.id,'✓','class="ic go" aria-label="Save"')}${btn('inCancel',m.id,'✕','class="ic" aria-label="Cancel"')}</div>`;
- return `<div class="dish">${btn('inEdit',m.id,esc(m.n)+stockNote(m),'class="tapedit dn" data-field="inName"')}${btn('inEdit',m.id,price,'class="tapedit pr" data-field="inPrice"')}${ic('toggle',m.id,m.on?'off':'on',m.on?'Mark Out of Stock':'Mark In Stock')}${ic('edit',m.id,'edit','Edit dish or move to another category')}${ic('del',m.id,'del','Remove')}</div>`
+ if(inline?.id===m.id)return `<div class="dish editing"><input id="inName" data-inline="n" aria-label="Dish name" value="${esc(inline.n)}"><input id="inPrice" data-inline="p" type="number" min="1" inputmode="decimal" placeholder="₹" aria-label="Price" value="${esc(inline.p)}">${btn('inSave',m.id,'✓','class="ic go" aria-label="Save"')}${btn('inCancel',m.id,'✕','class="ic" aria-label="Cancel"')}${btn('edit',m.id,'⇄','class="ic" aria-label="Move to another category" title="Move to another category"')}</div>`;
+ return `<div class="dish"><span class="dn">${esc(m.n)}${stockNote(m)}</span><span class="pr">${price}</span><div class="acts">${ic('toggle',m.id,m.on?'off':'on',m.on?'Mark Out of Stock':'Mark In Stock')}${ic('inEdit',m.id,'edit','Edit dish')}${ic('del',m.id,'del','Remove')}</div></div>`
 }
 async function saveInline(){
  const m=menu.find(x=>x.id===inline?.id);
@@ -395,7 +403,7 @@ const menuHead=(c,rows,open)=>reorder
  ?`<div class="cat ch">${fold(c,rows.length,open,'',0,'data-list="items"')}${arrows('moveCat',c,c,categories()[0]===c,categories().at(-1)===c)}</div>`
  :renaming===c
  ?`<div class="cat ch"><input id="catName" aria-label="Category name" value="${esc(renameText)}">${btn('catSave',c,'Save','class="go"')}${btn('catCancel',c,'Cancel')}</div>`
- :`<div class="cat ch">${fold(c,rows.length,open,catOff(c)?'<small>Unavailable</small>':'',0,'data-list="items"')}${ic('catToggle',c,catOff(c)?'on':'off',catOff(c)?'Mark category Available':'Mark category Unavailable')}${ic('catEdit',c,'edit','Edit category name')}${ic('catDel',c,'del','Delete category')}</div>`;
+ :`<div class="cat ch">${fold(c,rows.length,open,catOff(c)?'<small>Unavailable</small>':'',0,'data-list="items"')}<div class="acts">${ic('catToggle',c,catOff(c)?'on':'off',catOff(c)?'Mark category Available':'Mark category Unavailable')}${ic('catEdit',c,'edit','Edit category name')}${ic('catDel',c,'del','Delete category')}</div></div>`;
 document.addEventListener('input',e=>{if(e.target.id==='catName')renameText=e.target.value});
 async function updateCategory(c,change){for(const m of menu.filter(x=>cat(x)===c))if(!await put('menu',{...m,...change}))return false;return true}
 async function categoryAction(act,c,sure){
@@ -837,6 +845,7 @@ if(window.Capacitor?.isNativePlatform?.()){
   try{await plugin.printDirect({address:p.address,data:base64('GREEN CHILLIES - TEST\n'+'1234567890'.repeat(4)+'12345678\n\n\n\n\n')});say('Test sent to the printer.')}catch(e){say(e.message)}
  };
 }
+window.printSlip=t=>print(t);
 async function print(text){
  if(!text)return say('Nothing on this order is marked to print on the KOT.');
  if(!text)return;
@@ -984,7 +993,7 @@ document.addEventListener('click',async e=>{
   await cloud?.reserve(o.id);
   return print(receipt(act,orders.find(x=>x.id===o.id)||o,+b.dataset.b))
  }
- if(act==='inEdit'&&m){inline={id,n:m.n,p:m.p||''};renaming=null;draw();$(b.dataset.field).focus()}
+ if(act==='inEdit'&&m){inline={id,n:m.n,p:m.p||''};renaming=null;draw();$('inName').focus()}
  if(act==='inCancel'){inline=null;draw()}
  if(act==='inSave')return saveInline();
  if(act==='moveDish'||act==='moveCat')return move(act,id,Number(b.dataset.dir));
@@ -993,7 +1002,7 @@ document.addEventListener('click',async e=>{
  if(act==='less'){if(--cart[id].q<1)delete cart[id];drawCart()}
  if(act==='pickPhone')usePhone(id);
  if(act==='toggle'){if(!m.on&&!(m.p>0))say('Set a price with Edit before marking this in stock.');else if(await menuSure(`Mark ${m.n} ${m.on?'Unavailable':'Available'}?`))await put('menu',{...(menu.find(x=>x.id===id)||m),on:!m.on})}
- if(act==='edit'){editing=m;$('dish').value=m.n;$('price').value=m.p||'';drawCats(cat(m));$('newCat').value='';$('formTitle').textContent='Edit dish';scrollTo(0,0);$('dish').focus()}
+ if(act==='edit'){if(inline){inline=null;draw()}editing=m;$('dish').value=m.n;$('price').value=m.p||'';drawCats(cat(m));$('newCat').value='';$('formTitle').textContent='Edit dish';scrollTo(0,0);$('dish').focus()}
  if(act==='del'&&m&&await menuSure(`Delete ${m.n}?`))remove('menu',id);
  if(act==='editOrder'&&o)editOrder(o);
  if(act==='delOrder'&&sure()&&await remove('orders',id)){cloud?.dropStatus(o);held=held.filter(h=>h.editId!==id);if(editId===id)finish();else load(snapshot())}
@@ -1200,11 +1209,16 @@ const clampMins=v=>Math.min(240,Math.max(1,Math.round(Number(v))||25));
 const prepDefault=()=>clampMins(shopConfig.prepMins);
 function showPrep(){
  $('prepOn').checked=!!shopConfig.prepTimerEnabled;
- if(document.activeElement!==$('prepMins'))$('prepMins').value=prepDefault();
+ if($('prepMins').disabled)$('prepMins').value=prepDefault();
+ for(const b of $('prepChips').children)b.disabled=$('prepMins').disabled;
  for(const b of $('prepChips').children){const on=Number(b.dataset.prep)===prepDefault();b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
 }
 $('prepOn').onchange=()=>saveShop({prepTimerEnabled:$('prepOn').checked,prepMins:prepDefault()});
-$('prepMins').onchange=()=>{const v=clampMins($('prepMins').value);$('prepMins').value=v;saveShop({prepMins:v})};
+{const row=$('prepMins').parentElement,set=locked=>{lock('prepMins',locked);for(const b of $('prepChips').children)b.disabled=locked};
+ set(true);
+ row.querySelector('[data-edit]').onclick=()=>{set(false);$('prepMins').focus()};
+ row.querySelector('[data-ok]').onclick=()=>{const v=clampMins($('prepMins').value);$('prepMins').value=v;saveShop({prepMins:v});set(true)};
+}
 $('prepChips').onclick=e=>{const b=e.target.closest('button');if(b){$('prepMins').value=b.dataset.prep;saveShop({prepMins:Number(b.dataset.prep)})}};
 try{$('hideCall').checked=localStorage.getItem('hideCall')==='on'}catch{}
 $('hideCall').onchange=()=>{try{localStorage.setItem('hideCall',$('hideCall').checked?'on':'off')}catch{}draw()};
@@ -1419,7 +1433,7 @@ $('sort').onchange=()=>{try{localStorage.setItem('onlineSort',$('sort').value)}c
 window.redrawOrders=()=>draw();
 $('allDates').onclick=()=>{$('date').value='';draw()};
 filter='New Order';
-$('key').innerHTML=[['off','Mark Out of Stock'],['edit','Edit'],['del','Remove']].map(([i,l])=>`<span>${ICON[i]}${l}</span>`).join('')+'<span>Tap a name or price to edit it.</span>';
+$('key').innerHTML=[['off','Mark Out of Stock'],['edit','Edit'],['del','Remove']].map(([i,l])=>`<span>${ICON[i]}${l}</span>`).join('');
 $('day').value=dayOf(Date.now());show('new');draw();
 if('serviceWorker' in navigator&&!window.Capacitor)navigator.serviceWorker.register('sw.js').catch(()=>{});
 navigator.storage?.persist?.().catch(()=>{});

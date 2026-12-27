@@ -25,9 +25,14 @@ setInterval(() => document.querySelectorAll('.ago[data-ts]').forEach(e => { cons
 // Line 3 of a card: how the order goes out and where, written once.
 const place = (o, mode) => {
   let at = String(o.addr || '').trim();
-  if (mode.startsWith('HOSTEL')) return `Hostel · ${at.replace(/^hostel(\s+delivery)?\s*[:\-–]\s*/i, '') || mode.slice(8)}`;
+  at = at.replace(/^((hostel|home)(\s+delivery)?\s*([:·]|\s[-–])\s*)+/i, '');
+  if (mode.startsWith('HOSTEL')) return at || mode.slice(8);
   if (mode === 'TAKEAWAY') return /^(take ?away|pick ?up|parcel)( order)?$/i.test(at) || !at ? 'Takeaway' : `Takeaway · ${at}`;
-  return at ? `Home · ${at}` : 'Home delivery';
+  return at || 'Home delivery';
+};
+const mapUrl = v => {
+  const s = String(v || '').trim(), c = s.match(/(?:q=|geo:)(-?[\d.]+),\s*(-?[\d.]+)/);
+  return c ? `https://google.com/maps?q=${c[1]},${c[2]}` : 'https://' + s.replace(/^(https?:)?\/\//i, '');
 };
 const stored = key => { try { return localStorage.getItem(key) } catch { return null } };
 const config = () => { try { return JSON.parse(stored('shopConfig')) || {} } catch { return {} } };
@@ -79,10 +84,10 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
 .prep{display:flex;align-items:center;gap:6px;margin:10px 0}.prep span{flex:1;min-width:0;font-size:.9rem;font-weight:600}.prep button{min-height:36px;padding:2px 12px;font-size:.85rem}
 .ticket .payline{margin:12px 0}.ticket>.go.wide{margin:0}
 #orders .chip.due{background:#F5EFE2;color:#6f5626;border-color:#9A7B3E}
-#queue{padding:6px 12px;margin-bottom:8px}#queue summary{cursor:pointer;min-height:32px;align-content:center;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#queue[open] summary{white-space:normal}
+#queue{padding:6px 12px;margin-bottom:8px}#queue summary{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:32px;align-content:center;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#queue summary span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}#queue summary button{flex:none;min-height:32px;padding:2px 8px;font-size:.8rem}#queue[open] summary,#queue[open] summary span{white-space:normal}
 :root[data-app=premium] #queue{background:#FAF6EE;border-color:#D8CCB4}
 #orders .ticket.shut{padding:10px 12px}.ticket.shut>:not(.fold){display:none!important}
-.fold{display:grid;gap:3px;width:100%;text-align:left;border:0;background:none;padding:0;font-weight:400}.fold>span{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0}.fold b{min-width:0;overflow-wrap:anywhere}.fold>.who{justify-content:flex-start;gap:4px 12px}.fold>.where{justify-content:flex-start;overflow-wrap:anywhere}.fold .when{display:flex;align-items:center;gap:8px}
+.fold{display:grid;gap:3px;width:100%;text-align:left;border:0;background:none;padding:0;font-weight:400}.fold>span{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0}.fold b{min-width:0;overflow-wrap:anywhere}.fold>.who{justify-content:flex-start;gap:4px 12px}.fold>.where{font-weight:700;justify-content:flex-start;overflow-wrap:anywhere}.fold .when{display:flex;align-items:center;gap:8px}
 .ago{border:1px solid #D8CCB4;border-radius:20px;padding:0 8px;font-size:.8rem;font-weight:600;background:#F5EFE2;color:#4f4a3a;white-space:nowrap}.ago.warn{background:#EFE0B8;border-color:#C7AD6E}.ago.late{background:#F0DCD5;border-color:#C79A90;color:#7c2f24}
 .fold .state{border:1px solid #D8CCB4;border-radius:20px;padding:0 8px;font-size:.75rem;font-weight:700;background:#F5EFE2;color:#5b5443}.fold .state.s0{border-color:#9A7B3E;color:#6f5626}.fold .state.s1{background:#E8ECF3;border-color:#5B6E8C;color:#3f506c}.fold .state.s2{background:#E5EDE7;border-color:#1C3B2B;color:#1C3B2B}.fold .state.s3{background:#F3E4E0;border-color:#A8736B;color:#7c2f24}.fold .state.add{background:#EFE7F0;border-color:#9C85A3;color:#5c4266}
 .sortrow{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:8px;white-space:nowrap}.sortrow select{margin:0;min-width:0}
@@ -108,11 +113,19 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
   const pills = $('pills'), search = $('date').closest('.box'), labels = { '': 'All', 'New Order': 'New', Preparing: 'Preparing', 'Out for Delivery': 'Out for Delivery', Delivered: 'Delivered', pending: 'Pending', Cancelled: 'Cancelled' };
   for (const [value, text] of Object.entries(labels)) { const b = pills.querySelector(`[data-filter="${value}"]`); b.innerHTML = text + '<b></b>'; pills.append(b) }
   search.hidden = true;
-  const toggle = tap('wide', 'Search / Date ▾', () => { search.hidden = !search.hidden; mark() });
-  const mark = () => toggle.textContent = `Search / Date ${search.hidden ? '▾' : '▴'}${$('date').value || $('q').value ? ' • filter on' : ''}`;
+  const toggle = tap('wide', 'Search / Date ▼', () => { search.hidden = !search.hidden; mark() });
+  const sel = $('sort'), sortBox = el('div', 'box');
+  sel.closest('label').style.display = 'none'; sortBox.hidden = true;
+  for (const o of sel.options) { const b = tap('wide', o.textContent, () => { sel.value = o.value; sortBox.hidden = true; sel.onchange() }); b.dataset.v = o.value; sortBox.append(b) }
+  const sortBtn = tap('wide', 'Sort ▼', () => { sortBox.hidden = !sortBox.hidden; mark() });
+  const mark = () => {
+    toggle.textContent = `Search / Date ${search.hidden ? '▼' : '▲'}${$('date').value || $('q').value ? ' • filter on' : ''}`;
+    sortBtn.textContent = `Sort ${sortBox.hidden ? '▼' : '▲'}`;
+    for (const b of sortBox.children) b.setAttribute('aria-pressed', b.dataset.v === sel.value);
+  };
   search.before(toggle);
   const card = document.createElement('div'); card.className = 'box'; card.style.cssText = 'padding:8px;margin-bottom:8px';
-  toggle.before(card); card.append(pills); pills.style.margin = '0';
+  toggle.before(card, sortBtn, sortBox); card.append(pills); pills.style.margin = '0';
 
   // Dishes still to cook across every open online order.
   const queue = el('details', 'box');
@@ -120,11 +133,21 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
   queue.addEventListener('toggle', () => { try { localStorage.setItem('queueOpen', queue.open ? '1' : '0') } catch {} });
   $('orders').prepend(queue);
   function drawQueue(all) {
-    const totals = new Map();
-    for (const o of all) if (o.orderType !== 'dine-in' && ['New Order', 'Preparing'].includes(statusOf(o)))
-      for (const i of allLines(o)) if (!i.nokot && i.n !== 'Delivery Charge') totals.set(i.n, (totals.get(i.n) || 0) + i.q);
-    const rows = [...totals].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    queue.innerHTML = `<summary>Cooking Queue: ${rows.map(([n, q]) => `${q}× ${esc(n)}`).join(' • ') || 'nothing waiting'}</summary>${rows.map(([n, q]) => `<div class="line"><span>${esc(n)}</span><b>${q}×</b></div>`).join('')}`;
+    const count = states => {
+      const totals = new Map();
+      for (const o of all) if (o.orderType !== 'dine-in' && states.includes(statusOf(o)))
+        for (const i of allLines(o)) if (!i.nokot && i.n !== 'Delivery Charge') totals.set(i.n, (totals.get(i.n) || 0) + i.q);
+      return [...totals].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    };
+    const rows = count(['New Order', 'Preparing']);
+    const groups = [['🆕 Just Arrived (New)', 'JUST ARRIVED (NEW)', count(['New Order'])], ['🔥 Already Preparing', 'ALREADY PREPARING', count(['Preparing'])]].filter(g => g[2].length);
+    queue.innerHTML = `<summary><span>Cooking Queue: ${rows.map(([n, q]) => `${q}× ${esc(n)}`).join(' • ') || 'nothing waiting'}</span>${rows.length ? '<button type="button">🖨️ Print Queue</button>' : ''}</summary>${groups.map(([title, , list]) => `<div class="sub">${title}</div>${list.map(([n, q]) => `<div class="line"><span>${esc(n)}</span><b>${q}×</b></div>`).join('')}`).join('')}`;
+    const print = queue.querySelector('summary button');
+    if (print) print.onclick = e => {
+      e.preventDefault();
+      const slip = ['KITCHEN BATCH SLIP', new Date().toLocaleString('en-GB'), ...groups.flatMap(([, title, list]) => ['', `--- ${title} ---`, ...list.map(([n, q]) => `${q} X ${n.toUpperCase()}`)])].join('\n');
+      window.printSlip?.(slip.replace(/[^\x20-\x7e\n]/g, ' ') + '\n\n\n\n');
+    };
   }
 
   function drawOnline() {
@@ -159,14 +182,14 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
       }));
       del.className = 'danger'; del.innerHTML = 'Delete order'; more.lastChild.append(del); top.append(more);
       const link = (href, icon, label, extra = 'target="_blank" rel="noopener"') => `<a class="call" href="${href}" aria-label="${label}" title="${label}" ${extra}>${icon}</a>`;
-      const contact = el('div', 'act contact', (stored('hideCall') === 'on' ? '' : link(`tel:${phone}`, '📞', 'Call', '')) + link(`https://wa.me/91${phone}`, '💬', 'WhatsApp'));
+      const contact = el('div', 'act contact', (stored('hideCall') === 'on' ? link(`https://wa.me/?text=${encodeURIComponent(`Customer: ${o.name || 'Customer'}\nOrder ID: ${window.invoiceNo?.(o.id, o.ts) || '-'}\nPhone: +91 ${phone}`)}`, '📲', 'Forward Number') : link(`tel:${phone}`, '📞', 'Call', '')) + link(`https://wa.me/91${phone}`, '💬', 'WhatsApp'));
       if (o.gps) {
-        const text = `Delivery\nName: ${o.name || 'Customer'}\nPhone: ${o.phone}\nAddress: ${o.addr}\nTotal: ₹${o.total} (${o.paid === 'Paid' ? 'paid' : 'collect'})\nLocation: ${o.gps}`;
-        contact.insertAdjacentHTML('beforeend', link(esc(o.gps), '📍', 'Map') + link(`https://wa.me/?text=${encodeURIComponent(text)}`, '↗️', 'Share Location'));
+        const text = `Delivery\nName: ${o.name || 'Customer'}\nPhone: ${o.phone}\nAddress: ${o.addr}\nTotal: ₹${o.total} (${o.paid === 'Paid' ? 'paid' : 'collect'})\nLocation:\n${mapUrl(o.gps)}`;
+        contact.insertAdjacentHTML('beforeend', link(esc(mapUrl(o.gps)), '📍', 'Map') + link(`https://wa.me/?text=${encodeURIComponent(text)}`, '↗️', 'Share Location'));
       }
       const norm = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' '), ten = v => String(v || '').replace(/\D/g, '').slice(-10);
       const verified = norm(o.name) && phone.length === 10 && all.some(x => x.id !== o.id && x.ts < o.ts && x.status === 'Delivered' && norm(x.name) === norm(o.name) && ten(x.phone) === phone);
-      const mode = orderMode(o), number = window.invoiceNo?.(o.id, o.ts) || '#' + String(o.id).replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase();
+      const mode = orderMode(o), number = window.invoiceNo?.(o.id, o.ts) || 'No invoice yet';
       const stateText = { 'New Order': 'New', Preparing: 'Preparing', 'Out for Delivery': 'Out for Delivery', Delivered: 'Delivered', Cancelled: 'Cancelled' }[state];
       const tone = { 'New Order': 's0', Preparing: 's1', 'Out for Delivery': 's2', Cancelled: 's3' }[state] || '';
       const since = state === 'Delivered' || state === 'Cancelled' ? '' : `<span class="${ago(o.ts).cls}" data-ts="${Number(o.ts)}">${ago(o.ts).text}</span>`;
