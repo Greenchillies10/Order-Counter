@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Orders">
 <meta name="claude:search" content="A restaurant order and delivery manager. Staff take orders from the menu, track payment and delivery status, manage dishes and see daily sales.">
-<link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;600;800&family=Cinzel:wght@600;700&family=Crimson+Text:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;600;800&family=Cinzel:wght@600;700&family=Crimson+Text:wght@400;600;700&family=Lora:wght@400&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#eef2ec;--card:#fff;--ink:#17261c;--mute:#5d6b61;--line:#cfd8cf;--leaf:#14603a;--on:#fff;--gold:#c98a00;--red:#b3372b;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#101a14;--card:#19261e;--ink:#e8f0ea;--mute:#9fb0a4;--line:#304236;--leaf:#4fbf85;--on:#06210f;--gold:#f0b429;--red:#ff8a7d}}
@@ -71,6 +71,18 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 :root[data-app=premium] nav button{border:2px solid transparent;border-radius:10px}
 :root[data-app=premium] nav .on,:root[data-app=premium] .pills .on,:root[data-app=premium] #dine .view .on,:root[data-app=premium] #tJoins .on,:root[data-app=premium] #oos .chips .on,:root[data-app=premium] #oos .list .on,:root[data-app=premium] .paypick input:checked+span,:root[data-app=premium] button[aria-pressed=true]{background:rgba(28,59,43,.14);color:#1C3B2B;border:2px solid #9A7B3E}
 :root[data-app=premium] :focus-visible{outline:3px solid #9A7B3E;outline-offset:2px}
+/* Compact sub-category arrows in Online Store & Hours */
+.nest.sub>summary{gap:6px}.nest.sub>summary::before{content:'▸';flex:none;width:.7em;font-size:.8rem}.nest.sub[open]>summary::before{content:'▾'}
+#bSunday{white-space:nowrap;max-width:none}
+/* Settings: regular-weight serif, like the printed menu card */
+#settings .acc>:not(summary),#settings .acc>:not(summary) *{font-family:'Lora','Crimson Text',Georgia,serif;font-size:14px;font-weight:400}
+#settings .acc .nest>summary .badge,#settings .acc .row .badge{font-size:.75rem}
+/* + New order menu buttons, Order-Menu style */
+#menuRows .mrow{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:52px;margin-bottom:10px;text-align:left;text-transform:none;font-weight:400;font-family:'Lora','Crimson Text',Georgia,serif;background:#FAF6EE;color:#1C3B2B;border:1.5px solid #9A7B3E}
+#menuRows .mrow:active,#menuRows .mrow[aria-expanded=true]{background:linear-gradient(rgba(28,59,43,.14),rgba(28,59,43,.14)),#FAF6EE;border:2px solid #9A7B3E}
+#menuRows .mrow em{font-style:normal;font-size:.75rem;white-space:nowrap;color:#6f5626;background:rgba(154,123,62,.14);border:1px solid #9A7B3E;border-radius:20px;padding:1px 8px}
+/* Are you sure popup */
+#menuSure{min-width:min(300px,90vw)}#menuSure .row{justify-content:center;flex-wrap:nowrap}#menuSure .row button{flex:1 1 0;max-width:160px}
 </style>
 <script>
 // Owner App Theme is saved on this phone only. Premium unless Classic was chosen.
@@ -147,11 +159,12 @@ try{setAppTheme(localStorage.getItem('appTheme'))}catch{setAppTheme()}
  <details class="box acc"><summary><h2>Online Payments</h2><span class="badge" id="bPay"></span></summary><small id="payNote">Sign in under Account / Sign In to change these.</small>
   <div id="paySettings" hidden>
    <label class="switch">Enable Preloaded UPI Checkout<input id="upiOn" type="checkbox" role="switch"></label>
-   <hr><div class="row"><span style="flex:1;min-width:0;overflow-wrap:anywhere">Merchant UPI ID: <b id="upiShown">Not set</b></span><button type="button" id="upiChange">Change UPI ID</button></div>
-   <div class="lock below" id="upiEdit" hidden><input id="upiId" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" placeholder="name@bank" aria-label="Merchant UPI ID" disabled><button type="button" class="go" id="upiSave">Save</button><button type="button" id="upiCancel">Cancel</button></div>
    <hr><label class="switch">Auto-Verify UPI Payments from Phone Notifications<input id="upiAuto" type="checkbox" role="switch"></label>
    <div class="row"><button type="button" id="upiGrant">Grant Notification Access</button><span class="badge" id="upiAccess">Not Enabled</span></div>
-   <small>Works in the Android app. Always check your UPI app or bank before trusting a payment.</small></div></details>
+   <small>Works in the Android app. Always check your UPI app or bank before trusting a payment.</small>
+   <hr><div class="row"><span style="flex:1;min-width:0;overflow-wrap:anywhere">Merchant UPI ID: <b id="upiShown">Not set</b></span><button type="button" id="upiChange">Change UPI ID</button></div>
+   <div class="lock below" id="upiEdit" hidden><input id="upiId" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" placeholder="name@bank" aria-label="Merchant UPI ID" disabled><button type="button" class="go" id="upiSave">Save</button><button type="button" id="upiCancel">Cancel</button></div>
+</div></details>
  <details class="box acc"><summary><h2>Incoming Calls &amp; Alerts</h2><span class="badge" id="bCalls"></span></summary><label class="switch">Caller autofill<input id="caller" type="checkbox" role="switch"></label><small id="callerNote"></small><button id="appSettings" hidden>Open app settings</button></details>
  <details class="box acc" id="syncCard"><summary><h2>Sync Menu</h2></summary></details>
  <details class="box acc"><summary><h2>Backup &amp; Restore</h2><span class="badge" id="bBackup"></span></summary><div class="row"><button class="go" id="export">Export data</button><button id="importData">Import data</button></div><input id="file" type="file" accept=".json,application/json" hidden><small>Export saves your dishes and orders to a file. Import adds them back and keeps what is already here.</small><div id="confirm" hidden><p id="confirmText"></p><div class="row"><button class="go" id="confirmYes">Import</button><button id="confirmNo">Cancel</button></div></div></details>
@@ -1101,7 +1114,7 @@ function badges(){
  const hours=!istSunday()?(c.hoursOn&&range(c.openTime,c.closeTime))||'Signed in · no hours':!sunAllOn(c)&&!c.sundaySpecial?'Closed Sunday':'Sun '+(range(c.sundayOpen,c.sundayClose)||'· no hours set');
  $('bStatus').textContent=shut||'Open';
  $('bWeek').textContent=(c.hoursOn&&range(c.openTime,c.closeTime))||'Off';
- $('bSunday').textContent=sunAllOn(c)?'All Orders':c.sundaySpecial?sunList(c).join(', ')||'None selected':'Off';
+ $('bSunday').textContent=sunAllOn(c)||c.sundaySpecial?range(c.sundayOpen,c.sundayClose)||'No hours set':'Off';
  $('bStore').textContent=$('signedIn').hidden?'Signed out':shut||hours;
  $('bPrint').textContent=!btOn()?'Print screen':p?p.name||'Direct':'RawBT';
  $('bCalls').textContent=callerOn()?'Caller on':'Caller off';
