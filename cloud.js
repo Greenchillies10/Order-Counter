@@ -315,14 +315,14 @@ export function createCloud({ getMenu, onAdopt, onOrder, onAddition, onConfig, o
   const SENT = 'statusSent', acked = load(SENT, {}), sentStatus = new Map(Object.entries(acked));
   const lines = list => (list || []).map(i => ({ n: String(i.n), p: Number(i.p) || 0, q: Number(i.q) || 0 }));
   const modeOf = o => o.orderType === 'dine-in' ? 'dine-in' : orderMode(o).split(':')[0].toLowerCase();
-  const body = (status, items, total, deliveryMode) => ({ status, items, total: Number(total) || 0, deliveryMode });
+  const body = (status, items, total, deliveryMode, prepMins) => ({ status, items, total: Number(total) || 0, deliveryMode, ...(prepMins > 0 ? { prepMins: Number(prepMins) } : {}) });
 
   // One entry per customer order key: an online order, or each customer batch on a table bill.
   function mirrors(o, all) {
     const cancelled = o.status === 'Cancelled';
     if (o.orderType !== 'dine-in') {
       const stage = { Preparing: 'preparing', 'Out for Delivery': 'ready', Delivered: 'delivered', Cancelled: 'cancelled' }[o.status] || 'received';
-      return o.online ? [[o.id, body(stage, lines(allLines(o)), o.total, modeOf(o))]] : [];
+      return o.online ? [[o.id, body(stage, lines(allLines(o)), o.total, modeOf(o), o.prepMins)]] : [];
     }
     const split = all.some(x => x.splitOf === o.id);
     return (o.keys || []).map(id => {
@@ -342,11 +342,15 @@ export function createCloud({ getMenu, onAdopt, onOrder, onAddition, onConfig, o
     const key = keyOf(id), json = JSON.stringify(value);
     if (sentStatus.get(key) === json) return;
     sentStatus.set(key, json);
-    api.set(api.ref(database, 'order_status/' + key), { ...value, updatedAt: api.serverTimestamp() }).then(() => {
+    const put = v => api.set(api.ref(database, 'order_status/' + key), { ...v, updatedAt: api.serverTimestamp() });
+    put(value).then(() => {
       acked[key] = json;
       for (const old of Object.keys(acked).slice(0, -300)) delete acked[old];
       try { localStorage.setItem(SENT, JSON.stringify(acked)) } catch {}
-    }, () => {
+    }, async () => {
+      // Rules published before prepMins reject it. The stage and dishes must still reach the customer.
+      const { prepMins, ...rest } = value;
+      if (prepMins) try { await put(rest); return status('Prep time was not sent. Publish the new database rules.', user) } catch {}
       status('Customer order tracking was not updated. Publish the new database rules.', user);
       setTimeout(() => sentStatus.delete(key), 30000);
     });
@@ -522,6 +526,8 @@ export function createCloud({ getMenu, onAdopt, onOrder, onAddition, onConfig, o
     ordersChanged: () => setTimeout(() => { pushShared(); syncTables(); syncStatus() }, 50),
     dropStatus,
     save: m => queue(m.id, publicDish(m)),
+    // Reordering changes many dishes: queue them all, then send once.
+    saveMany: list => { const q = read(); for (const m of list) q[keyOf(m.id)] = publicDish(m); write(q); changed(); flush() },
     remove: id => queue(id, null),
     publishAll,
     saveConfig,

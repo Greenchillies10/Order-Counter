@@ -2,6 +2,7 @@ import { orderMode, shortfall, isTakeaway } from './delivery.js';
 // Phone layout for the tab bar, Online Orders and Dine-In. It rearranges the buttons the app already draws.
 import { TABLES, joinedOf, billName, takenBy, freeSeats } from './seats.js';
 import { hasUnpriced } from './price.js';
+import { allLines } from './sync.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const rs = n => '₹' + Number(n).toLocaleString('en-IN');
@@ -17,14 +18,19 @@ const age = ts => {
   return { text: m < 60 ? `${m}m ago` : `${Math.floor(m / 60)}h ${m % 60}m ago`, level: m >= 35 ? ' late' : m >= 20 ? ' warn' : '' };
 };
 const timer = ts => { const a = age(ts); return `<span class="age${a.level}" data-ts="${Number(ts)}">${a.text}</span>` };
-// Online cards: the badge turns gradually from green (new) through amber (20 min) to red (40 min).
-const ago = ts => {
-  const m = Math.max(0, Math.floor((Date.now() - ts) / 60000));
-  const hue = m <= 20 ? 120 - m * 4 : Math.max(0, 40 - (m - 20) * 2);
-  return { text: m < 60 ? `${m}m ago` : `${Math.floor(m / 60)}h ${m % 60}m ago`, color: `hsl(${hue} 80% 72%)` };
-};
+// Online cards: the time badge stays muted, warming from 20 minutes and again from 35.
+const ago = ts => { const a = age(ts); return { text: a.text, cls: 'ago' + a.level } };
 const clock = ts => new Date(ts).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/[ap]m/i, x => x.toUpperCase());
-setInterval(() => document.querySelectorAll('.ago[data-ts]').forEach(e => { const a = ago(Number(e.dataset.ts)); e.textContent = a.text; e.style.background = a.color }), 15000);
+setInterval(() => document.querySelectorAll('.ago[data-ts]').forEach(e => { const a = ago(Number(e.dataset.ts)); e.textContent = a.text; e.className = a.cls }), 15000);
+// Line 3 of a card: how the order goes out and where, written once.
+const place = (o, mode) => {
+  let at = String(o.addr || '').trim();
+  if (mode.startsWith('HOSTEL')) return `Hostel · ${at.replace(/^hostel(\s+delivery)?\s*[:\-–]\s*/i, '') || mode.slice(8)}`;
+  if (mode === 'TAKEAWAY') return /^(take ?away|pick ?up|parcel)( order)?$/i.test(at) || !at ? 'Takeaway' : `Takeaway · ${at}`;
+  return at ? `Home · ${at}` : 'Home delivery';
+};
+const stored = key => { try { return localStorage.getItem(key) } catch { return null } };
+const config = () => { try { return JSON.parse(stored('shopConfig')) || {} } catch { return {} } };
 // Customer add-ons not yet opened on this phone.
 const addedAt = o => Math.max(0, ...(o.extras || []).filter(x => x.add && x.items.length).map(x => x.got || x.ts));
 const seenAddons = () => { try { return JSON.parse(localStorage.getItem('seenAddons')) || {} } catch { return {} } };
@@ -65,15 +71,22 @@ details.more>div{position:absolute;right:0;z-index:3;background:var(--card);bord
 #sheet>div{background:var(--card);width:100%;max-width:600px;margin:auto auto 0;max-height:88%;overflow:auto;border-radius:14px 14px 0 0;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
 #sheet .box{border:0;margin:0;padding:6px}
 nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!important;margin:0!important}main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}#sheet{z-index:50!important}#call{z-index:41}#sheet>div{padding-top:0!important}#discard{width:min(92vw,400px);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px}#discard::backdrop{background:#0008}#sheet .wide{width:100%;margin-inline:0}#sheet .pay{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}#sheet .pay>button{width:100%;margin:0;min-width:0}#sheet .stick{position:sticky;top:0;z-index:10;background:var(--card);padding:8px 0 6px;border-bottom:1px solid var(--line)}
-#orders .ticket{padding:14px;border-radius:14px;margin-bottom:10px;box-shadow:0 1px 5px #00000012}.ticket .place{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}.ticket .act{margin:10px 0}.ticket .act.contact{display:grid;grid-template-columns:1fr 1fr}
-#orders .ticket.isnew{border:2px solid var(--gold);border-top-width:6px;background:color-mix(in srgb,var(--gold) 10%,var(--card))}
-#orders .ticket.shut{padding:0 10px}.ticket.shut>:not(.fold){display:none!important}
-.fold{display:grid;gap:2px;width:100%;text-align:left;border:0;background:none;padding:8px 0;font-weight:400}.fold>span{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 8px}.fold b{min-width:0;overflow-wrap:anywhere}.fold>.when{justify-content:flex-start;font-weight:700}.ago{border-radius:20px;padding:0 8px;font-size:.8rem;font-weight:700;color:#17261c;white-space:nowrap}
-.pulse{border-radius:20px;padding:1px 10px;font-size:.8rem;font-weight:800;color:#fff;animation:pulse 1.1s ease-in-out infinite}.newpill{background:#d9480f}.addpill{background:#7b2cbf}@keyframes pulse{50%{transform:scale(1.12);box-shadow:0 0 0 5px #d9480f40}}
-.ticket.shut .newchip,.ticket:not(.shut) .newpill{display:none}
+#orders .ticket{padding:12px;border:1px solid var(--line);border-left:3px solid var(--stripe,var(--line));border-radius:10px;margin-bottom:10px}
+#orders .ticket[data-state="New Order"]{--stripe:#9A7B3E}#orders .ticket[data-state="Preparing"]{--stripe:#5B6E8C}#orders .ticket[data-state="Out for Delivery"]{--stripe:#1C3B2B}#orders .ticket[data-state="Delivered"]{--stripe:#A9B3A4}#orders .ticket[data-state="Cancelled"]{--stripe:#A8736B}
+:root[data-app=premium] #orders .ticket{background:#FFFFFF;border-color:#D8CCB4;border-left-color:var(--stripe,#D8CCB4)}
+:root[data-app=premium] #orders .ticket.isnew{background:#FAF6EE;border-color:#9A7B3E;border-left-color:#9A7B3E}
+.ticket .act{margin:10px 0}.ticket .act.contact>a{min-height:40px;font-size:1.15rem;padding:4px}.ticket .act.tools>button{min-height:36px;padding:4px 6px;font-size:.85rem}
+.prep{display:flex;align-items:center;gap:6px;margin:10px 0}.prep span{flex:1;min-width:0;font-size:.9rem;font-weight:600}.prep button{min-height:36px;padding:2px 12px;font-size:.85rem}
+.ticket .payline{margin:12px 0}.ticket>.go.wide{margin:0}
+#orders .chip.due{background:#F5EFE2;color:#6f5626;border-color:#9A7B3E}
+#queue{padding:6px 12px;margin-bottom:8px}#queue summary{cursor:pointer;min-height:32px;align-content:center;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#queue[open] summary{white-space:normal}
+:root[data-app=premium] #queue{background:#FAF6EE;border-color:#D8CCB4}
+#orders .ticket.shut{padding:10px 12px}.ticket.shut>:not(.fold){display:none!important}
+.fold{display:grid;gap:3px;width:100%;text-align:left;border:0;background:none;padding:0;font-weight:400}.fold>span{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0}.fold b{min-width:0;overflow-wrap:anywhere}.fold>.who{justify-content:flex-start;gap:4px 12px}.fold>.where{justify-content:flex-start;overflow-wrap:anywhere}.fold .when{display:flex;align-items:center;gap:8px}
+.ago{border:1px solid #D8CCB4;border-radius:20px;padding:0 8px;font-size:.8rem;font-weight:600;background:#F5EFE2;color:#4f4a3a;white-space:nowrap}.ago.warn{background:#EFE0B8;border-color:#C7AD6E}.ago.late{background:#F0DCD5;border-color:#C79A90;color:#7c2f24}
+.fold .state{border:1px solid #D8CCB4;border-radius:20px;padding:0 8px;font-size:.75rem;font-weight:700;background:#F5EFE2;color:#5b5443}.fold .state.s0{border-color:#9A7B3E;color:#6f5626}.fold .state.s1{background:#E8ECF3;border-color:#5B6E8C;color:#3f506c}.fold .state.s2{background:#E5EDE7;border-color:#1C3B2B;color:#1C3B2B}.fold .state.s3{background:#F3E4E0;border-color:#A8736B;color:#7c2f24}.fold .state.add{background:#EFE7F0;border-color:#9C85A3;color:#5c4266}
 .sortrow{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:8px;white-space:nowrap}.sortrow select{margin:0;min-width:0}
 .addon{display:block}.aline{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
-.fold .tag,.fold .state{border:1px solid var(--line);border-radius:20px;padding:0 8px;font-size:.75rem;font-weight:700}.fold .state{background:var(--leaf);color:var(--on)}.fold .state.s0{background:#ffe08a;color:#17261c}.fold .state.s1{background:#2f6fb3;color:#fff}.fold .state.s3{background:#b3372b;color:#fff}
 #orders .ticket.flash{border:3px solid #22a55a;animation:flash 1s ease-in-out 4}@keyframes flash{0%,100%{box-shadow:0 0 0 0 #22a55a00}50%{box-shadow:0 0 0 7px #22a55a80}}`));
   let flashId = null;
   // Every card starts minimised. Only the one last tapped is open.
@@ -101,6 +114,19 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
   const card = document.createElement('div'); card.className = 'box'; card.style.cssText = 'padding:8px;margin-bottom:8px';
   toggle.before(card); card.append(pills); pills.style.margin = '0';
 
+  // Dishes still to cook across every open online order.
+  const queue = el('details', 'box');
+  queue.id = 'queue'; queue.open = stored('queueOpen') === '1';
+  queue.addEventListener('toggle', () => { try { localStorage.setItem('queueOpen', queue.open ? '1' : '0') } catch {} });
+  $('orders').prepend(queue);
+  function drawQueue(all) {
+    const totals = new Map();
+    for (const o of all) if (o.orderType !== 'dine-in' && ['New Order', 'Preparing'].includes(statusOf(o)))
+      for (const i of allLines(o)) if (!i.nokot && i.n !== 'Delivery Charge') totals.set(i.n, (totals.get(i.n) || 0) + i.q);
+    const rows = [...totals].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    queue.innerHTML = `<summary>Cooking Queue: ${rows.map(([n, q]) => `${q}× ${esc(n)}`).join(' • ') || 'nothing waiting'}</summary>${rows.map(([n, q]) => `<div class="line"><span>${esc(n)}</span><b>${q}×</b></div>`).join('')}`;
+  }
+
   function drawOnline() {
     const all = orders(), date = $('date').value, q = $('q').value.replace(/\D/g, '');
     const online = all.filter(o => o.orderType !== 'dine-in' && String(o.phone).includes(q) && (!date || new Date(o.ts).toLocaleDateString('en-CA') === date));
@@ -109,6 +135,7 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
       b.querySelector('b').textContent = online.filter(o => !f || (f === 'pending' ? o.paid === 'Pending' && statusOf(o) !== 'Cancelled' : statusOf(o) === f)).length;
     }
     mark();
+    drawQueue(all);
     // Number today's orders oldest first.
     for (const o of [...online].sort((a, b) => a.ts - b.ts)) if (statusOf(o) !== 'Cancelled') window.invoiceNo?.(o.id, o.ts);
     for (const card of $('list').querySelectorAll('.ticket')) {
@@ -122,7 +149,7 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
       lastState.set(o.id, state);
       card.dataset.id = o.id; card.dataset.state = state;
       card.classList.toggle('isnew', state === 'New Order');
-      const top = el('div', 'top', `<div><small>${[new Date(o.ts).toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/[ap]m/, x => x.toUpperCase()), window.invoiceNo?.(o.id, o.ts)].filter(Boolean).join(' · ')}</small><div class="place"><b>${esc(o.addr)}</b></div>${o.note ? `<div class="danger">${esc(o.note)}</div>` : ''}</div>`);
+      const top = el('div', 'top', `<div><small>${new Date(o.ts).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })}${o.online ? ' · Online order' : ''}</small>${o.note ? `<div class="danger">${esc(o.note)}</div>` : ''}</div>`);
       const more = el('details', 'more', '<summary aria-label="More actions">⋮</summary><div></div>');
       if (state !== 'Cancelled') more.lastChild.append(tap('', 'Cancel order', b => b.dataset.sure ? set(status, 'Cancelled') : (b.dataset.sure = 1, b.textContent = 'Tap again to cancel')));
       if (state !== 'New Order' && state !== 'Cancelled') more.lastChild.append(tap('', 'Move back to New', () => set(status, 'New Order')));
@@ -131,17 +158,19 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
         if (confirm(`Are you sure you want to mark this bill as Unpaid? This will deduct ${rs(o.total)} from today's paid revenue until settled again.`)) set(paid, 'Pending');
       }));
       del.className = 'danger'; del.innerHTML = 'Delete order'; more.lastChild.append(del); top.append(more);
-      const contact = el('div', 'act contact', `<a class="call" href="tel:${phone}">📞 Call</a><a class="call" href="https://wa.me/91${phone}" target="_blank" rel="noopener">💬 WhatsApp</a>`);
+      const link = (href, icon, label, extra = 'target="_blank" rel="noopener"') => `<a class="call" href="${href}" aria-label="${label}" title="${label}" ${extra}>${icon}</a>`;
+      const contact = el('div', 'act contact', (stored('hideCall') === 'on' ? '' : link(`tel:${phone}`, '📞', 'Call', '')) + link(`https://wa.me/91${phone}`, '💬', 'WhatsApp'));
       if (o.gps) {
         const text = `Delivery\nName: ${o.name || 'Customer'}\nPhone: ${o.phone}\nAddress: ${o.addr}\nTotal: ₹${o.total} (${o.paid === 'Paid' ? 'paid' : 'collect'})\nLocation: ${o.gps}`;
-        contact.insertAdjacentHTML('beforeend', `<a class="call" href="${esc(o.gps)}" target="_blank" rel="noopener">🗺️ Map</a><a class="call" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">📤 Share Location</a>`);
+        contact.insertAdjacentHTML('beforeend', link(esc(o.gps), '📍', 'Map') + link(`https://wa.me/?text=${encodeURIComponent(text)}`, '↗️', 'Share Location'));
       }
       const norm = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' '), ten = v => String(v || '').replace(/\D/g, '').slice(-10);
       const verified = norm(o.name) && phone.length === 10 && all.some(x => x.id !== o.id && x.ts < o.ts && x.status === 'Delivered' && norm(x.name) === norm(o.name) && ten(x.phone) === phone);
       const mode = orderMode(o), number = window.invoiceNo?.(o.id, o.ts) || '#' + String(o.id).replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase();
       const stateText = { 'New Order': 'New', Preparing: 'Preparing', 'Out for Delivery': 'Out for Delivery', Delivered: 'Delivered', Cancelled: 'Cancelled' }[state];
-      const tone = { 'New Order': 's0', Preparing: 's1', Cancelled: 's3' }[state] || '';
-      const head = tap('fold', `<span><b>${esc(number)}</b><span class="tag">${esc(mode.split(':')[0])}</span>${state === 'New Order' ? '<span class="pulse newpill">NEW</span><span class="state s0 newchip">New</span>' : `<span class="state ${tone}">${stateText}</span>`}${unseen(o) ? '<span class="pulse addpill">+ ADD-ON</span>' : ''}</span><span class="when">${clock(o.ts)}${state === 'Delivered' || state === 'Cancelled' ? '' : `<span class="ago" data-ts="${Number(o.ts)}" style="background:${ago(o.ts).color}">${ago(o.ts).text}</span>`}</span><span><b>${verified ? '<span style="color:#16a34a;font-weight:800" title="Delivered before" aria-label="Verified repeat customer">✓ </span>' : ''}${esc(o.name || 'Customer')}</b><b>${rs(o.total)}</b></span><span>${esc(o.phone)}</span>`, () => {
+      const tone = { 'New Order': 's0', Preparing: 's1', 'Out for Delivery': 's2', Cancelled: 's3' }[state] || '';
+      const since = state === 'Delivered' || state === 'Cancelled' ? '' : `<span class="${ago(o.ts).cls}" data-ts="${Number(o.ts)}">${ago(o.ts).text}</span>`;
+      const head = tap('fold', `<span><b>${esc(number)}</b><span><span class="state ${tone}">${stateText}</span>${unseen(o) ? ' <span class="state add">+ Add-on</span>' : ''}</span></span><span class="who"><b>${verified ? '<span title="Delivered before" aria-label="Verified repeat customer">✓ </span>' : ''}${esc(o.name || 'Customer')}</b><b>${esc(o.phone)}</b></span><span class="where">${esc(place(o, mode))}</span><span><span class="when">${clock(o.ts)}${since}</span><b>${rs(o.total)}</b></span>`, () => {
         const from = card.getBoundingClientRect().top;
         openCard = openCard === o.id ? null : o.id;
         const bumped = unseen(o);
@@ -152,23 +181,28 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
         // Keeps the tapped card in place when one above it closes.
         scrollBy({ top: card.getBoundingClientRect().top - from, behavior: 'instant' });
       });
-      // The hostel's name is only in the full chip.
-      top.firstElementChild.insertAdjacentHTML('beforeend', `${mode.startsWith('HOSTEL') ? `<span class="chip">${esc(mode)}</span>` : ''}${shortfall(o) ? `<div class="danger">${esc(shortfall(o))}</div>` : ''}`);
+      if (shortfall(o)) top.firstElementChild.insertAdjacentHTML('beforeend', `<div class="danger">${esc(shortfall(o))}</div>`);
       for (const old of [card.querySelector('.head'), card.querySelector('.head+small')]) old?.remove();
       // The old name, address and note lines are replaced by the header above.
       for (const old of [...card.children]) { if (old.matches('.line,.mark')) break; old.remove() }
       card.prepend(head, top, contact);
-      const row = el('div', 'act');
-      for (const [act, text] of [['printKot', 'KOT'], ['printBill', 'Bill'], ['editOrder', '+ Edit Dishes']]) {
+      const row = el('div', 'act tools');
+      for (const [act, text] of [['printKot', 'KOT'], ['printBill', 'Bill'], ['editOrder', '+ Edit']]) {
         const b = card.querySelector(`[data-act=${act}]`); b.textContent = text; b.className = ''; row.append(b);
       }
       card.querySelector('.printrow').remove();
-      const pay = el('div', 'pay', `<b>${rs(o.total)}</b>`), pills2 = el('span', '');
+      const pay = el('div', 'pay payline', `<b>${rs(o.total)}</b>`), pills2 = el('span', '');
       for (const m of ['Cash', 'UPI']) {
         const b = tap('chip' + (o.method === m ? ' done' : ''), m, () => { if (o.method !== m) set(method, m) });
         b.setAttribute('aria-pressed', o.method === m); pills2.append(b, ' ');
       }
-      const status2 = tap('chip ' + (o.paid === 'Paid' ? 'done' : 'due'), o.paid, () => { if (o.paid !== 'Paid') set(paid, 'Paid') });
+      // Both directions ask first. The card may be redrawn while the question is open, so the select is looked up again.
+      const status2 = tap('chip ' + (o.paid === 'Paid' ? 'done' : 'due'), o.paid, async () => {
+        const was = o.paid === 'Paid';
+        if (!await window.menuSure(was ? 'Revert to Pending? Sure?' : `Mark ${rs(o.total)} as Paid? Are you sure?`)) return;
+        const live = [...$('list').querySelectorAll('[data-k=paid]')].find(s => s.dataset.id === o.id);
+        if (live) set(live, was ? 'Pending' : 'Paid');
+      });
       status2.disabled = o.paid !== 'Paid' && hasUnpriced(o);
       pills2.append(status2);
       pay.append(pills2);
@@ -177,13 +211,17 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
       go.disabled = !next;
       card.querySelector('.mark').remove();
       status.closest('label').classList.add('gone'); method.closest('.row').classList.add('gone');
-      card.append(row, pay);
+      card.append(row);
+      if (o.online && (state === 'New Order' || state === 'Preparing')) {
+        const c = config(), mins = o.prepMins ?? (c.prepMins || 25), id = esc(o.id);
+        card.append(el('div', 'prep', `<span>Prep ${Number(mins)}m${c.prepTimerEnabled ? '' : ' · timer off'}</span><button type="button" data-adj="-5" data-id="${id}">-5m</button><button type="button" data-adj="10" data-id="${id}">⏱ +10m</button>`));
+      }
       const proof = [o.upiVerified && o.paid === 'Paid' && '<span class="chip done">✓ Verified via UPI Alert</span>', o.upiDup && o.paid !== 'Paid' && '<span class="chip due">Check GPay — Duplicate Match</span>', o.upiRef && `<small>UPI ref ${esc(o.upiRef)}</small>`].filter(Boolean);
       if (proof.length) card.append(el('div', 'pay', proof.join('')));
       // A swap after payment leaves money to collect or give back.
       const due = o.paid === 'Paid' && o.paidAmount != null ? o.total - o.paidAmount : 0;
       if (due) card.append(el('div', 'pay', `<b class="danger">Paid ${rs(o.paidAmount)} (${esc(o.method)}). ${due > 0 ? 'Collect' : 'Refund'} ${rs(Math.abs(due))}</b><button type="button" data-settle="${esc(o.id)}">Settled</button>`));
-      card.append(go);
+      card.append(pay, go);
       card.classList.toggle('flash', o.id === flashId);
     }
     fold();

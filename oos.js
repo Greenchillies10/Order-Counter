@@ -9,13 +9,13 @@ const paidBase = o => o.paid === 'Paid' ? o.paidAmount ?? o.total : null;
 const balance = due => due > 0 ? `Collect ${rs(due)}` : due < 0 ? `Refund ${rs(-due)}` : 'Nothing to collect';
 const active = o => o && (o.orderType === 'dine-in' ? !o.closedAt : !['Delivered', 'Cancelled'].includes(o.status));
 
-export const oosBtn = (o, i) => active(o) ? `<button type="button" class="mini danger" data-oos="${esc(o.id)}" data-n="${esc(i.n)}" data-p="${Number(i.p)}">Unavailable</button>` : '';
+export const oosBtn = (o, i) => active(o) ? `<button type="button" class="oosx danger" data-oos="${esc(o.id)}" data-n="${esc(i.n)}" data-p="${Number(i.p)}" aria-label="Mark ${esc(i.n)} unavailable" title="Unavailable">⊘</button>` : '';
 
 export function initOos({ getOrders, getMenu, label, cloudKey, put, say, after }) {
   let net = null, alerts = {};
   const box = document.createElement('dialog');
   box.id = 'oos';
-  document.head.insertAdjacentHTML('beforeend', '<style>#oos{width:min(94vw,480px);max-height:88vh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px}#oos::backdrop{background:#0008}#oos label{display:flex;gap:10px;align-items:center;min-height:42px;border-bottom:1px solid var(--line)}#oos label input{width:22px;height:22px;min-height:0;margin:0}#oos .chips{display:flex;gap:6px;overflow-x:auto;margin:6px 0}#oos .chips button{flex:none;border-radius:22px}#oos .chips .on,#oos .list .on{background:var(--leaf);color:var(--on)}#oos .list button{display:flex;justify-content:space-between;gap:8px;width:100%;margin-bottom:4px;text-align:left}#oos .qty{display:flex;align-items:center;gap:10px;margin-top:8px}#oos .qty span{flex:1;min-width:0;overflow-wrap:anywhere}#oos .qty button{width:44px;padding:0}#oos .list{max-height:32vh;overflow:auto}#oos .wide,#oos select{width:100%;margin:8px 0 0}#oosEdit{margin-bottom:12px}</style>');
+  document.head.insertAdjacentHTML('beforeend', '<style>#oos{width:min(94vw,480px);max-height:88vh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px}#oos::backdrop{background:#0008}#oos label{display:flex;gap:10px;align-items:center;min-height:42px;border-bottom:1px solid var(--line)}#oos label input{width:22px;height:22px;min-height:0;margin:0}#oos .chips{display:flex;gap:6px;overflow-x:auto;margin:6px 0}#oos .chips button{flex:none;border-radius:22px}#oos .chips .on,#oos .list .on{background:var(--leaf);color:var(--on)}#oos .list button{display:flex;justify-content:space-between;gap:8px;width:100%;margin-bottom:4px;text-align:left}#oos .qty{display:flex;align-items:center;gap:10px;margin-top:8px}#oos .qty span{flex:1;min-width:0;overflow-wrap:anywhere}#oos .qty button{width:44px;padding:0}#oos .list{max-height:32vh;overflow:auto}#oos .wide,#oos select{width:100%;margin:8px 0 0}#oosEdit{margin-bottom:12px}button.oosx{width:36px;min-height:36px;padding:0;margin-left:6px;vertical-align:middle;font-size:1.1rem;line-height:1}</style>');
   document.body.append(box);
   const refTo = id => net.api.ref(net.database, 'order_alerts/' + cloudKey(id));
   const byKey = key => getOrders().find(o => cloudKey(o.id) === key || o.keys?.some(k => cloudKey(k) === key));
@@ -156,11 +156,12 @@ ${to ? '<button type="button" class="wide go" data-do="ask">Ask the customer</bu
     start();
     box.showModal();
   }
-  document.addEventListener('click', e => {
+  document.addEventListener('click', async e => {
     const b = e.target.closest('[data-oos]');
     if (!b) return;
     e.preventDefault(); e.stopPropagation();
-    open(b.dataset.oos, b.dataset.n, Number(b.dataset.p));
+    const { oos, n, p } = b.dataset;
+    if (await window.menuSure('Mark unavailable? Sure?')) open(oos, n, Number(p));
   });
 
   // The replacement for a customer's swap: a suggested dish, or one they picked from the mini-menu.

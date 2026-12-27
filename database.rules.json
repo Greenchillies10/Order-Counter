@@ -37,6 +37,7 @@
         "total": { ".validate": "newData.isNumber()" },
         "deliveryMode": { ".validate": "newData.isString() && newData.val().matches(/^(delivery|hostel|takeaway|dine-in)$/)" },
         "updatedAt": { ".validate": "newData.val() <= now" },
+        "prepMins": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 240" },
         "$other": { ".validate": false }
       }
     },
