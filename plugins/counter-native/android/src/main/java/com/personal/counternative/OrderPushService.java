@@ -91,6 +91,12 @@ public class OrderPushService extends FirebaseMessagingService {
                 .setAutoCancel(true).build());
     }
 
+    /** Same rule as cleanInvoice() in receipt.js. */
+    private static String cleanInvoice(String v) {
+        String s = v.trim();
+        return s.matches("[A-Za-z0-9_/-]{1,40}") ? s : "";
+    }
+
     // ---- one new order (same checks and table rules as receiveOrder() in index.html)
 
     private static List<Integer> joinedOf(Object raw, int table) {
@@ -154,6 +160,7 @@ public class OrderPushService extends FirebaseMessagingService {
         t.note = v.optString("note", "");
         if (t.note.length() > 200) t.note = t.note.substring(0, 200);
         String billId = key, orderType = "online", tableSeat = "";
+        String invoice = cleanInvoice(v.optString("invoiceNo"));
         int tableNo = 0;
 
         if ("dine-in".equals(v.optString("orderType"))) {
@@ -179,6 +186,7 @@ public class OrderPushService extends FirebaseMessagingService {
             if (bill != null) {
                 t.extra = true;
                 billId = bill.getString("id");
+                invoice = cleanInvoice(bill.optString("invoiceNo"));   // the bill keeps its own number
                 joined = joinedOf(bill.opt("joinedTables"), table);
                 t.persons = bill.optString("persons", "");
                 if (t.persons.equals("Not set")) t.persons = "";
@@ -194,7 +202,7 @@ public class OrderPushService extends FirebaseMessagingService {
                     }
                 }
                 OrderStore.edit(this, "pending", key, new JSONObject().put("id", key).put("tableNumber", table)
-                        .put("seat", seat).put("persons", t.persons).put("joinedTables", new JSONArray(joined)));
+                        .put("seat", seat).put("invoiceNo", invoice).put("persons", t.persons).put("joinedTables", new JSONArray(joined)));
             }
             StringBuilder name = new StringBuilder("Table: T" + table);
             for (int m : joined) name.append(" + T").append(m);
@@ -256,9 +264,14 @@ public class OrderPushService extends FirebaseMessagingService {
             t.kName = receipt.optBoolean("kName", false);
             t.kPersons = receipt.optBoolean("kPersons", false);
         }
-        JSONObject number = OrderStore.billNumber(this, billId, token);
-        t.no = number.getString("n");
-        t.ddmm = number.getString("ddmm");
+        if (invoice.isEmpty()) {
+            JSONObject number = OrderStore.billNumber(this, billId, token);
+            t.no = number.getString("n");
+            t.ddmm = number.getString("ddmm");
+        } else {
+            t.invoice = invoice;
+            t.no = invoice.substring(invoice.lastIndexOf('-') + 1);   // token
+        }
         OrderStore.edit(this, "jobs", key, new JSONObject().put("tries", 0).put("at", System.currentTimeMillis())
                 .put("data", Base64.encodeToString(Kot.build(t), Base64.NO_WRAP)));
     }
