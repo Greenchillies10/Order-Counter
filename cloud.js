@@ -3,7 +3,7 @@ import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured, keyOf } from
 import { autoPrint, hasOrder } from './autoprint.js';
 const ADDITIONS = 'order_additions';
 import { joinedOf, takenBy } from './seats.js';
-import { DEFAULTS, load, adoptNumber, offlineNumber, deviceTag, today } from './receipt.js';
+import { DEFAULTS, load, adoptNumber, offlineNumber, deviceTag, today, ownNumber } from './receipt.js';
 import { mergeOrder, stable, allLines } from './sync.js';
 import { orderMode } from './delivery.js';
 
@@ -209,14 +209,14 @@ export function createCloud({ getMenu, onAdopt, onOrder, onAddition, onConfig, o
   }
   // Waits up to 4 seconds. Without internet the bill takes this phone's own offline series.
   function reserve(id) {
-    if (haveNumber(id) || !user) return Promise.resolve();
+    if (ownNumber(id) || haveNumber(id) || !user) return Promise.resolve();
     wanted.add(id);
     const job = numbering = numbering.then(() => assign(id)).catch(failed).finally(() => wanted.delete(id));
     return Promise.race([job, new Promise(done => setTimeout(done, 4000))]).then(() => { if (!haveNumber(id)) offlineNumber(id) });
   }
   // Listing an order asks for its number without ever falling back to the offline series.
   function request(id) {
-    if (!user || !connected || haveNumber(id) || wanted.has(id)) return;
+    if (!user || !connected || ownNumber(id) || haveNumber(id) || wanted.has(id)) return;
     wanted.add(id);
     numbering = numbering.then(() => assign(id)).catch(failed).finally(() => wanted.delete(id));
   }
@@ -281,7 +281,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, onAddition, onConfig, o
       receipt: { name: load('rcpt', {}).name || DEFAULTS.name, kShop: show.kShop === true, kToken: show.kToken !== false, kNo: show.kNo !== false, kName: show.kName === true, kPersons: show.kPersons === true },
       menu: getMenu().map(m => ({ id: keyOf(m.id), n: m.n, c: m.c || 'Other', p: m.p })),
       openBills: load('orders', []).filter(o => o.orderType === 'dine-in' && !o.closedAt)
-        .map(o => ({ id: o.id, tableNumber: o.tableNumber, seat: o.seat || '', persons: o.persons || '', joinedTables: joinedOf(o) })),
+        .map(o => ({ id: o.id, tableNumber: o.tableNumber, seat: o.seat || '', persons: o.persons || '', joinedTables: joinedOf(o), invoiceNo: o.invoiceNo || '' })),
       billNos: load('billNos', {}),
       deviceTag: deviceTag()
     };

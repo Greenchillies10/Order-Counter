@@ -77,7 +77,18 @@ function issue(id, offline) {
   return d.map[id];
 }
 export const offlineNumber = id => issue(id, true);
-const billNumber = id => load('billNos', {}).map?.[id] || issue(id, shared());
+// A customer order that arrived with its own invoiceNo keeps it and never takes a number from the daily counter.
+export const cleanInvoice = v => typeof v === 'string' && /^[\w\/-]{1,40}$/.test(v.trim()) ? v.trim() : '';
+export const ownNumber = id => cleanInvoice(load('orders', []).find(o => o.id === id)?.invoiceNo);
+const sequential = no => `INV-${no.ddmm}-${String(no.n).padStart(4, '0')}`;
+// invoice is the printed number. token is its last part for a customer number, such as A1B2C.
+const billNumber = id => {
+  const own = ownNumber(id);
+  if (own) return { invoice: own, token: own.split('-').pop() };
+  const no = load('billNos', {}).map?.[id] || issue(id, shared());
+  return { invoice: sequential(no), token: no.n };
+};
+const SAMPLE = () => { const d = stamp(Date.now()); return { invoice: sequential({ n: 1, ddmm: d.day + d.month }), token: 1 } };
 // Rows are { t, size, mid } or { logo }, so the printer and the preview share one layout.
 export function billRows({ id, time, items, total, method, status, customer, table }, sample) {
   const info = { ...DEFAULTS, ...load('rcpt', {}) }, show = load('rcptShow', {}), on = k => show[k] !== false;
@@ -85,13 +96,14 @@ export function billRows({ id, time, items, total, method, status, customer, tab
   const mid = (t, size) => wrap(t, size === 17 ? 23 : 48).forEach(l => add(l, size, true));
   const lr = (l, r, size) => add(ascii(l).padEnd(B - ascii(r).length) + ascii(r), size);
   const rule = c => add(c.repeat(B)), money = n => Number(n).toFixed(2);
-  const no = sample ? { n: 1, ddmm: stamp(Date.now()).day + stamp(Date.now()).month } : billNumber(id);
+  const no = sample ? SAMPLE() : billNumber(id);
   const d = stamp(time), logo = load('logo', null);
   if (on('logo') && logo) rows.push({ logo });
   if (on('billShop')) mid(info.name, 1);
   if (on('contact')) { mid(info.addr); mid(`Email: ${info.email}`); mid(`Phone: ${info.phone}`) }
   add(''); mid('INVOICE', 1); rule('=');
-  lr(`Date: ${d.day}-${d.month}-${d.year} ${d.hour}:${d.minute} ${d.dayPeriod.toUpperCase()}`, `No: INV-${no.ddmm}-${String(no.n).padStart(4, '0')}`);
+  const dated = `Date: ${d.day}-${d.month}-${d.year} ${d.hour}:${d.minute} ${d.dayPeriod.toUpperCase()}`, numbered = `No: ${no.invoice}`;
+  if (dated.length + numbered.length < B) lr(dated, numbered); else { add(dated); add(numbered) }
   rule('=');
   if (customer && on('customer')) {
     for (const [k, v] of [['Customer', customer.name], ['Phone', customer.phone], ['Address', customer.addr]]) wrap(v || '-', B - 11).forEach((l, n) => add((n ? ' '.repeat(11) : k.padEnd(8) + ' : ') + l));
@@ -105,7 +117,7 @@ export function billRows({ id, time, items, total, method, status, customer, tab
   lr('Total :', `INR ${money(total)}`, 1); add(''); rule('-');
   if (on('payment')) { mid('PAYMENT'); lr('Method:', method); lr('Status:', status) }
   rule('.');
-  if (on('token')) mid(`Token: #${no.n}`, 17);
+  if (on('token')) mid(`Token: #${no.token}`, 17);
   mid((customer && globalThis.orderMode?.(customer)) || table || 'Delivery', 17);
   mid(info.foot);
   return rows;
@@ -116,10 +128,10 @@ export function kotRows({ id, time, items, extra, customer, persons, table, note
   if (!list.length) return [];
   const rows = [], add = (t, size = 0, mid = false, bold = false) => rows.push({ t, size, mid, bold });
   const mid = (t, size) => wrap(t, 48).forEach(l => add(l, size, true));
-  const no = sample ? { n: 1, ddmm: stamp(Date.now()).day + stamp(Date.now()).month } : billNumber(id), d = stamp(time);
+  const no = sample ? SAMPLE() : billNumber(id), d = stamp(time);
   if (show.kShop === true) mid(info.name, 1);
   if (extra) mid('ADDITIONAL KOT', 1);
-  if (show.kToken !== false) mid(`Token: #${no.n}`, 1);
+  if (show.kToken !== false) mid(`Token: #${no.token}`, 1);
   mid(!table || table === 'Delivery' ? (customer && globalThis.orderMode?.(customer)) || 'Delivery - Online' : `${table} - Dine-in`, 1);
   if (show.kNo !== false) mid(`Date: ${d.day}-${d.month}-${d.year} ${+d.hour}:${d.minute} ${d.dayPeriod.toUpperCase()}`);
   if (show.kName === true && customer?.name) mid(`Customer: ${customer.name}`);
@@ -128,7 +140,7 @@ export function kotRows({ id, time, items, extra, customer, persons, table, note
   for (const i of list) wrap(`${i.q} X ${(i.custom ? i.n : dishName(i.n)).toUpperCase()}`, B).forEach(l => add(l, 1, false, true));
   if (note) wrap(`NOTE: ${String(note).toUpperCase()}`, B).forEach(l => add(l, 0, false, true));
   add('-'.repeat(B));
-  if (show.kNo !== false) mid(`Invoice Number: INV-${no.ddmm}-${String(no.n).padStart(4, '0')}`);
+  if (show.kNo !== false) mid(`Invoice Number: ${no.invoice}`);
   mid(`Total Items: ${list.length} | Total Qty: ${list.reduce((n, i) => n + i.q, 0)}`);
   return rows;
 }
@@ -140,7 +152,7 @@ function runningRows(o, table, title, body) {
   const line = (t, size = 1) => wrap(t, B).forEach(l => add(l, size, false, true));
   const no = billNumber(o.id), d = stamp(o.ts), dine = o.orderType === 'dine-in';
   title.forEach(t => mid(t, 1));
-  line(`Order ID: INV-${no.ddmm}-${String(no.n).padStart(4, '0')}`, 0);
+  line(`Order ID: ${no.invoice}`, 0);
   line(`Customer: ${o.name || (dine ? table : 'Customer')}`, 0);
   line(dine ? `${table} - Dine-in` : globalThis.orderMode?.(o) || 'Delivery - Online', 0);
   line(`Original Order Time: ${d.day}-${d.month}-${d.year} ${+d.hour}:${d.minute} ${d.dayPeriod.toUpperCase()}`, 0);
@@ -173,14 +185,16 @@ const render = rows => !rows.length ? '' : rows.map(r => r.logo
   : (r.mid ? '\x1ba\x01' : ' ') + (r.size ? '\x1d!' + String.fromCharCode(r.size) : '') + (r.bold ? '\x1bE\x01' : '') + r.t + (r.bold ? '\x1bE\x00' : '') + (r.size ? '\x1d!\x00' : '') + '\n' + (r.mid ? '\x1ba\x00' : '')).join('') + '\n'.repeat(4);
 // Today's orders get their number as soon as they are listed; older ones only show a number they already have.
 window.invoiceNo = (id, ts) => {
+  const own = ownNumber(id);
+  if (own) return own;
   const day = t => { const d = stamp(t); return d.day + d.month + d.year };
   let no = load('billNos', {}).map?.[id];
   if (!no && day(ts) === day(Date.now())) {
     // With phones sharing one counter, the number is asked for and appears a moment later.
     if (shared()) window.billCounter?.request(id);
-    else no = billNumber(id);
+    else no = issue(id, false);
   }
-  return no ? `INV-${no.ddmm}-${String(no.n).padStart(4, '0')}` : '';
+  return no ? sequential(no) : '';
 };
 export const tableLine = name => name.replace(/^Table /, 'Table: T').replace(/ \+ /g, ' + T').replace(' — ', ' / ');
 // The Android print screen takes plain text, without printer commands or the logo.

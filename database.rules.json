@@ -166,6 +166,7 @@
             ".validate": "($i === '0' || $i === '1' || $i === '2' || $i === '3') && newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
           }
         },
+        "invoiceNo": { ".validate": "newData.isString() && newData.val().length <= 40" },
         "upiRef": {
           ".validate": "newData.isString() && newData.val().matches(/^GC-[0-9]{4}$/)"
         },

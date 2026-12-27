@@ -222,7 +222,7 @@ try{setAppTheme(localStorage.getItem('appTheme'))}catch{setAppTheme()}
 <script type="module">
 import { initOos, oosBtn } from './oos.js';
 import { allLines } from './sync.js';
-import { kot, bill, base64, plain, tableLine, addonKot, revisedKot } from './receipt.js';
+import {cleanInvoice, kot, bill, base64, plain, tableLine, addonKot, revisedKot } from './receipt.js';
 import {activeHostels,orderMode} from './delivery.js';
 import './billui.js';
 import { PRICE_FIRST, needsPrice, priceRows, hasUnpriced } from './price.js';
@@ -627,10 +627,10 @@ document.addEventListener('click',e=>{
 const allItems=o=>[...o.items,...(o.extras||[]).flatMap(x=>x.items)];
 const sumItems=a=>a.reduce((t,i)=>t+i.p*i.q,0);
 const time=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
-function addToTable(n,seat,items,{cook,persons='1',ts=Date.now(),key,joined=[]}={}){
+function addToTable(n,seat,items,{cook,persons='1',ts=Date.now(),key,joined=[],invoiceNo}={}){
  const t=openBill(n,seat),keys=key?[key]:[];
  if(t)return put('orders',{...t,extras:[...(t.extras||[]).map(x=>({...x,kitchen:x.kitchen||t.kitchen})),{ts,items,kitchen:'Preparing',...(key?{key}:{}),...(cook?{cook}:{})}],total:t.total+sumItems(items),keys:[...(t.keys||[]),...keys]});
- return put('orders',{id:key||crypto.randomUUID(),orderType:'dine-in',tableNumber:n,seat,persons,ts,items,extras:[],total:sumItems(items),kitchen:'Preparing',paid:'Pending',method:'',status:'New Order',phone:'',name:'',addr:'',keys,...(joined.length?{joinedTables:joined}:{}),...(cook?{cook}:{})})
+ return put('orders',{id:key||crypto.randomUUID(),orderType:'dine-in',tableNumber:n,seat,persons,ts,items,extras:[],total:sumItems(items),kitchen:'Preparing',paid:'Pending',method:'',status:'New Order',phone:'',name:'',addr:'',keys,...(joined.length?{joinedTables:joined}:{}),...(cook?{cook}:{}),...(invoiceNo?{invoiceNo}:{})})
 }
 function joinBox(t,data){
  const n=t.tableNumber;
@@ -1106,7 +1106,7 @@ $('file').onchange=async()=>{
   if(d.app!=='order-counter')throw 0;
   incoming={
    menu:(d.menuVersion===MENU_VERSION?d.menu:[]).filter(m=>m.id&&m.n).map(m=>({id:text(m.id),n:text(m.n),p:num(m.p),c:text(m.c),on:m.on!==false,o:num(m.o),coff:!!m.coff})),
-   orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),items:cleanItems(o.items),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts),online:!!o.online,note:text(o.note),cook:text(o.cook),...(o.prepMins?{prepMins:num(o.prepMins)}:{}),...(o.upiRef?{upiRef:text(o.upiRef)}:{}),...(o.upiKey?{upiKey:text(o.upiKey),upiVerified:!!o.upiVerified}:{}),...(o.upiDup?{upiDup:true}:{}),...(o.addIds?{addIds:o.addIds.map(text)}:{}),...(o.revised?{revised:o.revised.map(r=>({id:text(r.id),ts:num(r.ts),gone:{n:text(r.gone?.n),q:num(r.gone?.q)},next:(r.next||[]).map(x=>({n:text(x.n),q:num(x.q)}))}))}:{}),added:(o.added||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),...(o.orderType==='dine-in'?{orderType:'dine-in',tableNumber:num(o.tableNumber),seat:text(o.seat),persons:text(o.persons),kitchen:text(o.kitchen),...(joinedOf(o).length?{joinedTables:joinedOf(o)}:{}),extras:(o.extras||[]).map(x=>({...addFields(x),ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),keys:(o.keys||[]).map(text),...(o.splitOf?{splitOf:text(o.splitOf)}:{}),...(o.closedAt?{closedAt:num(o.closedAt)}:{})}:{orderType:'online',extras:(o.extras||[]).map(x=>({...addFields(x),ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})}))})}))};
+   orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),items:cleanItems(o.items),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts),online:!!o.online,...(cleanInvoice(o.invoiceNo)?{invoiceNo:cleanInvoice(o.invoiceNo)}:{}),note:text(o.note),cook:text(o.cook),...(o.prepMins?{prepMins:num(o.prepMins)}:{}),...(o.upiRef?{upiRef:text(o.upiRef)}:{}),...(o.upiKey?{upiKey:text(o.upiKey),upiVerified:!!o.upiVerified}:{}),...(o.upiDup?{upiDup:true}:{}),...(o.addIds?{addIds:o.addIds.map(text)}:{}),...(o.revised?{revised:o.revised.map(r=>({id:text(r.id),ts:num(r.ts),gone:{n:text(r.gone?.n),q:num(r.gone?.q)},next:(r.next||[]).map(x=>({n:text(x.n),q:num(x.q)}))}))}:{}),added:(o.added||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),...(o.orderType==='dine-in'?{orderType:'dine-in',tableNumber:num(o.tableNumber),seat:text(o.seat),persons:text(o.persons),kitchen:text(o.kitchen),...(joinedOf(o).length?{joinedTables:joinedOf(o)}:{}),extras:(o.extras||[]).map(x=>({...addFields(x),ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),keys:(o.keys||[]).map(text),...(o.splitOf?{splitOf:text(o.splitOf)}:{}),...(o.closedAt?{closedAt:num(o.closedAt)}:{})}:{orderType:'online',extras:(o.extras||[]).map(x=>({...addFields(x),ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})}))})}))};
   $('confirmText').textContent=`Import ${incoming.orders.length} orders and ${incoming.menu.length} dishes? Matching records are replaced by the ones in the file.`+(d.menuVersion===MENU_VERSION?'':' The older menu in this file is skipped.');
   $('confirm').hidden=false;say()
  }catch{say('That file is not an Order Counter export.')}
@@ -1290,6 +1290,7 @@ async function receiveOrder(key,v){
   if(i.custom||String(i.id).startsWith('custom-'))return{n:text(i.n).slice(0,60),p:0,q:Math.min(50,Math.max(1,Math.round(num(i.q)))),custom:true};
   const m=menu.find(m=>cloudKey(m.id)===String(i.id));if(!m)unknown.push(text(i.n));return{n:m?label(m):text(i.n),p:m?m.p:num(i.p),q:Math.min(50,Math.max(1,Math.round(num(i.q))))}});
  const total=sumItems(items),ts=num(v.timestamp||v.createdAt)||Date.now();
+ const invoiceNo=cleanInvoice(v.invoiceNo);
  if(v.orderType==='dine-in'){
   let n=num(v.tableNumber);
   if(!TABLES.includes(n))return false;
@@ -1298,7 +1299,7 @@ async function receiveOrder(key,v){
   const host=hostOf(n);
   if(host){n=host.tableNumber;seat=host.seat||''}
   const more=!!openBill(n,seat),asked=host||more?[]:joinedOf({...v,tableNumber:n}),joined=asked.filter(isFree);
-  const ok=await addToTable(n,seat,items,{persons:[...PERSONS,'4+'].includes(v.persons)?v.persons:'1',ts,key,joined,cook:text(v.note).slice(0,200)});
+  const ok=await addToTable(n,seat,items,{persons:[...PERSONS,'4+'].includes(v.persons)?v.persons:'1',ts,key,joined,cook:text(v.note).slice(0,200),invoiceNo});
   if(ok)announce(`${where(n,seat)}: ${more?'more dishes':'new order'}, ${rs(total)}${joined.length<asked.length?'. A table to be joined was not free':''}`,'dine');
   return ok
  }
@@ -1307,7 +1308,7 @@ async function receiveOrder(key,v){
  const notes=[];
  if(total!==num(v.total))notes.push(`Customer was shown ${rs(num(v.total))}. Confirm the total.`);
  if(unknown.length)notes.push('Not on this menu: '+unknown.join(', '));
- const ok=await put('orders',{id:key,orderType:'online',phone,name:text(v.name).slice(0,60),addr:text(v.location).slice(0,200),items,total,method:v.payment==='UPI'?'UPI':'Cash',paid:'Pending',status:'New Order',ts,online:true,...(/^(https:\/\/www\.google\.com\/maps\?q=)?-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(v.gps)||/^https:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(www\.|maps\.)?google\.(com|co\.in)\/)[^\s"<>]*$/.test(v.gps)?{gps:v.gps.startsWith('https:')?v.gps:'https://www.google.com/maps?q='+v.gps}:{}),cook:text(v.note).slice(0,200),note:notes.join(' '),...(/^GC-\d{4}$/.test(v.upiRef)?{upiRef:v.upiRef}:{})});
+ const ok=await put('orders',{id:key,orderType:'online',phone,name:text(v.name).slice(0,60),addr:text(v.location).slice(0,200),items,total,method:v.payment==='UPI'?'UPI':'Cash',paid:'Pending',status:'New Order',ts,online:true,...(invoiceNo?{invoiceNo}:{}),...(/^(https:\/\/www\.google\.com\/maps\?q=)?-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(v.gps)||/^https:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(www\.|maps\.)?google\.(com|co\.in)\/)[^\s"<>]*$/.test(v.gps)?{gps:v.gps.startsWith('https:')?v.gps:'https://www.google.com/maps?q='+v.gps}:{}),cook:text(v.note).slice(0,200),note:notes.join(' '),...(/^GC-\d{4}$/.test(v.upiRef)?{upiRef:v.upiRef}:{})});
  if(ok)pay.arrived();
  if(ok)announce(`New online order: ${text(v.name).slice(0,30)}, ${rs(total)}`,'orders');
  return ok
