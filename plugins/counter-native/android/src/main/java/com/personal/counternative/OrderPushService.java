@@ -254,7 +254,8 @@ public class OrderPushService extends FirebaseMessagingService {
                 route(billId, orderType, tableNo, tableSeat));
         OrderStore.markSeen(this, key);
 
-        if (!canPrint(config) || t.items.isEmpty()) return;
+        if (!canPrint(config) || t.items.isEmpty()
+                || (config.optBoolean("holdOnline") && !"dine-in".equals(v.optString("orderType")))) return;
         JSONObject receipt = config.optJSONObject("receipt");
         if (receipt != null) {
             t.shop = receipt.optString("name", t.shop);

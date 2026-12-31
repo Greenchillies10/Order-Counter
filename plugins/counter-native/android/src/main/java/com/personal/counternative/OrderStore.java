@@ -128,7 +128,7 @@ final class OrderStore {
             p.edit().putString("offDay", day).putInt("off", off).commit();
             n = get(c, "config").optString("deviceTag", "X") + "B-" + off;
         }
-        JSONObject number = new JSONObject().put("n", n).put("ddmm", format("ddMM")).put("day", day);
+        JSONObject number = new JSONObject().put("n", n).put("ddmm", format("yyMMdd")).put("day", day);
         mine.put(id, number);
         put(c, "allocated", mine);
         return number;
