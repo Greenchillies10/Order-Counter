@@ -37,7 +37,7 @@ export const load = (k, f) => { try { return JSON.parse(localStorage.getItem(k))
 const stamp = t => Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).formatToParts(new Date(t)).map(p => [p.type, p.value]));
 // One number per bill: a reprint keeps the number it was first given.
 export function today() {
-  const now = stamp(Date.now()), ddmm = now.day + now.month;
+  const now = stamp(Date.now()), ddmm = now.year.slice(2) + now.month + now.day;
   return { ddmm, day: ddmm + now.year };
 }
 const saveNumbers = d => {
@@ -88,7 +88,7 @@ const billNumber = id => {
   const no = load('billNos', {}).map?.[id] || issue(id, shared());
   return { invoice: sequential(no), token: no.n };
 };
-const SAMPLE = () => { const d = stamp(Date.now()); return { invoice: sequential({ n: 1, ddmm: d.day + d.month }), token: 1 } };
+const SAMPLE = () => { const d = stamp(Date.now()); return { invoice: sequential({ n: 1, ddmm: d.year.slice(2) + d.month + d.day }), token: 1 } };
 // Rows are { t, size, mid } or { logo }, so the printer and the preview share one layout.
 export function billRows({ id, time, items, total, method, status, customer, table }, sample) {
   const info = { ...DEFAULTS, ...load('rcpt', {}) }, show = load('rcptShow', {}), on = k => show[k] !== false;

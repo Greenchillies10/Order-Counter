@@ -13,7 +13,10 @@
       ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"
     },
     "admin_tokens": {
-      "$uid": { ".read": "auth != null && auth.uid === $uid && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'", ".write": "auth != null && auth.uid === $uid && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'" }
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
+        ".write": "auth != null && auth.uid === $uid && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"
+      }
     },
     "admin_orders": {
       ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
@@ -24,21 +27,47 @@
         ".read": true,
         ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
         ".validate": "newData.hasChildren(['status','total','deliveryMode','updatedAt'])",
-        "status": { ".validate": "newData.isString() && newData.val().matches(/^(received|preparing|ready|delivered|cancelled)$/)" },
+        "status": {
+          ".validate": "newData.isString() && newData.val().matches(/^(received|preparing|ready|delivered|cancelled)$/)"
+        },
         "items": {
           "$i": {
             ".validate": "newData.hasChildren(['n','p','q'])",
-            "n": { ".validate": "newData.isString()" },
-            "p": { ".validate": "newData.isNumber()" },
-            "q": { ".validate": "newData.isNumber()" },
-            "$other": { ".validate": false }
+            "n": {
+              ".validate": "newData.isString()"
+            },
+            "p": {
+              ".validate": "newData.isNumber()"
+            },
+            "q": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         },
-        "total": { ".validate": "newData.isNumber()" },
-        "deliveryMode": { ".validate": "newData.isString() && newData.val().matches(/^(delivery|hostel|takeaway|dine-in)$/)" },
-        "updatedAt": { ".validate": "newData.val() <= now" },
-        "prepMins": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 240" },
-        "$other": { ".validate": false }
+        "total": {
+          ".validate": "newData.isNumber()"
+        },
+        "deliveryMode": {
+          ".validate": "newData.isString() && newData.val().matches(/^(delivery|hostel|takeaway|dine-in)$/)"
+        },
+        "updatedAt": {
+          ".validate": "newData.val() <= now"
+        },
+        "prepMins": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 240"
+        },
+        "$other": {
+          ".validate": false
+        },
+        "invoiceNo": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "awaitingCall": {
+          ".validate": "newData.isBoolean()"
+        }
       }
     },
     "order_alerts": {
@@ -47,21 +76,41 @@
         ".read": true,
         ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
         "choice": {
-          ".write": "data.parent().child('options').exists() && !data.exists() && newData.exists()",
+          ".write": "auth != null && (!root.child('order_owner').child($orderId).exists() || root.child('order_owner').child($orderId).val() === auth.uid) && data.parent().child('options').exists() && !data.exists() && newData.exists()",
           ".validate": "newData.hasChildren(['action','chosenAt']) && (newData.child('action').val() === 'drop' ? !newData.child('chosenId').exists() : newData.child('action').val() === 'swap' && newData.child('chosenId').isString())",
-          "action": { ".validate": "newData.val() === 'swap' || newData.val() === 'drop'" },
-          "chosenId": { ".validate": "newData.isString() && newData.val().length <= 120" },
+          "action": {
+            ".validate": "newData.val() === 'swap' || newData.val() === 'drop'"
+          },
+          "chosenId": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
           "item": {
             ".validate": "newData.hasChildren(['id','n','p'])",
-            "id": { ".validate": "(newData.isString() && newData.val().length <= 120) || newData.isNumber()" },
-            "n": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100" },
-            "p": { ".validate": "newData.isNumber() && newData.val() >= 0" },
-            "c": { ".validate": "newData.isString() && newData.val().length <= 100" },
-            "$other": { ".validate": false }
+            "id": {
+              ".validate": "(newData.isString() && newData.val().length <= 120) || newData.isNumber()"
+            },
+            "n": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+            },
+            "p": {
+              ".validate": "newData.isNumber() && newData.val() >= 0"
+            },
+            "c": {
+              ".validate": "newData.isString() && newData.val().length <= 100"
+            },
+            "$other": {
+              ".validate": false
+            }
           },
-          "qty": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50" },
-          "chosenAt": { ".validate": "newData.val() === now" },
-          "$other": { ".validate": false }
+          "qty": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50"
+          },
+          "chosenAt": {
+            ".validate": "newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     },
@@ -70,27 +119,48 @@
       ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
       "$orderId": {
         "$additionId": {
-          ".write": "!data.exists() && newData.exists() && (root.child('order_status').child($orderId).child('status').val() === 'received' || root.child('order_status').child($orderId).child('status').val() === 'preparing' || root.child('order_status').child($orderId).child('status').val() === 'ready')",
+          ".write": "auth != null && root.child('order_owner').child($orderId).val() === auth.uid && (!data.exists() && newData.exists() && (root.child('order_status').child($orderId).child('status').val() === 'received' || root.child('order_status').child($orderId).child('status').val() === 'preparing' || root.child('order_status').child($orderId).child('status').val() === 'ready'))",
           ".validate": "newData.hasChildren(['items','createdAt'])",
           "items": {
             "$i": {
               ".validate": "$i.matches(/^([0-9]|[1-4][0-9])$/) && newData.hasChildren(['id','n','q'])",
-              "id": { ".validate": "newData.isString() && newData.val().length <= 120" },
-              "n": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100" },
-              "p": { ".validate": "newData.isNumber() && newData.val() >= 0" },
-              "q": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50" },
-              "custom": { ".validate": "newData.isBoolean()" },
-              "$other": { ".validate": false }
+              "id": {
+                ".validate": "newData.isString() && newData.val().length <= 120"
+              },
+              "n": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+              },
+              "p": {
+                ".validate": "newData.isNumber() && newData.val() >= 0"
+              },
+              "q": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50"
+              },
+              "custom": {
+                ".validate": "newData.isBoolean()"
+              },
+              "$other": {
+                ".validate": false
+              }
             }
           },
-          "note": { ".validate": "newData.isString() && newData.val().length <= 200" },
-          "createdAt": { ".validate": "newData.val() === now" },
-          "$other": { ".validate": false }
+          "note": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "createdAt": {
+            ".validate": "newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     },
     "settings": {
-      "delivery": { ".read": true, ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'" }
+      "delivery": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"
+      }
     },
     "counters": {
       ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
@@ -100,8 +170,8 @@
       ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
       ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
       "$order": {
-        ".write": "!data.exists() && newData.exists()",
-        ".validate": "newData.child('orderType').val() === 'dine-in' ? newData.hasChildren(['tableNumber','persons','items','total','timestamp']) : newData.hasChildren(['name','phone','location','payment','items','total','createdAt'])",
+        ".write": "auth != null && !data.exists() && newData.exists()",
+        ".validate": "(newData.child('orderType').val() === 'dine-in' ? newData.hasChildren(['tableNumber','persons','items','total','timestamp']) : newData.hasChildren(['name','phone','location','payment','items','total','createdAt'])) && (auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2' || (newData.child('uid').val() === auth.uid && (newData.child('orderType').val() === 'dine-in' || root.child('public_config/callConfirm').val() !== true || newData.child('phone').val().matches(/^[6-9][0-9]{9}$/)) && (newData.child('orderType').val() !== 'dine-in' || (newData.child('code').exists() && ((newData.child('tableNumber').val() === 1 && newData.child('code').val() === root.child('table_codes/1').val()) || (newData.child('tableNumber').val() === 2 && newData.child('code').val() === root.child('table_codes/2').val()) || (newData.child('tableNumber').val() === 3 && newData.child('code').val() === root.child('table_codes/3').val()) || (newData.child('tableNumber').val() === 4 && newData.child('code').val() === root.child('table_codes/4').val()) || (newData.child('tableNumber').val() === 5 && newData.child('code').val() === root.child('table_codes/5').val()) || (newData.child('tableNumber').val() === 6 && newData.child('code').val() === root.child('table_codes/6').val()) || (newData.child('tableNumber').val() === 7 && newData.child('code').val() === root.child('table_codes/7').val()) || (newData.child('tableNumber').val() === 8 && newData.child('code').val() === root.child('table_codes/8').val()) || (newData.child('tableNumber').val() === 9 && newData.child('code').val() === root.child('table_codes/9').val()) || (newData.child('tableNumber').val() === 10 && newData.child('code').val() === root.child('table_codes/10').val())))) && newData.parent().parent().child('rate').child(auth.uid).child('order').val() === $order && newData.parent().parent().child('order_owner').child($order).val() === auth.uid && root.child('public_config/paused').val() !== true && !(root.child('public_config/closedUntil').val() > now)))",
         "name": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
         },
@@ -114,9 +184,15 @@
         "gps": {
           ".validate": "newData.isString() && newData.val().length <= 120"
         },
-        "deliveryMode": { ".validate": "newData.val() === 'delivery' || newData.val() === 'hostel' || newData.val() === 'takeaway'" },
-        "distanceKm": { ".validate": "newData.isNumber() && newData.val() >= 0" },
-        "hostelName": { ".validate": "newData.isString() && newData.val().length <= 100" },
+        "deliveryMode": {
+          ".validate": "newData.val() === 'delivery' || newData.val() === 'hostel' || newData.val() === 'takeaway'"
+        },
+        "distanceKm": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "hostelName": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
         "payment": {
           ".validate": "newData.val() === 'Cash' || newData.val() === 'UPI'"
         },
@@ -166,7 +242,9 @@
             ".validate": "($i === '0' || $i === '1' || $i === '2' || $i === '3') && newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
           }
         },
-        "invoiceNo": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "invoiceNo": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
         "upiRef": {
           ".validate": "newData.isString() && newData.val().matches(/^GC-[0-9]{4}$/)"
         },
@@ -178,8 +256,30 @@
         },
         "$other": {
           ".validate": false
+        },
+        "uid": {
+          ".validate": "newData.val() === auth.uid"
+        },
+        "code": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}$/)"
         }
       }
+    },
+    "rate": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && newData.child('at').val() === now && newData.child('order').isString() && (!data.exists() || now - data.child('at').val() >= 60000)"
+      }
+    },
+    "order_owner": {
+      ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
+      "$id": {
+        ".write": "auth != null && !data.exists() && newData.val() === auth.uid && !root.child('green chillies 10').child($id).exists() && newData.parent().parent().child('green chillies 10').child($id).exists()"
+      }
+    },
+    "table_codes": {
+      ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
+      ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"
     }
   }
 }

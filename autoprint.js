@@ -57,6 +57,7 @@ export function autoPrint(key, incoming, kotDone) {
   if (!o || !native) return;
   const dine = o.orderType === 'dine-in';
   const persons = dine && o.persons !== 'Not set' ? o.persons : '';
+  if (o.status === 'awaiting_call') return;
   // A follow-up order joins an open table bill, so only its own dishes go to the kitchen.
   const extra = dine && o.id !== key ? o.extras?.find(x => x.ts === Number(incoming?.timestamp)) || o.extras?.at(-1) : null;
   const done = json('kotAuto', []);

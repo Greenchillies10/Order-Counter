@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Orders">
 <meta name="claude:search" content="A restaurant order and delivery manager. Staff take orders from the menu, track payment and delivery status, manage dishes and see daily sales.">
 <link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;600;800&family=Cinzel:wght@600;700&family=Crimson+Text:wght@400;600;700&family=Lora:wght@400;600&display=swap" rel="stylesheet">
-<style>
+<style>*{-webkit-tap-highlight-color:transparent}
 :root{--bg:#eef2ec;--card:#fff;--ink:#17261c;--mute:#5d6b61;--line:#cfd8cf;--leaf:#14603a;--on:#fff;--gold:#c98a00;--red:#b3372b;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#101a14;--card:#19261e;--ink:#e8f0ea;--mute:#9fb0a4;--line:#304236;--leaf:#4fbf85;--on:#06210f;--gold:#f0b429;--red:#ff8a7d}}
 :root[data-theme=dark]{color-scheme:dark;--bg:#101a14;--card:#19261e;--ink:#e8f0ea;--mute:#9fb0a4;--line:#304236;--leaf:#4fbf85;--on:#06210f;--gold:#f0b429;--red:#ff8a7d}
@@ -85,7 +85,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 #settings .acc .nest[open]>summary::before{content:'▼'}
 /* + New order menu buttons, Order-Menu style */
 #menuRows .mrow{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;min-height:52px;margin-bottom:10px;text-align:center;text-transform:none;font-weight:400;font-family:'Lora','Crimson Text',Georgia,serif;background:#FAF6EE;color:#1C3B2B;border:1.5px solid #9A7B3E}
-#menuRows .mrow:active,#menuRows .mrow[aria-expanded=true]{background:linear-gradient(rgba(28,59,43,.14),rgba(28,59,43,.14)),#FAF6EE;border:2px solid #9A7B3E}
+#menuRows .mrow[aria-expanded=true]{background:linear-gradient(rgba(28,59,43,.14),rgba(28,59,43,.14)),#FAF6EE;border:2px solid #9A7B3E}
 #menuRows .mrow em{font-style:normal;font-size:.75rem;white-space:nowrap;color:#6f5626;background:rgba(154,123,62,.14);border:1px solid #9A7B3E;border-radius:20px;padding:1px 8px}
 /* Online Store & Hours sub-category titles: regular Lora, small arrow, one line */
 #settings #shopSettings .nest.sub>summary,#settings #shopSettings .nest.sub>summary>span:first-child{font-family:'Lora','Crimson Text',Georgia,serif;font-size:14px;font-weight:600;text-transform:none;letter-spacing:normal}
@@ -155,7 +155,7 @@ try{setAppTheme(localStorage.getItem('appTheme'))}catch{setAppTheme()}
  <div class="box"><h2>All dishes</h2><div class="find"><input id="findItem" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="findItem" aria-label="Clear search">×</button></div><div class="key" id="key"></div><div id="items"></div></div>
 </section>
 
-<section id="reports" hidden><div class="box"><div class="pills" id="presets"><button type="button" data-period="today">Today</button><button type="button" data-period="yesterday">Yesterday</button><button type="button" data-period="month">This Month</button></div><label>Date<input id="day" type="date"></label><div id="stats"></div></div><details class="box"><summary><b>Items Sold Breakdown</b></summary><div id="soldList"></div></details></section>
+<section id="reports" hidden><div class="box"><div class="pills" id="presets"><button type="button" data-period="today">Today</button><button type="button" data-period="yesterday">Yesterday</button><button type="button" data-period="month">This Month</button></div><label>Month<input id="mon" type="month"></label><button type="button" id="csv">Export month CSV</button><label>Date<input id="day" type="date"></label><div id="stats"></div></div><details class="box"><summary><b>Items Sold Breakdown</b></summary><div id="soldList"></div></details></section>
 
 <section id="settings" hidden>
  <details class="box acc"><summary><h2>Online Store &amp; Hours</h2><span class="badge" id="bStore"></span></summary><small id="storeNote">Sign in under Account / Sign In to change these.</small>
@@ -168,6 +168,7 @@ try{setAppTheme(localStorage.getItem('appTheme'))}catch{setAppTheme()}
    <hr><label for="editLimit">Order Edit Time Limit (minutes)</label><div class="lock"><input id="editLimit" type="number" min="0" inputmode="numeric" disabled><button type="button" data-edit="editLimit">Edit</button><button type="button" class="go" data-ok="editLimit" hidden>Confirm</button><button type="button" data-no="editLimit" hidden>Cancel</button></div>
    <label for="alertSecs" style="display:block;margin-top:12px">New Order Alert Duration (seconds)</label><div class="lock"><input id="alertSecs" type="number" min="1" max="600" inputmode="numeric" disabled><button type="button" data-edit="alertSecs">Edit</button><button type="button" class="go" data-ok="alertSecs" hidden>Confirm</button><button type="button" data-no="alertSecs" hidden>Cancel</button></div>
    <hr><label class="switch">Tablet / No-SIM Mode (Forward Number instead of Call)<input id="hideCall" type="checkbox" role="switch"></label><small>This device only.</small>
+   <hr><label class="switch">Require Call Confirmation for Online Orders<input id="callConfirm" type="checkbox" role="switch"></label>
    <hr><label class="switch">Kitchen Prep Timer<input id="prepOn" type="checkbox" role="switch"></label>
    <label for="prepMins">Prep time (minutes)</label><div class="lock"><input id="prepMins" type="number" min="1" max="240" inputmode="numeric" disabled><button type="button" data-edit="prepMins">Edit</button><button type="button" class="go" data-ok="prepMins" hidden>Save</button></div>
    <div class="pills" id="prepChips" role="group" aria-label="Prep time presets"><button type="button" data-prep="15">15m</button><button type="button" data-prep="25">25m</button><button type="button" data-prep="35">35m</button><button type="button" data-prep="45">45m</button></div>
@@ -538,13 +539,14 @@ function draw(){
  ${[o.cook,...(o.extras||[]).filter(x=>!x.add).map(x=>x.cook)].filter(Boolean).map(c=>`<div class="danger">Note: ${esc(c)}</div>`).join('')}
  <div class="printrow">${btn('printKot',o.id,'Print KOT')}${btn('printBill',o.id,'Print Bill',hasUnpriced(o)?'disabled':'')}</div>
  ${btn('editOrder',o.id,'Edit order / add dishes','class="wide"')}
+ ${o.status==='awaiting_call'?`<button type="button" class="go" data-confirm="${esc(o.id)}">📞 Confirm Order</button>`:''}
  <label>Status<select data-k="status" data-id="${esc(o.id)}">${opts(STAT,statusOf(o))}</select></label>
  <div class="row"><select aria-label="Payment method" data-k="method" data-id="${esc(o.id)}">${opts(PAY.includes(o.method)?PAY:[...PAY,o.method],o.method)}</select><select aria-label="Payment status" data-k="paid" data-id="${esc(o.id)}">${opts(['Pending','Paid'],o.paid)}</select></div></div>`).join('')||'<small>No orders match.</small>';
 
  // A table's bill counts once it is paid, on the day it was paid.
   const today=dayOf(Date.now()),yesterday=dayOf(new Date().setDate(new Date().getDate()-1));
  for(const b of $('presets').children)b.classList.toggle('on',b.dataset.period==='month'?monthly:!monthly&&$('day').value===(b.dataset.period==='today'?today:yesterday));
- const day=orders.filter(o=>statusOf(o)!=='Cancelled'&&(o.orderType!=='dine-in'||o.closedAt)&&(monthly?dayOf(o.closedAt||o.ts).slice(0,7)===dayOf(Date.now()).slice(0,7):dayOf(o.closedAt||o.ts)===$('day').value)),sum=a=>a.reduce((s,o)=>s+o.total,0);
+ const day=orders.filter(o=>statusOf(o)!=='Cancelled'&&(o.orderType!=='dine-in'||o.closedAt)&&(monthly?dayOf(o.closedAt||o.ts).slice(0,7)===monthKey():dayOf(o.closedAt||o.ts)===$('day').value)),sum=a=>a.reduce((s,o)=>s+o.total,0);
  const sold=a=>a.flatMap(allItems).filter(i=>i.n!=='Delivery Charge').reduce((s,i)=>s+i.q,0);
  const openReports=new Set([...$('stats').querySelectorAll('details[open]')].map(d=>d.dataset.t));
  $('stats').innerHTML=[['Online Orders Report',day.filter(o=>o.orderType!=='dine-in')],['Dine-In Report',day.filter(o=>o.orderType==='dine-in')],['Combined Grand Total',day]].map(([title,a])=>`<details class="rep" data-t="${title}"${openReports.has(title)?' open':''}><summary><b>${title}</b><span class="badge">${a.length} order${a.length===1?'':'s'} · ${rs(sum(a))}</span></summary>`+[['Orders',a.length],['Items sold',sold(a)],...[['Cash Collected','Paid','Cash'],['UPI Collected','Paid','UPI']].map(([k,p,m])=>[k,rs(sum(a.filter(o=>o.paid===p&&o.method===m)))]),['Pending Payment',rs(sum(a.filter(o=>o.paid!=='Paid')))],['Revenue',rs(sum(a))]].map(([k,v])=>`<div class="line"><span>${k}</span><b>${v}</b></div>`).join('')+'</details>').join('');
@@ -686,6 +688,12 @@ function paidToday(){
  const done=orders.filter(o=>o.orderType==='dine-in'&&o.closedAt&&o.paid==='Paid'&&dayOf(o.closedAt)===dayOf(Date.now())).sort((a,b)=>b.closedAt-a.closedAt);
  return done.length?`<div class="box"><h2>Paid today</h2>${done.map(t=>`<div class="line"><span>${billName(t)}${t.splitOf?' (split)':''}<small>${time(t.closedAt)} · ${rs(t.total)} · ${esc(t.method)}</small></span><span class="chip done">Paid</span>${btn('printBill',t.id,'Print Bill')}<details class="more"><summary aria-label="More actions">⋮</summary><div><button type="button" data-unpay="${esc(t.id)}">Revert to Unpaid</button></div></details></div>`).join('')}</div>`:''
 }
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-confirm]');if(!b)return;
+ const o=orders.find(x=>x.id===b.dataset.confirm);if(o?.status!=='awaiting_call')return;
+ b.disabled=true;
+ if(await put('orders',{...o,status:'New Order'})){window.billCounter?.print(o.id);say('Order confirmed.')}else b.disabled=false
+});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-unpay]');if(!b)return;
  b.closest('details').open=false;
@@ -1086,7 +1094,7 @@ function loadCard(){
 // ---- export and import
 const native=window.Capacitor?.isNativePlatform?.()?window.Capacitor.Plugins.CounterNative:null;
 $('export').onclick=async()=>{
- const data=JSON.stringify({app:'order-counter',version:1,menuVersion:MENU_VERSION,menu:menu.map(({img,...m})=>m),orders}),name=`order-counter-${dayOf(Date.now())}.json`;
+ const data=JSON.stringify({app:'order-counter',version:2,menuVersion:MENU_VERSION,menu,orders,settings:Object.fromEntries(SETTINGS.map(k=>[k,localStorage.getItem(k)]).filter(([,v])=>v!==null)),counters:readJson('billNos')}),name=`order-counter-${dayOf(Date.now())}.json`;
  try{
   if(native)await native.saveFile({name,data});
   else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -1094,7 +1102,18 @@ $('export').onclick=async()=>{
   say(`Exported ${orders.length} orders and ${menu.length} dishes.`)
  }catch(e){if(!/cancelled/.test(e?.message))say('Could not export. Try again.')}
 };
-let incoming=null;
+let incoming=null,extra=null;
+// Allow-list: sync markers, queues and the device tag are never exported or restored.
+const SETTINGS=['rcpt','rcptShow','logo','printer','btprint','appTheme','editLimit','alertSeconds','hideCall','callerid','autoKot','autoKotNew','autoBill','upiAuto','onlineSort','dine-view','shopConfig','deliveryConfig'];
+const readJson=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch{return{}}};
+// Counters only move forward, and a number already on this phone is kept.
+function mergeCounters(old){
+ const now=readJson('billNos'),key=d=>d?d.slice(4)+d.slice(2,4)+d.slice(0,2):'';
+ const out=key(old.day)>key(now.day)?{...old}:{...now};
+ if(old.day===now.day){out.last=Math.max(now.last||0,old.last||0);out.off=Math.max(now.off||0,old.off||0)}
+ out.map={...old.map,...now.map};
+ localStorage.setItem('billNos',JSON.stringify(out));
+}
 const text=v=>String(v??''), num=v=>Number.isFinite(+v)?+v:0;
 const addFields=x=>({...(x.add?{add:text(x.add),got:num(x.got)}:{}),...(x.for?{for:text(x.for)}:{}),...(x.cook?{cook:text(x.cook)}:{})});
 const cleanItems=a=>(a||[]).map(i=>({n:text(i.n),p:num(i.p),q:num(i.q),...(i.nokot?{nokot:true}:{}),...(i.custom?{custom:true}:{})}));
@@ -1105,18 +1124,25 @@ $('file').onchange=async()=>{
   const d=JSON.parse(await f.text());
   if(d.app!=='order-counter')throw 0;
   incoming={
-   menu:(d.menuVersion===MENU_VERSION?d.menu:[]).filter(m=>m.id&&m.n).map(m=>({id:text(m.id),n:text(m.n),p:num(m.p),c:text(m.c),on:m.on!==false,o:num(m.o),coff:!!m.coff})),
+   menu:(d.menuVersion===MENU_VERSION?d.menu:[]).filter(m=>m.id&&m.n).map(m=>({id:text(m.id),n:text(m.n),p:num(m.p),c:text(m.c),...(m.img?{img:text(m.img)}:{}),on:m.on!==false,o:num(m.o),coff:!!m.coff})),
    orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),items:cleanItems(o.items),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts),online:!!o.online,...(cleanInvoice(o.invoiceNo)?{invoiceNo:cleanInvoice(o.invoiceNo)}:{}),note:text(o.note),cook:text(o.cook),...(o.prepMins?{prepMins:num(o.prepMins)}:{}),...(o.upiRef?{upiRef:text(o.upiRef)}:{}),...(o.upiKey?{upiKey:text(o.upiKey),upiVerified:!!o.upiVerified}:{}),...(o.upiDup?{upiDup:true}:{}),...(o.addIds?{addIds:o.addIds.map(text)}:{}),...(o.revised?{revised:o.revised.map(r=>({id:text(r.id),ts:num(r.ts),gone:{n:text(r.gone?.n),q:num(r.gone?.q)},next:(r.next||[]).map(x=>({n:text(x.n),q:num(x.q)}))}))}:{}),added:(o.added||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),...(o.orderType==='dine-in'?{orderType:'dine-in',tableNumber:num(o.tableNumber),seat:text(o.seat),persons:text(o.persons),kitchen:text(o.kitchen),...(joinedOf(o).length?{joinedTables:joinedOf(o)}:{}),extras:(o.extras||[]).map(x=>({...addFields(x),ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),keys:(o.keys||[]).map(text),...(o.splitOf?{splitOf:text(o.splitOf)}:{}),...(o.closedAt?{closedAt:num(o.closedAt)}:{})}:{orderType:'online',extras:(o.extras||[]).map(x=>({...addFields(x),ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})}))})}))};
-  $('confirmText').textContent=`Import ${incoming.orders.length} orders and ${incoming.menu.length} dishes? Matching records are replaced by the ones in the file.`+(d.menuVersion===MENU_VERSION?'':' The older menu in this file is skipped.');
+  extra={settings:d.settings||{},counters:d.counters||{}};
+  incoming.orders=incoming.orders.filter(o=>!orders.some(x=>x.id===o.id||x.keys?.includes(o.id)));
+  $('confirmText').textContent=`Import ${incoming.orders.length} orders and ${incoming.menu.length} dishes? Matching dishes and settings are replaced. Orders already on this phone are kept as they are.`+(d.menuVersion===MENU_VERSION?'':' The older menu in this file is skipped.');
   $('confirm').hidden=false;say()
  }catch{say('That file is not an Order Counter export.')}
 };
 $('confirmNo').onclick=()=>{incoming=null;$('confirm').hidden=true};
 $('confirmYes').onclick=async()=>{
  $('confirmYes').disabled=true;let ok=true;
- for(const col of ['menu','orders']){for(const r of incoming[col]){if(!(ok=await put(col,r)))break}if(!ok)break}
+ try{
+  mergeCounters(extra.counters);
+  for(const k of SETTINGS){const v=extra.settings[k];if(typeof v==='string')localStorage.setItem(k,v)}
+  if(extra.settings.shopConfig)cloud?.saveConfig?.(readJson('shopConfig'));
+ }catch{ok=false;say('Could not restore settings. The storage may be full.')}
+ if(ok)for(const col of ['menu','orders']){for(const r of incoming[col]){if(!(ok=await put(col,r)))break}if(!ok)break}
  $('confirmYes').disabled=false;
- if(ok){$('confirm').hidden=true;say('Import finished.')}
+ if(ok){$('confirm').hidden=true;say('Import finished.');setTimeout(()=>location.reload(),1200)}
 };
 
 // ---- incoming calls (Android app only)
@@ -1240,7 +1266,7 @@ const istDay=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}
 const istSunday=()=>new Date().toLocaleDateString('en-US',{timeZone:'Asia/Kolkata',weekday:'short'})==='Sun';
 // sundayAll is the older name that customer pages still read, so it wins and both are written.
 const sunAllOn=c=>!!(c.sundayAll??c.sundayAllOrders);
-const showToggles=()=>{const all=sunAllOn(shopConfig);$('sunAll').checked=all;$('sunSpecial').checked=!all&&!!shopConfig.sundaySpecial;$('closedToday').checked=shopConfig.closedDate===istDay();lockSun()};
+const showToggles=()=>{const all=sunAllOn(shopConfig);$('sunAll').checked=all;$('sunSpecial').checked=!all&&!!shopConfig.sundaySpecial;$('closedToday').checked=shopConfig.closedDate===istDay();$('callConfirm').checked=!!shopConfig.callConfirm;lockSun()};
 // Hostel places stay locked unless Sunday Special Orders is on.
 const lockSun=()=>{const on=$('sunSpecial').checked,box=$('sunBox');$('sunPlaces').disabled=!on;box.style.opacity=on?'':'.45';box.firstElementChild.setAttribute('aria-disabled',!on);if(!on)box.open=false};
 $('sunBox').firstElementChild.addEventListener('click',e=>{if(!$('sunSpecial').checked)e.preventDefault()});
@@ -1308,7 +1334,7 @@ async function receiveOrder(key,v){
  const notes=[];
  if(total!==num(v.total))notes.push(`Customer was shown ${rs(num(v.total))}. Confirm the total.`);
  if(unknown.length)notes.push('Not on this menu: '+unknown.join(', '));
- const ok=await put('orders',{id:key,orderType:'online',phone,name:text(v.name).slice(0,60),addr:text(v.location).slice(0,200),items,total,method:v.payment==='UPI'?'UPI':'Cash',paid:'Pending',status:'New Order',ts,online:true,...(invoiceNo?{invoiceNo}:{}),...(/^(https:\/\/www\.google\.com\/maps\?q=)?-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(v.gps)||/^https:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(www\.|maps\.)?google\.(com|co\.in)\/)[^\s"<>]*$/.test(v.gps)?{gps:v.gps.startsWith('https:')?v.gps:'https://www.google.com/maps?q='+v.gps}:{}),cook:text(v.note).slice(0,200),note:notes.join(' '),...(/^GC-\d{4}$/.test(v.upiRef)?{upiRef:v.upiRef}:{})});
+ const ok=await put('orders',{id:key,orderType:'online',phone,name:text(v.name).slice(0,60),addr:text(v.location).slice(0,200),items,total,method:v.payment==='UPI'?'UPI':'Cash',paid:'Pending',status:shopConfig.callConfirm?'awaiting_call':'New Order',ts,online:true,...(invoiceNo?{invoiceNo}:{}),...(/^(https:\/\/www\.google\.com\/maps\?q=)?-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(v.gps)||/^https:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(www\.|maps\.)?google\.(com|co\.in)\/)[^\s"<>]*$/.test(v.gps)?{gps:v.gps.startsWith('https:')?v.gps:'https://www.google.com/maps?q='+v.gps}:{}),cook:text(v.note).slice(0,200),note:notes.join(' '),...(/^GC-\d{4}$/.test(v.upiRef)?{upiRef:v.upiRef}:{})});
  if(ok)pay.arrived();
  if(ok)announce(`New online order: ${text(v.name).slice(0,30)}, ${rs(total)}`,'orders');
  return ok
@@ -1391,7 +1417,8 @@ for(const[id,key]of[['hoursOn','hoursOn'],['paused','paused'],['openTime','openT
  $(id).onchange=()=>saveShop({[key]:$(id).type==='checkbox'?$(id).checked:$(id).value});
 $('sunSpecial').onchange=e=>{const on=e.target.checked;lockSun();$('sunBox').open=on;if(on)$('sunAll').checked=false;saveShop(on?{sundaySpecial:true,sundayAll:false,sundayAllOrders:false}:{sundaySpecial:false})};
 $('sunAll').onchange=e=>{const on=e.target.checked;if(on){$('sunSpecial').checked=false;lockSun()}saveShop({sundayAll:on,sundayAllOrders:on,...(on&&{sundaySpecial:false})})};
-$('closedToday').onchange=e=>saveShop({closedDate:e.target.checked?istDay():''});
+$('callConfirm').onchange=e=>saveShop({callConfirm:e.target.checked});
+$('closedToday').onchange=e=>saveShop({closedDate:e.target.checked?istDay():'',closedUntil:e.target.checked?(Math.floor((Date.now()+19800000)/864e5)+1)*864e5-19800000:0});
 $('custPick').onclick=e=>{const b=e.target.closest('button');if(b)saveShop({customerTheme:b.dataset.cust})};
 // Rolls Closed Today and the header over at midnight.
 setInterval(()=>{showToggles();badges()},60000);
@@ -1428,6 +1455,21 @@ document.addEventListener('click',e=>{
  if(now)scrollBy({top:now.getBoundingClientRect().top-top,behavior:'instant'});
 });
 $('day').addEventListener('input',()=>monthly=false);
+const monthKey=()=>$('mon').value||dayOf(Date.now()).slice(0,7);
+$('mon').onchange=()=>{monthly=true;draw()};
+$('csv').onclick=async()=>{
+ const month=monthKey(),map=(()=>{try{return JSON.parse(localStorage.getItem('billNos')).map||{}}catch{return{}}})();
+ const rows=orders.filter(o=>statusOf(o)!=='Cancelled'&&(o.orderType!=='dine-in'||o.closedAt)&&dayOf(o.closedAt||o.ts).slice(0,7)===month).sort((a,b)=>a.ts-b.ts);
+ if(!rows.length)return say('No orders in that month.');
+ const no=o=>o.invoiceNo||(map[o.id]?`INV-${map[o.id].ddmm}-${String(map[o.id].n).padStart(4,'0')}`:'');
+ // A leading quote stops Excel running typed text as a formula.
+ const cell=v=>{let t=String(v??'');if(/^[=+\-@]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
+ const data='\ufeff'+[['Date','Invoice','Type','Name','Method','Payment','Total'],...rows.map(o=>[dayOf(o.closedAt||o.ts),no(o),o.orderType==='dine-in'?'Dine-in':'Online/Counter',o.name,o.method,o.paid,o.total])].map(r=>r.map(cell).join(',')).join('\r\n'),name=`sales-${month}.csv`;
+ try{
+  if(native)await native.saveFile({name,data});
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+ }catch(e){if(!/cancelled/.test(e?.message))say('Could not export. Try again.')}
+};
 ['find','findItem','q','date','day'].forEach(i=>$(i).addEventListener('input',draw));
 $('presets').onclick=e=>{const p=e.target.dataset.period;if(!p)return;monthly=p==='month';const d=new Date();if(p==='yesterday')d.setDate(d.getDate()-1);$('day').value=dayOf(d);draw()};
 $('sort').onchange=()=>{try{localStorage.setItem('onlineSort',$('sort').value)}catch{}draw()};

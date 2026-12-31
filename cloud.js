@@ -251,6 +251,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, onAddition, onConfig, o
     }
   }
   window.billCounter = {
+    print: id => autoPrint(id, null, false),
     request,
     reset: () => user && api.set(api.ref(database, COUNTER), { day: today().day, last: 0 }).catch(failed)
   };
@@ -279,6 +280,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, onAddition, onConfig, o
       idToken, refreshToken: user.refreshToken,
       printerAddress: screen ? '' : printer?.address || '', autoPrintKot: auto,
       receipt: { name: load('rcpt', {}).name || DEFAULTS.name, kShop: show.kShop === true, kToken: show.kToken !== false, kNo: show.kNo !== false, kName: show.kName === true, kPersons: show.kPersons === true },
+      holdOnline: readConfig().callConfirm === true,
       menu: getMenu().map(m => ({ id: keyOf(m.id), n: m.n, c: m.c || 'Other', p: m.p })),
       openBills: load('orders', []).filter(o => o.orderType === 'dine-in' && !o.closedAt)
         .map(o => ({ id: o.id, tableNumber: o.tableNumber, seat: o.seat || '', persons: o.persons || '', joinedTables: joinedOf(o), invoiceNo: o.invoiceNo || '' })),
@@ -297,12 +299,32 @@ export function createCloud({ getMenu, onAdopt, onOrder, onAddition, onConfig, o
     savePushToken();
   }
 
+  // ---- a 4-digit code per table, replaced each time the table is freed
+  let codes = null;
+  function showCodes() {
+    let box = document.getElementById('tableCodes');
+    if (!box) { box = Object.assign(document.createElement('div'), { id: 'tableCodes', className: 'box' }); document.getElementById('dine').prepend(box) }
+    box.innerHTML = '<b>Table order codes</b><div style="display:flex;flex-wrap:wrap;gap:6px 16px">' + Object.entries(codes).map(([n, c]) => `<span>T${Number(n)}: <b>${String(c).replace(/\D/g, '')}</b></span>`).join('') + '</div>';
+  }
+  function rotateCodes(tables) {
+    if (!codes) return;
+    const was = load('busyTables', []), busy = [], patch = {};
+    for (let n = 1; n <= 10; n++) {
+      if (tables['table_' + n]) busy.push(n);
+      if (!codes[n] || (was.includes(n) && !tables['table_' + n])) patch[n] = String(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000);
+    }
+    try { localStorage.setItem('busyTables', JSON.stringify(busy)) } catch {}
+    if (!Object.keys(patch).length) return;
+    api.update(api.ref(database, 'table_codes'), patch).catch(() => status('Table codes were not saved. Publish the new database rules.', user));
+  }
+
   // Writes table_status only when it changes. A paid or cleared table drops out, which deletes it.
   function syncTables() {
     // Waits for the other phone's orders, so an old list cannot free a busy table.
     if (!user || !ready) return;
     let tables, json;
     try { tables = occupiedTables(); json = JSON.stringify(tables) } catch { return }
+    rotateCodes(tables);
     if (json === sentTables) return;
     sentTables = json;
     api.set(api.ref(database, 'table_status'), tables).catch(() => {
@@ -322,7 +344,10 @@ export function createCloud({ getMenu, onAdopt, onOrder, onAddition, onConfig, o
     const cancelled = o.status === 'Cancelled';
     if (o.orderType !== 'dine-in') {
       const stage = { Preparing: 'preparing', 'Out for Delivery': 'ready', Delivered: 'delivered', Cancelled: 'cancelled' }[o.status] || 'received';
-      return o.online ? [[o.id, body(stage, lines(allLines(o)), o.total, modeOf(o), o.prepMins)]] : [];
+      if (!o.online) return [];
+      request(o.id);
+      const no = load('billNos', {}).map?.[o.id], invoiceNo = o.invoiceNo || (no ? `INV-${no.ddmm}-${String(no.n).padStart(4, '0')}` : '');
+      return [[o.id, { ...body(stage, lines(allLines(o)), o.total, modeOf(o), o.prepMins), ...(invoiceNo ? { invoiceNo } : {}), ...(o.status === 'awaiting_call' ? { awaitingCall: true } : {}) }]];
     }
     const split = all.some(x => x.splitOf === o.id);
     return (o.keys || []).map(id => {
@@ -466,7 +491,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, onAddition, onConfig, o
     stopShared?.();
     sharedStops.forEach(stop => stop());
     watchShared();
-    sharedStops = [watchCounter(), api.onValue(api.ref(database, '.info/connected'), s => { connected = s.val() === true; if (connected) onNumbers?.() })];
+    sharedStops = [api.onValue(api.ref(database, 'table_codes'), s => { codes = { ...(s.val() || {}) }; showCodes() }), watchCounter(), api.onValue(api.ref(database, '.info/connected'), s => { connected = s.val() === true; if (connected) onNumbers?.() })];
     sharedStops.push(api.onValue(api.ref(database, ADDITIONS), s => { additions = s.val() || {}; sweepAdditions() },
       () => status('Added dishes cannot be read. Publish the new database rules.', user)));
     if (window.oos) sharedStops.push(window.oos.watch(api, database));

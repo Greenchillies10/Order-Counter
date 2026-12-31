@@ -245,6 +245,10 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
       const due = o.paid === 'Paid' && o.paidAmount != null ? o.total - o.paidAmount : 0;
       if (due) card.append(el('div', 'pay', `<b class="danger">Paid ${rs(o.paidAmount)} (${esc(o.method)}). ${due > 0 ? 'Collect' : 'Refund'} ${rs(Math.abs(due))}</b><button type="button" data-settle="${esc(o.id)}">Settled</button>`));
       card.append(pay, go);
+      if (o.status === 'awaiting_call') {
+        go.hidden = true;
+        const ok = el('button', 'go', '📞 Confirm Order'); ok.type = 'button'; ok.dataset.confirm = o.id; card.append(ok);
+      }
       card.classList.toggle('flash', o.id === flashId);
     }
     fold();
