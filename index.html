@@ -197,6 +197,7 @@ try{setAppTheme(localStorage.getItem('appTheme'))}catch{setAppTheme()}
    <hr><label class="switch">Kitchen Prep Timer<input id="prepOn" type="checkbox" role="switch"></label>
    <label for="prepMins">Prep time (minutes)</label><div class="lock"><input id="prepMins" type="number" min="1" max="240" inputmode="numeric" disabled><button type="button" data-edit="prepMins">Edit</button><button type="button" class="go" data-ok="prepMins" hidden>Save</button></div>
    <div class="pills" id="prepChips" role="group" aria-label="Prep time presets"><button type="button" data-prep="15">15m</button><button type="button" data-prep="25">25m</button><button type="button" data-prep="35">35m</button><button type="button" data-prep="45">45m</button></div>
+   <div id="appearance"></div>
    </details>
    <details class="nest sub"><summary><span>Mon – Sat Hours</span><span class="badge" id="bWeek"></span></summary>
    <label class="switch">Enable Shop Hours (Mon–Sat)<input id="hoursOn" type="checkbox" role="switch"></label>
@@ -244,7 +245,7 @@ try{setAppTheme(localStorage.getItem('appTheme'))}catch{setAppTheme()}
 </script>
 <div id="online" role="alert" hidden><button class="go" id="onlineView"></button><button id="onlineX" aria-label="Close alert">×</button></div>
 <div id="call" role="status" hidden><button class="go" id="callUse"></button><button id="callX" aria-label="Dismiss">✕</button></div>
-<script src="toast.js"></script><script src="back.js"></script>
+<script src="toast.js"></script><script src="back.js"></script><script src="appearance.js"></script>
 <script type="module">
 import { initOos, oosBtn } from './oos.js';
 import { allLines } from './sync.js';
@@ -1133,7 +1134,7 @@ $('export').onclick=async()=>{
 };
 let incoming=null,extra=null;
 // Allow-list: sync markers, queues and the device tag are never exported or restored.
-const SETTINGS=['rcpt','rcptShow','logo','printer','btprint','appTheme','editLimit','alertSeconds','hideCall','callerid','autoKot','autoKotNew','autoBill','upiAuto','onlineSort','dine-view','shopConfig','deliveryConfig'];
+const SETTINGS=['rcpt','rcptShow','logo','printer','btprint','appTheme','editLimit','alertSeconds','hideCall','callerid','autoKot','autoKotNew','autoBill','upiAuto','onlineSort','dine-view','shopConfig','deliveryConfig','appearance'];
 const readJson=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch{return{}}};
 // Counters only move forward, and a number already on this phone is kept.
 function mergeCounters(old){
