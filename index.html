@@ -275,7 +275,20 @@ const amount=i=>needsPrice(i)?'No price':rs(i.p*i.q);
 // Price boxes for unpriced items, and for custom items until the bill is paid.
 const priceDraft={};
 document.addEventListener('input',e=>{if(e.target.dataset.price)priceDraft[e.target.dataset.price]=e.target.value});
-document.head.insertAdjacentHTML('beforeend','<style>.prow{display:flex;justify-content:space-between;align-items:center;gap:8px}.prow .pin{display:flex;align-items:center;gap:6px;white-space:nowrap;margin:0}.prow input{width:6em;margin:0}.prow [hidden]{display:none}.flock{display:flex;gap:8px;align-items:center}.flock input{flex:1;min-width:0}</style>');
+document.head.insertAdjacentHTML('beforeend','<style>.prow{display:flex;justify-content:space-between;align-items:center;gap:8px}.prow .pin{display:flex;align-items:center;gap:6px;white-space:nowrap;margin:0}.prow input{width:6em;margin:0}.prow [hidden]{display:none}.flock{display:flex;gap:8px;align-items:center}.flock input{flex:1;min-width:0}#pick .catcard{border:1px solid #e2dccb;border-radius:14px;background:var(--card);padding:0 10px;margin:0 0 10px}
+:root[data-app=premium] #pick .catcard{background:#faf8f2}
+#pick .catcard>.cat{border-bottom:0;padding:0}
+#pick .catcard>.cat+.dish{border-top:1px solid #c5b89666}
+#pick .catcard>.dish:not(.sel){border-bottom:1px solid #c5b89666}
+#pick .catcard>.dish:not(.sel):last-child{border-bottom:0}
+#pick .catcard .cathead{min-height:44px;gap:6px;color:var(--leaf);font-size:clamp(11px,3.3vw,14px);letter-spacing:0}
+:root[data-app=premium] #pick .catcard .cathead{color:#1b3b2b}
+#pick .catcard .cathead .arr{font-style:normal;font-size:10px;width:10px;flex:none}
+#pick .catcard .cathead>span{flex:1;min-width:0;overflow-wrap:break-word}
+#pick .catcard .cathead span small{display:block}
+#pick .catcard .cathead>small{flex:none;font:400 10px/1.6 system-ui,sans-serif;text-transform:uppercase;padding:0 6px;border:1px solid #c5b896;border-radius:20px;background:transparent;color:#6b7050}
+#pick .catcard .dish .dn,#pick .catcard .dish .pr{font:400 15px/1.4 'Crimson Text',Georgia,serif}
+</style>');
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-pedit]');if(!b)return;
  const row=b.closest('.prow'),input=row.querySelector('input');
@@ -489,6 +502,7 @@ function drawPick(){
   return `<span class="step">${btn('less',k,'−',`class="ic" aria-label="Remove one ${esc(m.n)}"`)}<b>${q}</b>${btn('more',k,'+',`class="ic" aria-label="Add one ${esc(m.n)}"`)}</span>`
  };
  $('pick').innerHTML=found.length?list(found,cell,catHead,m=>inCart(m).length?' sel':'',c=>all||opened.pick.has(c)):menu.length?'<small>No matching dish.</small>':'<small>No dishes yet. Add them under Menu.</small>';
+ for(const c of $('pick').querySelectorAll(':scope>.cat')){const g=document.createElement('div');g.className='catcard';c.before(g);g.append(c);while(g.nextElementSibling&&!g.nextElementSibling.matches('.cat'))g.append(g.nextElementSibling)}
 }
 card=menuCard({
  button:$('mcOpen'),label,
