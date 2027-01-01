@@ -89,21 +89,85 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
 #orders .ticket.shut{padding:10px 12px}.ticket.shut>:not(.fold){display:none!important}
 .fold{display:grid;gap:3px;width:100%;text-align:left;border:0;background:none;padding:0;font-weight:400}.fold>span{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0}.fold b{min-width:0;overflow-wrap:anywhere}.fold>.who{justify-content:flex-start;gap:4px 12px}.fold>.where{font-weight:700;justify-content:flex-start;overflow-wrap:anywhere}.fold .when{display:flex;align-items:center;gap:8px}
 .ago{border:1px solid #D8CCB4;border-radius:20px;padding:0 8px;font-size:.8rem;font-weight:600;background:#F5EFE2;color:#4f4a3a;white-space:nowrap}.ago.warn{background:#EFE0B8;border-color:#C7AD6E}.ago.late{background:#F0DCD5;border-color:#C79A90;color:#7c2f24}
-.fold .state{border:1px solid #D8CCB4;border-radius:20px;padding:0 8px;font-size:.75rem;font-weight:700;background:#F5EFE2;color:#5b5443}.fold .state.s0{border-color:#9A7B3E;color:#6f5626}.fold .state.s1{background:#E8ECF3;border-color:#5B6E8C;color:#3f506c}.fold .state.s2{background:#E5EDE7;border-color:#1C3B2B;color:#1C3B2B}.fold .state.s3{background:#F3E4E0;border-color:#A8736B;color:#7c2f24}.fold .state.add{background:#EFE7F0;border-color:#9C85A3;color:#5c4266}
+:is(.fold,.popbar) .state{border:1px solid #D8CCB4;border-radius:20px;padding:0 8px;font-size:.75rem;font-weight:700;background:#F5EFE2;color:#5b5443}:is(.fold,.popbar) .state.s0{border-color:#9A7B3E;color:#6f5626}:is(.fold,.popbar) .state.s1{background:#E8ECF3;border-color:#5B6E8C;color:#3f506c}:is(.fold,.popbar) .state.s2{background:#E5EDE7;border-color:#1C3B2B;color:#1C3B2B}:is(.fold,.popbar) .state.s3{background:#F3E4E0;border-color:#A8736B;color:#7c2f24}:is(.fold,.popbar) .state.add{background:#EFE7F0;border-color:#9C85A3;color:#5c4266}
 .sortrow{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:8px;white-space:nowrap}.sortrow select{margin:0;min-width:0}
 .addon{display:block}.aline{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
-#orders .ticket.flash{border:3px solid #22a55a;animation:flash 1s ease-in-out 4}@keyframes flash{0%,100%{box-shadow:0 0 0 0 #22a55a00}50%{box-shadow:0 0 0 7px #22a55a80}}`));
+#orders .ticket.flash{border:3px solid #22a55a;animation:flash 1s ease-in-out 4}@keyframes flash{0%,100%{box-shadow:0 0 0 0 #22a55a00}50%{box-shadow:0 0 0 7px #22a55a80}}
+html.order-pop{overflow:hidden}
+#orders .ticket.pop{position:fixed;inset:0;z-index:45;margin:0 auto;max-width:600px;overflow-y:auto;overscroll-behavior:contain;border-radius:0;box-shadow:0 0 0 100vmax #0009;padding:0 12px calc(16px + env(safe-area-inset-bottom,0px))}
+:root:not([data-app=premium]) #orders .ticket.pop{background:var(--card)}
+.pop>.fold{display:none}
+.popbar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:8px;background:inherit;padding:calc(8px + env(safe-area-inset-top,0px)) 0 8px;margin-bottom:8px;border-bottom:1px solid var(--line)}.popbar h2{flex:1;min-width:0;margin:0;font-size:1.1rem}.popbar button{flex:none;min-height:44px}
+.pop>.pophead{margin-bottom:8px;overflow-wrap:anywhere}.pophead>div{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10px + env(safe-area-inset-bottom,0px))}html.order-pop #toast{bottom:calc(10px + env(safe-area-inset-bottom,0px))}`));
   let flashId = null;
-  // Every card starts minimised. Only the one last tapped is open.
-  let openCard = null;
-  const lastState = new Map();
+  // The list holds summary rows only. The tapped order opens over it as a popup.
+  // The popup is the card itself, so its buttons and live updates keep working.
+  let openCard = null, listY = 0, popY = 0, typing = null;
+  const spacer = el('div', 'popgap'), root = document.documentElement;
   const fold = () => {
+    let popped = null;
     for (const card of $('list').querySelectorAll('.ticket[data-id]')) {
-      const shut = card.dataset.id !== openCard;
-      card.classList.toggle('shut', shut);
-      card.querySelector('.fold').setAttribute('aria-expanded', !shut);
+      const open = card.dataset.id === openCard;
+      // Holds the row's place, so the list behind does not move.
+      if (open && !card.classList.contains('pop')) {
+        card.classList.add('shut');
+        spacer.style.height = card.offsetHeight + 'px';
+        spacer.style.marginBottom = getComputedStyle(card).marginBottom;
+        card.before(spacer);
+      }
+      card.classList.toggle('pop', open);
+      card.classList.toggle('shut', !open);
+      card.querySelector('.fold').setAttribute('aria-expanded', open);
+      if (open) popped = card;
     }
+    root.classList.toggle('order-pop', !!popped);
+    if (!popped) return spacer.remove();
+    popped.setAttribute('role', 'dialog');
+    popped.setAttribute('aria-modal', 'true');
+    popped.scrollTop = popY;
+    popped.onscroll = () => { popY = popped.scrollTop };
+    // A redraw while a price is being typed gives the box back its cursor.
+    if (typing) [...popped.querySelectorAll('[data-price]')].find(i => i.dataset.price === typing)?.focus({ preventScroll: true });
   };
+  document.addEventListener('focusin', e => { typing = e.target.dataset?.price || null });
+  function openOrder(id) {
+    if (!openCard) listY = scrollY;
+    openCard = id; popY = 0; typing = null;
+    if (!history.state?.orderPop) history.pushState({ orderPop: true }, '');
+    fold();
+  }
+  // restore is false when another tab is taking over the screen.
+  function closeOrder(restore = true) {
+    if (!openCard) return false;
+    const o = orders().find(x => x.id === openCard);
+    openCard = typing = null;
+    // Add-ons that arrived while it was open have been seen.
+    if (o && unseen(o)) markSeen(o);
+    spacer.remove();
+    root.classList.remove('order-pop');
+    window.redrawOrders?.();
+    fold();
+    if (history.state?.orderPop) history.back();
+    // After the redrawn cards have been folded.
+    if (restore) queueMicrotask(() => scrollTo({ top: listY, behavior: 'instant' }));
+    return true;
+  }
+  window.openOrderId = () => openCard;
+  window.closeOrderPop = closeOrder;
+  history.scrollRestoration = 'manual';
+  if (history.state?.orderPop) history.replaceState(null, '');
+  addEventListener('popstate', () => {
+    if (!openCard || history.state?.orderPop) return;
+    // Back closes a question on top of the popup first.
+    const dialog = document.querySelector('dialog[open]');
+    if (dialog) { dialog.close(); history.pushState({ orderPop: true }, ''); return }
+    closeOrder();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) closeOrder() });
+  new MutationObserver(() => { if ($('orders').hidden) closeOrder(false) }).observe($('orders'), { attributeFilter: ['hidden'] });
+  // The new-order alert changes the filter, so it leaves the popup.
+  $('onlineView').addEventListener('click', () => closeOrder(false), true);
 
   const icons = { new: 'M12 5v14M5 12h14', orders: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', dine: 'M3 9h18M5 9l-2 11M19 9l2 11M12 9v11', menu: 'M4 6h16M4 12h16M4 18h16', reports: 'M5 20V10M12 20V4M19 20v-7', settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6' };
   const names = { new: 'New', orders: 'Online', dine: 'Dine-In', menu: 'Menu', reports: 'Reports', settings: 'Settings' };
@@ -166,10 +230,6 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
       if (!o) continue;
       const status = card.querySelector('[data-k=status]'), method = card.querySelector('[data-k=method]'), paid = card.querySelector('[data-k=paid]');
       const phone = String(o.phone).replace(/\D/g, '').slice(-10), state = statusOf(o);
-      // Accepting or delivering an order closes its card, from this phone or the other one.
-      const was = lastState.get(o.id);
-      if (was && was !== state && openCard === o.id && (was === 'New Order' || state === 'Delivered')) openCard = null;
-      lastState.set(o.id, state);
       card.dataset.id = o.id; card.dataset.state = state;
       card.classList.toggle('isnew', state === 'New Order');
       const top = el('div', 'top', `<div><small>${new Date(o.ts).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })}${o.online ? ' · Online order' : ''}</small>${o.note ? `<div class="danger">${esc(o.note)}</div>` : ''}</div>`);
@@ -194,21 +254,21 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
       const tone = { 'New Order': 's0', Preparing: 's1', 'Out for Delivery': 's2', Cancelled: 's3' }[state] || '';
       const since = state === 'Delivered' || state === 'Cancelled' ? '' : `<span class="${ago(o.ts).cls}" data-ts="${Number(o.ts)}">${ago(o.ts).text}</span>`;
       const head = tap('fold', `<span><b>${esc(number)}</b><span><span class="state ${tone}">${stateText}</span>${unseen(o) ? ' <span class="state add">+ Add-on</span>' : ''}</span></span><span class="who"><b>${verified ? '<span title="Delivered before" aria-label="Verified repeat customer">✓ </span>' : ''}${esc(o.name || 'Customer')}</b><b>${esc(o.phone)}</b></span><span class="where">${esc(place(o, mode))}</span><span><span class="when">${clock(o.ts)}${since}</span><b>${rs(o.total)}</b></span>`, () => {
-        const from = card.getBoundingClientRect().top;
-        openCard = openCard === o.id ? null : o.id;
-        const bumped = unseen(o);
-        if (bumped) markSeen(o);
-        fold();
-        // Once seen, the card drops back to its sorted place.
-        if (bumped) { window.redrawOrders?.(); return }
-        // Keeps the tapped card in place when one above it closes.
-        scrollBy({ top: card.getBoundingClientRect().top - from, behavior: 'instant' });
+        openOrder(o.id);
+        // Once seen, the row drops back to its sorted place behind the popup.
+        if (unseen(o)) { markSeen(o); window.redrawOrders?.() }
       });
       if (shortfall(o)) top.firstElementChild.insertAdjacentHTML('beforeend', `<div class="danger">${esc(shortfall(o))}</div>`);
       for (const old of [card.querySelector('.head'), card.querySelector('.head+small')]) old?.remove();
       // The old name, address and note lines are replaced by the header above.
       for (const old of [...card.children]) { if (old.matches('.line,.mark')) break; old.remove() }
-      card.prepend(head, top, contact);
+      // Popup header and customer details. Hidden on summary rows.
+      const bar = el('div', 'popbar', `<h2>${esc(number)}</h2><span class="state ${tone}">${stateText}</span>`);
+      bar.append(tap('', '✕ Close', () => closeOrder()));
+      const who = el('div', 'pophead', `<div><b>${verified ? '✓ ' : ''}${esc(o.name || 'Customer')}</b><a href="tel:${phone}">${esc(o.phone)}</a>${unseen(o) ? '<span class="chip due">+ Add-on</span>' : ''}</div><div><b>📍 ${esc(place(o, mode))}</b></div><div><small>${clock(o.ts)}</small>${since}</div>`);
+      // The phone is already hidden from callers when Forward Number is on.
+      if (stored('hideCall') === 'on') who.querySelector('a').removeAttribute('href');
+      card.prepend(head, bar, who, top, contact);
       const row = el('div', 'act tools');
       for (const [act, text] of [['printKot', 'KOT'], ['printBill', 'Bill'], ['editOrder', '+ Edit']]) {
         const b = card.querySelector(`[data-act=${act}]`); b.textContent = text; b.className = ''; row.append(b);
@@ -318,7 +378,9 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
     if (openId) drawSheet();
   }
 
-  new MutationObserver(drawOnline).observe($('list'), { childList: true });
+  new MutationObserver(records => {
+    if (records.some(r => [...r.addedNodes, ...r.removedNodes].some(n => n !== spacer))) drawOnline();
+  }).observe($('list'), { childList: true });
   new MutationObserver(drawDine).observe($('tables'), { childList: true });
 
   // Opens the order of a tapped notification. Returns false until it is saved and drawn.
@@ -345,13 +407,12 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
     pills.querySelector('[data-filter=""]').click();
     const card = () => [...$('list').querySelectorAll('[data-act=delOrder]')].find(b => b.dataset.id === o.id)?.closest('.ticket');
     if (!card()) return false;
-    flashId = openCard = o.id;
+    closeOrder(false);
+    card()?.scrollIntoView({ block: 'center' });
+    flashId = o.id;
     markSeen(o);
-    fold();
-    setTimeout(() => {
-      card()?.classList.add('flash');
-      card()?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 150);
+    openOrder(o.id);
+    card().classList.add('flash');
     setTimeout(() => { flashId = null; card()?.classList.remove('flash') }, 4500);
     return true;
   }

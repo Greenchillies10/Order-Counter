@@ -28,6 +28,7 @@ if (App) {
     if (window.editGuard?.()) return;
     const menu = document.querySelector('details.more[open]');
     if (menu) return menu.removeAttribute('open');
+    if (window.closeOrderPop?.()) return;
     const sheet = document.getElementById('sheet');
     if (sheet && !sheet.hidden) return sheet.click();
     const ask = document.getElementById('confirm');

@@ -522,7 +522,8 @@ function draw(){
 
  const q=$('q').value.replace(/\D/g,''),d=$('date').value,fl=filter;
  document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('on',b.dataset.filter===filter));
- const rows=orders.filter(o=>o.orderType!=='dine-in'&&o.phone.replace(/\D/g,'').includes(q)&&(!d||dayOf(o.ts)===d)&&(!fl||(fl==='pending'?o.paid==='Pending'&&statusOf(o)!=='Cancelled':statusOf(o)===fl)));
+ const popId=window.openOrderId?.();
+ const rows=orders.filter(o=>o.orderType!=='dine-in'&&(o.id===popId||o.phone.replace(/\D/g,'').includes(q)&&(!d||dayOf(o.ts)===d)&&(!fl||(fl==='pending'?o.paid==='Pending'&&statusOf(o)!=='Cancelled':statusOf(o)===fl))));
  // Orders with dishes the customer added, and not yet opened, stay on top.
  const fresh=o=>window.unseenAddon?.(o)?1:0,order=sortBy();
  $('sort').value=order;
@@ -542,6 +543,7 @@ function draw(){
  ${o.status==='awaiting_call'?`<button type="button" class="go" data-confirm="${esc(o.id)}">📞 Confirm Order</button>`:''}
  <label>Status<select data-k="status" data-id="${esc(o.id)}">${opts(STAT,statusOf(o))}</select></label>
  <div class="row"><select aria-label="Payment method" data-k="method" data-id="${esc(o.id)}">${opts(PAY.includes(o.method)?PAY:[...PAY,o.method],o.method)}</select><select aria-label="Payment status" data-k="paid" data-id="${esc(o.id)}">${opts(['Pending','Paid'],o.paid)}</select></div></div>`).join('')||'<small>No orders match.</small>';
+ if(popId&&!orders.some(o=>o.id===popId))window.closeOrderPop?.();
 
  // A table's bill counts once it is paid, on the day it was paid.
   const today=dayOf(Date.now()),yesterday=dayOf(new Date().setDate(new Date().getDate()-1));
