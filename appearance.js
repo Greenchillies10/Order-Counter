@@ -76,7 +76,7 @@ function apply(){
 
 conf=read();
 const box=document.getElementById('appearance');
-box.innerHTML=`<hr><div class="sub">App Text Appearance</div><small>This device only. The menu card and receipts stay unchanged.</small>
+box.innerHTML=`<small>This device only. The menu card and receipts stay unchanged.</small>
 <label>Target Zone<select id="apZone">${Object.entries(ZONES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
 <label>Font Family<select id="apFont"></select></label>
 <div class="lock"><input id="apName" placeholder="Google Font name, e.g. Cinzel" aria-label="Custom Google Font name" maxlength="40" autocomplete="off"><button type="button" id="apAdd">Add</button></div><small id="apNote" role="status"></small>

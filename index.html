@@ -122,7 +122,7 @@ input[type=checkbox]{accent-color:#1C3B2B}
 /* Reports filters: one control per row */
 #reports .box>label{display:grid;gap:4px;margin:8px 0}
 #reports .box>label input{width:100%;margin:0}
-#reports #csv{display:block;width:100%;margin:0 0 16px;min-height:44px;border:1px solid var(--leaf);border-radius:22px;background:transparent;color:var(--leaf)}
+#reports .box>#presets,#reports .box>label:first-child{margin:0}#reports #csv{display:block;width:100%;margin:8px 0 0;min-height:44px;border:1px solid var(--leaf);border-radius:22px;background:transparent;color:var(--leaf)}
 /* Menu tab: one-line category headers, quiet icons, regular-weight prices */
 #items .cat.ch{gap:6px;flex-wrap:nowrap}
 #items .cat.ch .cathead{flex:1;width:auto;min-width:0;gap:6px;font-size:clamp(11px,3.3vw,14px);letter-spacing:0}
@@ -192,7 +192,7 @@ try{setAppTheme(localStorage.getItem('appTheme'))}catch{setAppTheme()}
  <div class="box"><h2>All dishes</h2><div class="find"><input id="findItem" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="findItem" aria-label="Clear search">×</button></div><div class="key" id="key"></div><div id="items"></div></div>
 </section>
 
-<section id="reports" hidden><div class="box"><div class="pills" id="presets"><button type="button" data-period="today">Today</button><button type="button" data-period="yesterday">Yesterday</button><button type="button" data-period="month">This Month</button></div><label>Month<input id="mon" type="month"></label><button type="button" id="csv">Export month CSV</button><label>Date<input id="day" type="date"></label><div id="stats"></div></div><details class="box"><summary><b>Items Sold Breakdown</b></summary><div id="soldList"></div></details></section>
+<section id="reports" hidden><div class="box"><div class="pills" id="presets"><button type="button" data-period="today">Today</button><button type="button" data-period="yesterday">Yesterday</button><button type="button" data-period="month">This Month</button></div></div><div class="box"><label>Month<input id="mon" type="month"></label><button type="button" id="csv">Export month CSV</button></div><div class="box"><label>Date<input id="day" type="date"></label><div id="stats"></div></div><details class="box"><summary><b>Items Sold Breakdown</b></summary><div id="soldList"></div></details></section>
 
 <section id="settings" hidden>
  <details class="box acc"><summary><h2>Online Store &amp; Hours</h2><span class="badge" id="bStore"></span></summary><small id="storeNote">Sign in under Account / Sign In to change these.</small>
@@ -209,7 +209,6 @@ try{setAppTheme(localStorage.getItem('appTheme'))}catch{setAppTheme()}
    <hr><label class="switch">Kitchen Prep Timer<input id="prepOn" type="checkbox" role="switch"></label>
    <label for="prepMins">Prep time (minutes)</label><div class="lock"><input id="prepMins" type="number" min="1" max="240" inputmode="numeric" disabled><button type="button" data-edit="prepMins">Edit</button><button type="button" class="go" data-ok="prepMins" hidden>Save</button></div>
    <div class="pills" id="prepChips" role="group" aria-label="Prep time presets"><button type="button" data-prep="15">15m</button><button type="button" data-prep="25">25m</button><button type="button" data-prep="35">35m</button><button type="button" data-prep="45">45m</button></div>
-   <div id="appearance"></div>
    </details>
    <details class="nest sub"><summary><span>Mon – Sat Hours</span><span class="badge" id="bWeek"></span></summary>
    <label class="switch">Enable Shop Hours (Mon–Sat)<input id="hoursOn" type="checkbox" role="switch"></label>
@@ -227,6 +226,7 @@ try{setAppTheme(localStorage.getItem('appTheme'))}catch{setAppTheme()}
   <div id="direct" hidden><label>Built-in ESC/POS printer<select id="printer"></select></label><div class="row"><button id="pairBt">Pair a new printer</button><button id="findBt">Show paired printers</button></div><button class="wide" id="testBt">Test print</button><small>Pair the printer in Android's Bluetooth screen once, come back, tap Show paired printers and choose it.</small></div></details></details>
  <details class="box acc"><summary><h2>Theme</h2></summary><div class="sub">Owner App</div><div class="pills" id="themePick" role="group" aria-label="Owner App theme"><button type="button" data-theme-pick="premium">Premium (Cream &amp; Gold)</button><button type="button" data-theme-pick="classic">Classic (Dark Green)</button></div><small>Applies to this phone only.</small>
   <div class="sub">Customer Menu</div><div class="pills" id="custPick" role="group" aria-label="Customer Menu theme" hidden><button type="button" data-cust="premium">Premium (Cream &amp; Gold)</button><button type="button" data-cust="classic">Classic (Dark Green)</button></div><small id="custNote">Sign in under Account / Sign In to change this.</small></details>
+ <details class="box acc"><summary><h2>Fonts</h2></summary><div id="appearance"></div></details>
  <details class="box acc"><summary><h2>Online Payments</h2><span class="badge" id="bPay"></span></summary><small id="payNote">Sign in under Account / Sign In to change these.</small>
   <div id="paySettings" hidden>
    <label class="switch">Enable Preloaded UPI Checkout<input id="upiOn" type="checkbox" role="switch"></label>

@@ -55,7 +55,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;display:grid!impor
 nav button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;border-radius:0;padding:6px 0;font-size:.7rem;min-height:52px}
 nav svg,.act svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #call{bottom:calc(70px + env(safe-area-inset-bottom,0px))}
-#pills{flex-wrap:wrap;justify-content:flex-start;padding:2px;margin-bottom:6px}#pills button{flex:none}#pills b{margin-left:5px;opacity:.7}
+#pills{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;justify-content:flex-start;padding:10px 12px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none}#pills::-webkit-scrollbar{display:none}#pills button{flex-shrink:0;white-space:nowrap}#pills b{margin-left:5px;opacity:.7}
 #orders .box:not(.ticket){padding:8px}
 .ticket{padding:10px}.top{display:flex;justify-content:space-between;gap:8px}.top>div{min-width:0;overflow-wrap:anywhere}
 .act{display:flex;gap:6px;margin:6px 0}.act>*{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;padding:6px}
@@ -101,7 +101,7 @@ html.order-pop{overflow:hidden}
 .pop>.fold{display:none}
 .popbar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:8px;background:inherit;padding:10px 0 8px;margin-bottom:8px;border-bottom:1px solid var(--line)}.popbar h2{flex:1;min-width:0;margin:0;font-size:1.1rem}.popbar button{flex:none;min-height:44px}
 .pop>.pophead{margin-bottom:8px;overflow-wrap:anywhere}.pophead>div{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
-#orders .fold>.who .ph{font-weight:400;color:var(--mute)}
+#orders .fold>span:first-child>b{font-weight:700}#orders .fold>.who>b,#orders .fold>.foot>b{font-weight:500}#orders .fold .state,#orders .fold .ago{font-weight:500}#orders .fold>.who .ph{font-weight:400;color:var(--mute)}
 #orders .fold>.where{font-weight:400;font-size:.9rem;color:var(--mute)}
 #orders .fold>.foot{border-top:1px solid #c5b89680;margin-top:5px;padding-top:8px}#orders .fold .when{font-weight:400}#orders .fold .when .age{font-weight:500}#orders .fold>.foot>b{font-weight:800;font-size:1.1rem;color:var(--leaf)}
 :root[data-app=premium] #orders .fold>.where{color:#6b7058}:root[data-app=premium] #orders .fold>.foot>b{color:#1b3b2b}
@@ -198,7 +198,7 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
     for (const b of sortBox.children) b.setAttribute('aria-pressed', b.dataset.v === sel.value);
   };
   search.before(toggle);
-  const card = document.createElement('div'); card.className = 'box'; card.style.cssText = 'padding:8px;margin-bottom:8px';
+  const card = document.createElement('div'); card.className = 'box'; card.style.cssText = 'padding:0;margin-bottom:8px';
   toggle.before(card, sortBtn, sortBox); card.append(pills); pills.style.margin = '0';
 
   // Dishes still to cook across every open online order.
