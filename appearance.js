@@ -9,7 +9,7 @@ const PRESETS={def:['Default',{}],
  clean:['Modern Clean',{head:PO,cat:PO,item:{...N,w:400},num:N,inv:N,cust:N}]};
 const FONTS=['Inter','Poppins','Roboto','Plus Jakarta Sans','DM Sans','Nunito','Lato','Montserrat','Lora','Playfair Display','Merriweather','JetBrains Mono','Cormorant Garamond'];
 const SYSTEM={'System Sans':'system-ui,sans-serif','System Serif':'ui-serif,Georgia,serif'};
-const SWATCH=['#1C3B2B','#000000','#7A1F1F','#1F4E8C','#9A7B3E','#FFFFFF'];
+const SWATCH=[['#1B3B2B','Forest Green'],['#333333','Charcoal'],['#3B241A','Deep Espresso'],['#6E1F2F','Burgundy'],['#1F2F5C','Royal Navy'],['#9A7B3E','Warm Gold'],['#B4532F','Terracotta'],['#5C6B2F','Olive'],['#5A6472','Slate Grey'],['#7E9479','Muted Sage']];
 const SKIP='#mc,[class^="mc-"],#printArea,#preview,pre,script,style,option,#appearance .ap-ui';
 const FILLED='nav,.go,.on,[aria-pressed=true],.chip,.paypick,.danger,#msg';
 const okName=n=>/^[A-Za-z0-9 ]{2,40}$/.test(n);
@@ -108,17 +108,41 @@ ${A} .apv [data-zone=head]{font-size:20px;font-weight:700}
 ${A} .apv [data-zone=cat]{font-weight:700;color:var(--leaf)}
 ${A} .apv [data-zone=num]{font-size:18px;font-weight:700}
 ${A} .apv [data-zone=inv]{font-size:12px;color:var(--mute)}
+${A} .ap-ui h4{margin:12px 0 2px;font-size:11px;letter-spacing:.1em;color:var(--mute)}
+${A} .ap-line{border-top:1px solid var(--line);padding-top:12px}
+${A} .ap-ui button.dot::after{background:#1b3b2b;box-shadow:0 0 0 2px #c9a24e}
+${A} .ap-4{display:grid;grid-template-columns:repeat(4,1fr)}
+${A} .ap-4 button{padding:4px 2px;font-size:12px}
+${A} .ap-sw{display:grid;grid-template-columns:repeat(6,1fr);justify-items:center}
+${A} .ap-sw #apCustom{grid-column:span 2;justify-self:stretch;min-height:40px;font-size:13px}
+${A} .apv [data-zone]{cursor:pointer}
+${A} #apPick{width:min(320px,92vw);max-height:92vh;overflow:auto;padding:16px;border:1px solid #d8ccae;border-radius:18px;background:#faf8f2;color:#1b3b2b}
+#apPick::backdrop{background:rgba(10,25,17,.55)}
+${A} #apPad{position:relative;height:150px;margin:0 0 10px;border-radius:12px;touch-action:none;cursor:crosshair;background:linear-gradient(transparent,#fff),linear-gradient(90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red)}
+${A} #apPad i{position:absolute;width:18px;height:18px;margin:-9px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #000}
+${A} #apPick input{width:100%;background:#fff;color:#1b3b2b;accent-color:#1b3b2b}
+${A} #apSample{padding:10px;border:1px solid #d8ccae;border-radius:10px;background:#faf8f2;font-weight:600}
+${A} #apWarn{min-height:2.6em;margin:6px 0;font-size:13px;color:#a92d22}
+${A} #apPick button{background:#fff;color:#1b3b2b;border:1px solid #1b3b2b}
+${A} #apPick #apOk{background:#1b3b2b;color:#faf8f2}
 </style>`);
 box.innerHTML=`<div class="ap-ui"><small>This device only. The menu card and receipts stay unchanged.</small>
+<h4>QUICK PRESETS</h4>
 <div class="ap-g ap-2" role="group" aria-label="Font presets">${pills(Object.entries(PRESETS).map(([k,v])=>[k,v[0]]),'preset')}</div>
+<h4 class="ap-line">CUSTOMIZE BY TEXT ZONE</h4>
 <div class="ap-g ap-2" role="group" aria-label="Text zone">${pills(Object.entries(ZONES),'zone')}</div>
 <label>Font Family<select id="apFont"></select></label>
 <div class="lock"><input id="apName" placeholder="Google Font name, e.g. Cinzel" aria-label="Custom Google Font name" maxlength="40" autocomplete="off"><button type="button" id="apAdd">Add</button></div><small id="apNote" role="status"></small>
-<div class="ap-g" role="group" aria-label="Font weight">${pills([[400,'Regular (400)'],[500,'Medium (500)'],[700,'Bold (700)']],'w')}</div>
-<div class="ap-g" role="group" aria-label="Text case">${pills([['none','Normal'],['uppercase','UPPERCASE']],'u')}</div>
+<div class="ap-g ap-4" role="group" aria-label="Font weight">${pills([[400,'Regular 400'],[500,'Medium 500'],[600,'SemiBold 600'],[700,'Bold 700']],'w')}</div>
+<div class="ap-g ap-2" role="group" aria-label="Text case">${pills([['none','Normal'],['uppercase','UPPERCASE']],'u')}</div>
 <div class="ap-g" role="group" aria-label="Text size"><button type="button" data-size="-5" aria-label="Smaller text">−</button><button type="button" data-size="0" id="apSize" aria-label="Reset text size"></button><button type="button" data-size="5" aria-label="Larger text">+</button></div>
-<div class="ap-g" role="group" aria-label="Text color">${SWATCH.map(c=>`<button type="button" data-color="${c}" aria-label="Color ${c}" style="background:${c}"></button>`).join('')}<input type="color" id="apColor" aria-label="Custom color" style="width:52px;padding:4px"></div></div>
-<div class="box apv" aria-label="Live preview"><div data-zone="head">All Dishes</div><div data-zone="cat">Veg Soup</div><div data-zone="item">Manchow Veg Soup</div><div data-zone="num">Grand Total ₹480</div><div data-zone="inv">INV-270102-0001 · 7:45 pm · 12m</div><div data-zone="cust">Anita · 98765 43210 · Table 4</div></div>
+<div class="ap-g ap-sw" role="group" aria-label="Text color">${SWATCH.map(([c,n])=>`<button type="button" data-color="${c}" aria-label="${n}" title="${n}" style="background:${c}"></button>`).join('')}<button type="button" id="apCustom">+ Custom</button></div>
+<dialog id="apPick" aria-label="Custom text color"><div id="apPad"><i></i></div>
+<label>Brightness<input type="range" id="apVal" min="0" max="100"></label>
+<label>Hex<input id="apHex" maxlength="7" autocomplete="off" spellcheck="false"></label>
+<div id="apSample">Manchow Veg Soup ₹480</div><p id="apWarn" role="status"></p>
+<div class="ap-g ap-2"><button type="button" id="apCancel">Cancel</button><button type="button" id="apOk">Apply</button></div></dialog></div>
+<div class="box apv" aria-label="Live preview"><div data-zone="head" role="button" tabindex="0">All Dishes</div><div data-zone="cat" role="button" tabindex="0">Veg Soup</div><div data-zone="item" role="button" tabindex="0">Manchow Veg Soup</div><div data-zone="num" role="button" tabindex="0">Grand Total ₹480</div><div data-zone="inv" role="button" tabindex="0">INV-270102-0001 · 7:45 pm · 12m</div><div data-zone="cust" role="button" tabindex="0">Anita · 98765 43210 · Table 4</div></div>
 <div class="ap-ui"><div class="ap-g"><button type="button" id="apReset">Reset Selected Zone</button><button type="button" id="apResetAll">Reset All</button></div></div>`;
 const $=id=>document.getElementById(id),note=t=>{$('apNote').textContent=t};
 let sel='head';
@@ -128,14 +152,18 @@ function show(){
  const o=zone(),s=$('apFont');
  s.innerHTML=['',...FONTS,...Object.keys(SYSTEM),...conf.fonts.filter(f=>!FONTS.includes(f))].map(f=>`<option value="${f}" style="font-family:${family(f).replace(/"/g,'')}">${f||'Default Theme'}</option>`).join('');
  s.value=o.f||'';s.style.setProperty('font-family',family(o.f),'important');
- press('preset',v=>v===conf.p);press('zone',v=>v===sel);press('w',v=>+v===o.w);press('u',v=>v===o.u);
+ press('preset',v=>v===(Object.values(conf.z).some(custom)?conf.p:'def'));press('zone',v=>v===sel);
  box.querySelectorAll('[data-zone]').forEach(e=>{
   if(e.tagName==='BUTTON')e.classList.toggle('dot',custom(conf.z[e.dataset.zone]));
   else e.toggleAttribute('data-sel',e.dataset.zone===sel);
  });
  $('apSize').textContent=(o.s||100)+'%';
- $('apColor').value=o.c||'#1c3b2b';
- box.querySelectorAll('[data-color]').forEach(b=>b.style.outline=b.dataset.color.toLowerCase()===o.c?.toLowerCase()?'3px solid var(--gold)':'');
+ // Without an override, highlight what the preview line actually renders.
+ const cs=getComputedStyle(box.querySelector(`.apv [data-zone=${sel}]`));
+ const w=o.w||Math.min(700,Math.max(400,Math.round((+cs.fontWeight||400)/100)*100)),u=o.u||(cs.textTransform==='uppercase'?'uppercase':'none');
+ press('w',v=>+v===w);press('u',v=>v===u);
+ box.querySelectorAll('[data-color]').forEach(b=>{const on=b.dataset.color.toLowerCase()===o.c?.toLowerCase();b.style.outline=on?'3px solid var(--gold)':'';b.setAttribute('aria-pressed',String(on))});
+ $('apCustom').style.outline=o.c&&!SWATCH.some(([c])=>c.toLowerCase()===o.c.toLowerCase())?'3px solid var(--gold)':'';
 }
 const commit=()=>{save();apply();show()};
 const edit=()=>{conf.p='';note('');commit()};
@@ -149,7 +177,34 @@ $('apAdd').onclick=async()=>{
  if(!FONTS.includes(n)&&!conf.fonts.includes(n))conf.fonts.push(n);
  target.f=n;$('apName').value='';edit();note(`${n} added.`);
 };
-$('apColor').oninput=e=>{zone().c=e.target.value;edit()};
+// Colour popover: pad = hue (across) and saturation (down), slider = brightness.
+const dlg=$('apPick'),pad=$('apPad');
+let h=0,sv=0,v=0,hex='#1b3b2b';
+const toHex=()=>'#'+[5,3,1].map(n=>{const k=(n+h/60)%6;return Math.round(255*v*(1-sv*Math.max(0,Math.min(k,4-k,1)))).toString(16).padStart(2,'0')}).join('');
+const lum=c=>[1,3,5].reduce((t,i,n)=>{const x=parseInt(c.slice(i,i+2),16)/255;return t+[.2126,.7152,.0722][n]*(x<=.04045?x/12.92:((x+.055)/1.055)**2.4)},0);
+function draw(typing){
+ if(!typing)$('apHex').value=hex.toUpperCase();
+ const r=(lum('#faf8f2')+.05)/(lum(hex)+.05);
+ $('apWarn').textContent=r<3?'Too pale on cream. This text will be hard to read.':r<4.5?'Low contrast. Small text may be hard to read on cream.':'';
+ $('apSample').style.color=hex;
+ const i=pad.firstElementChild.style;i.left=h/3.6+'%';i.top=(1-sv)*100+'%';i.background=hex;
+ pad.style.filter=`brightness(${Math.max(v,.25)})`;$('apVal').value=Math.round(v*100);$('apOk').disabled=false;
+}
+function from(c){
+ hex=c.toLowerCase();
+ const [r,g,b]=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255),max=Math.max(r,g,b),d=max-Math.min(r,g,b);
+ v=max;sv=max?d/max:0;
+ h=d?60*(max===r?((g-b)/d+6)%6:max===g?(b-r)/d+2:(r-g)/d+4):0;
+}
+const move=e=>{const r=pad.getBoundingClientRect(),at=x=>Math.min(1,Math.max(0,x));h=at((e.clientX-r.left)/r.width)*360;sv=1-at((e.clientY-r.top)/r.height);if(v<.15)v=.6;hex=toHex();draw()};
+pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);move(e)};
+pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))move(e)};
+$('apVal').oninput=e=>{v=e.target.value/100;hex=toHex();draw()};
+$('apHex').oninput=e=>{const m=e.target.value.trim().match(/^#?([0-9a-f]{6})$/i);if(m){from('#'+m[1]);draw(true)}else{$('apOk').disabled=true;$('apWarn').textContent='Enter 6 hex digits, such as #1B3B2B.'}};
+$('apCustom').onclick=()=>{from(zone().c||'#1b3b2b');draw();dlg.showModal()};
+$('apCancel').onclick=()=>dlg.close();
+$('apOk').onclick=()=>{zone().c=hex;dlg.close();edit()};
+box.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.apv [data-zone]')){e.preventDefault();e.target.click()}});
 box.addEventListener('click',e=>{
  const b=e.target.closest('button,.apv [data-zone]');if(!b)return;
  const d=b.dataset,o=zone();
