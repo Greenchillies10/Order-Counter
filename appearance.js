@@ -11,7 +11,7 @@ const FONTS=['Inter','Poppins','Roboto','Plus Jakarta Sans','DM Sans','Nunito','
 const SYSTEM={'System Sans':'system-ui,sans-serif','System Serif':'ui-serif,Georgia,serif'};
 const SWATCH=[['#1B3B2B','Forest Green'],['#333333','Charcoal'],['#3B241A','Deep Espresso'],['#6E1F2F','Burgundy'],['#1F2F5C','Royal Navy'],['#9A7B3E','Warm Gold'],['#B4532F','Terracotta'],['#5C6B2F','Olive'],['#5A6472','Slate Grey'],['#7E9479','Muted Sage']];
 const SKIP='#mc,[class^="mc-"],#printArea,#preview,pre,script,style,option,#appearance .ap-ui';
-const FILLED='nav,.go,.on,[aria-pressed=true],.chip,.paypick,.danger,#msg';
+const FILLED='nav,.go,.on,[aria-pressed=true],.chip,.paypick,.danger,#msg,.ago,.age.warn,.age.late,.state,.k';
 const okName=n=>/^[A-Za-z0-9 ]{2,40}$/.test(n);
 let conf;
 function read(){
@@ -101,7 +101,6 @@ ${A} .ap-g button{flex:1;min-height:44px;padding:6px 10px;border-radius:22px}
 ${A} .ap-2{display:grid;grid-template-columns:1fr 1fr}
 ${A} .ap-ui button[aria-pressed=true]{background:var(--leaf);color:var(--on);border-color:var(--leaf)}
 ${A} .ap-ui button.dot::after{content:'';display:inline-block;width:7px;height:7px;margin-left:6px;border-radius:50%;background:var(--gold)}
-${A} .ap-g [data-color]{flex:0 0 40px;height:40px;min-height:40px;padding:0;border-radius:50%}
 ${A} .apv [data-zone]{display:block;padding:4px 8px;border:2px dashed transparent;border-radius:6px;overflow-wrap:anywhere}
 ${A} .apv [data-sel]{border-color:var(--gold);background:rgba(154,123,62,.14)}
 ${A} .apv [data-zone=head]{font-size:20px;font-weight:700}
@@ -113,8 +112,17 @@ ${A} .ap-line{border-top:1px solid var(--line);padding-top:12px}
 ${A} .ap-ui button.dot::after{background:#1b3b2b;box-shadow:0 0 0 2px #c9a24e}
 ${A} .ap-4{display:grid;grid-template-columns:repeat(4,1fr)}
 ${A} .ap-4 button{padding:4px 2px;font-size:12px}
-${A} .ap-sw{display:grid;grid-template-columns:repeat(6,1fr);justify-items:center}
-${A} .ap-sw #apCustom{grid-column:span 2;justify-self:stretch;min-height:40px;font-size:13px}
+${A} .ap-sw{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:4px}
+${A} .ap-sw [data-color]{flex:0 0 28px;flex-shrink:0;width:28px;height:28px;min-width:28px;max-width:28px;min-height:28px;padding:0;border-radius:50%}
+${A} .ap-sw #apCustom{flex:0 0 auto;min-height:36px;padding:4px 12px;font-size:13px}
+${A} .ap-sw button[aria-pressed=true]{box-shadow:0 0 0 2px #faf8f2,0 0 0 4px #1b3b2b}
+${A} [aria-label="Text zone"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+${A} [aria-label="Text zone"] button{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;font-size:12px;padding:6px 4px}
+${A} [aria-label="Text zone"] button.dot::after{margin:0;flex-shrink:0}
+${A} .ap-font{display:flex;align-items:flex-end;gap:6px}
+${A} .ap-font label{flex:1;min-width:0}
+${A} .ap-font select{width:100%}
+${A} #apDel{flex:0 0 auto;padding:6px 10px;font-size:12px;margin-bottom:10px}
 ${A} .apv [data-zone]{cursor:pointer}
 ${A} #apPick{width:min(320px,92vw);max-height:92vh;overflow:auto;padding:16px;border:1px solid #d8ccae;border-radius:18px;background:#faf8f2;color:#1b3b2b}
 #apPick::backdrop{background:rgba(10,25,17,.55)}
@@ -131,7 +139,7 @@ box.innerHTML=`<div class="ap-ui"><small>This device only. The menu card and rec
 <div class="ap-g ap-2" role="group" aria-label="Font presets">${pills(Object.entries(PRESETS).map(([k,v])=>[k,v[0]]),'preset')}</div>
 <h4 class="ap-line">CUSTOMIZE BY TEXT ZONE</h4>
 <div class="ap-g ap-2" role="group" aria-label="Text zone">${pills(Object.entries(ZONES),'zone')}</div>
-<label>Font Family<select id="apFont"></select></label>
+<div class="ap-font"><label>Font Family<select id="apFont"></select></label><button type="button" id="apDel" hidden>✕ Remove</button></div>
 <div class="lock"><input id="apName" placeholder="Google Font name, e.g. Cinzel" aria-label="Custom Google Font name" maxlength="40" autocomplete="off"><button type="button" id="apAdd">Add</button></div><small id="apNote" role="status"></small>
 <div class="ap-g ap-4" role="group" aria-label="Font weight">${pills([[400,'Regular 400'],[500,'Medium 500'],[600,'SemiBold 600'],[700,'Bold 700']],'w')}</div>
 <div class="ap-g ap-2" role="group" aria-label="Text case">${pills([['none','Normal'],['uppercase','UPPERCASE']],'u')}</div>
@@ -162,8 +170,9 @@ function show(){
  const cs=getComputedStyle(box.querySelector(`.apv [data-zone=${sel}]`));
  const w=o.w||Math.min(700,Math.max(400,Math.round((+cs.fontWeight||400)/100)*100)),u=o.u||(cs.textTransform==='uppercase'?'uppercase':'none');
  press('w',v=>+v===w);press('u',v=>v===u);
- box.querySelectorAll('[data-color]').forEach(b=>{const on=b.dataset.color.toLowerCase()===o.c?.toLowerCase();b.style.outline=on?'3px solid var(--gold)':'';b.setAttribute('aria-pressed',String(on))});
- $('apCustom').style.outline=o.c&&!SWATCH.some(([c])=>c.toLowerCase()===o.c.toLowerCase())?'3px solid var(--gold)':'';
+ box.querySelectorAll('[data-color]').forEach(b=>{const on=b.dataset.color.toLowerCase()===o.c?.toLowerCase();b.setAttribute('aria-pressed',String(on))});
+ $('apCustom').setAttribute('aria-pressed',String(!!o.c&&!SWATCH.some(([c])=>c.toLowerCase()===o.c.toLowerCase())));
+ $('apDel').hidden=!o.f||FONTS.includes(o.f)||!conf.fonts.includes(o.f);
 }
 const commit=()=>{save();apply();show()};
 const edit=()=>{conf.p='';note('');commit()};
@@ -210,6 +219,7 @@ box.addEventListener('click',e=>{
  const d=b.dataset,o=zone();
  if(d.zone){sel=d.zone;note('');return show()}
  if(d.preset){for(const k in ZONES)conf.z[k]={...PRESETS[d.preset][1][k]};conf.p=d.preset;note('');return commit()}
+ if(b.id==='apDel'){const f=o.f;conf.fonts=conf.fonts.filter(x=>x!==f);for(const k in ZONES)if(conf.z[k].f===f)delete conf.z[k].f;edit();return note(`${f} removed.`)}
  if(d.color)o.c=d.color;
  else if(d.w)o.w=+d.w;
  else if(d.u)o.u=d.u;

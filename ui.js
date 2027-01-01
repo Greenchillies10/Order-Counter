@@ -70,7 +70,7 @@ details.more>div{position:absolute;right:0;z-index:3;background:var(--card);bord
 #tables{display:none}#grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-height:86px;display:flex;flex-direction:column;justify-content:space-between;text-align:left}
 .tile.busy{border:2px solid var(--gold);background:color-mix(in srgb,var(--gold) 14%,var(--card))}.tile div{display:flex;justify-content:space-between;align-items:center;gap:4px}
-.tile button{min-height:36px;padding:2px 10px}.tile .open{all:unset;cursor:pointer;display:block;flex:1}
+.tile button{min-height:36px;padding:2px 10px}.tile .open{all:unset;cursor:pointer;display:block;flex:1}.tile .open{display:flex;flex-direction:column;flex:1 0 auto;gap:6px}.tile .open>div{flex-wrap:wrap}.tile .open>div:last-child{margin-bottom:8px}
 .k{border-radius:20px;padding:0 8px;font-size:.8rem;font-weight:600;color:#fff;background:#2f6fb3}.k.Served{background:#14603a}
 #sheet{position:fixed;inset:0;z-index:10;background:#0008;display:flex;align-items:flex-end}
 #sheet>div{background:var(--card);width:100%;max-width:600px;margin:auto auto 0;max-height:88%;overflow:auto;border-radius:14px 14px 0 0;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
@@ -103,6 +103,7 @@ html.order-pop{overflow:hidden}
 .pop>.pophead{margin-bottom:8px;overflow-wrap:anywhere}.pophead>div{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
 #orders .fold>span:first-child>b{font-weight:700}#orders .fold>.who>b,#orders .fold>.foot>b{font-weight:500}#orders .fold .state,#orders .fold .ago{font-weight:500}#orders .fold>.who .ph{font-weight:400;color:var(--mute)}
 #orders .fold>.where{font-weight:400;font-size:.9rem;color:var(--mute)}
+:is(.fold,.popbar) .state:not(.add),.ago{border:1px solid transparent;border-radius:20px;padding:0 8px;font-size:.8rem;color:#fff;background:#5d6b61}:is(.fold,.popbar) .state.s0{background:#14603a;border-color:#14603a;color:#fff}:is(.fold,.popbar) .state.s1{background:#2f6fb3;border-color:#2f6fb3;color:#fff}:is(.fold,.popbar) .state.s2{background:#9a5b00;border-color:#9a5b00;color:#fff}:is(.fold,.popbar) .state.s3{background:#b3372b;border-color:#b3372b;color:#fff}.ago{background:#46546b}.ago.warn{background:#ffb300;border-color:#ffb300;color:#17261c}.ago.late{background:#b3372b;border-color:#b3372b;color:#fff}#orders .fold .state:not(.add),#orders .fold .ago{font-weight:600}
 #orders .fold>.foot{border-top:1px solid #c5b89680;margin-top:5px;padding-top:8px}#orders .fold .when{font-weight:400}#orders .fold .when .age{font-weight:500}#orders .fold>.foot>b{font-weight:800;font-size:1.1rem;color:var(--leaf)}
 :root[data-app=premium] #orders .fold>.where{color:#6b7058}:root[data-app=premium] #orders .fold>.foot>b{color:#1b3b2b}
 html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10px + env(safe-area-inset-bottom,0px))}html.order-pop #toast{bottom:calc(10px + env(safe-area-inset-bottom,0px))}`));
