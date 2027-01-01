@@ -241,7 +241,7 @@ import {activeHostels,orderMode} from './delivery.js';
 import './billui.js';
 import { PRICE_FIRST, needsPrice, priceRows, hasUnpriced } from './price.js';
 import { cartBar, customBar } from './cartbar.js';
-import { menuCard } from './menucard.js';
+import { menuCard } from './menu-card.js';
 import { payments } from './payui.js';
 import { TABLES, PERSONS, isSeat, seatText, joinedOf, billName, takenBy, freeSeats, autoSeat, canCombine, seatsAt, maxParty, personsFor, capacity, suggestJoins } from './seats.js';
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -1385,7 +1385,10 @@ function adoptMenu(remote,pending){
  for(const d of cardDishes())if(!(d.p>0)&&!next.has(d.id))next.set(d.id,d);
  for(const m of menu)if(cloudKey(m.id) in pending)next.set(cloudKey(m.id),m);
  for(const[id,v]of Object.entries(pending))if(v===null)next.delete(id);
+ // Unpriced dishes are never published, so keep this phone's copies. Keep local ids and extra fields too.
+ for(const m of menu){const k=cloudKey(m.id),d=next.get(k);if(d)next.set(k,{...m,...d,id:m.id});else if(!(m.p>0))next.set(k,m)}
  const merged=[...next.values()];
+ if(JSON.stringify(merged)===JSON.stringify(menu))return;
  localStorage.setItem('menu',JSON.stringify(merged));menu=merged;draw()
 }
 const cloudKey=id=>String(id).replace(/[.#$\[\]\/]/g,'_');

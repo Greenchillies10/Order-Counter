@@ -59,7 +59,7 @@ export const readConfig = () => { try { return JSON.parse(localStorage.getItem(C
 const read = () => { try { return JSON.parse(localStorage.getItem(QUEUE)) || {} } catch { return {} } };
 const write = q => { try { localStorage.setItem(QUEUE, JSON.stringify(q)) } catch {} };
 // Dishes without a price stay off the customer page.
-const publicDish = m => m.p > 0 ? { n: m.n, p: m.p, c: m.c || 'Other', o: m.o ?? 1e12, on: m.on !== false, catOff: !!m.coff, inStock: m.on !== false && !m.coff } : null;
+const publicDish = m => m.p > 0 ? { n: m.n, p: m.p, c: m.c || 'Other', o: m.o ?? 1e12, on: m.on !== false, catOff: !!m.coff, inStock: m.on !== false && !m.coff, updatedAt: Date.now() } : null;
 const replacing = () => { try { return !!localStorage.getItem('menuReplace') } catch { return false } };
 const replaced = () => { try { localStorage.removeItem('menuReplace') } catch {} };
 // Each table's taken seats and unpaid bills, read from the orders saved on this phone.
@@ -497,6 +497,8 @@ export function createCloud({ getMenu, onAdopt, onOrder, onAddition, onConfig, o
     sharedStops = [api.onValue(api.ref(database, 'table_codes'), s => { codes = { ...(s.val() || {}) }; showCodes() }), watchCounter(), api.onValue(api.ref(database, '.info/connected'), s => { connected = s.val() === true; if (connected) onNumbers?.() })];
     sharedStops.push(api.onValue(api.ref(database, ADDITIONS), s => { additions = s.val() || {}; sweepAdditions() },
       () => status('Added dishes cannot be read. Publish the new database rules.', user)));
+    // Live menu: edits from any phone reach New Order, Dine-In and the menu card at once.
+    sharedStops.push(api.onValue(menuRef, s => { const remote = s.val(); if (remote && !replacing()) onAdopt(remote, read()) }));
     if (window.oos) sharedStops.push(window.oos.watch(api, database));
     stopConfig?.();
     stopConfig = api.onValue(api.ref(database, CONFIG_PATH), snap => {
