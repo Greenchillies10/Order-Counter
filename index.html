@@ -135,6 +135,18 @@ input[type=checkbox]{accent-color:#1C3B2B}
 #items .cat.ch button.ic:disabled{opacity:.3}
 #items .cat.ch button.ic svg{width:16px;height:16px}
 #items .dish .pr{font:400 15px/1.4 'Crimson Text',Georgia,serif}
+/* Menu tab: one card per category */
+#items .catcard{border:1px solid #c5b896;border-radius:14px;background:var(--card);padding:0 10px;margin:0 0 10px}
+:root[data-app=premium] #items .catcard{background:#faf8f2}
+#items .catcard>.cat{border-bottom:0}#items .catcard>.cat+.dish{border-top:1px solid #c5b89666}#items .catcard>.dish{border-bottom-color:#c5b89666}#items .catcard>.dish:last-child{border-bottom:0}
+#items .catcard .cathead,#items .catcard .cat.ch button.ic{color:var(--leaf)}
+#items .catcard .cathead>small{border:1px solid #c5b896;background:transparent;color:#6b7050}
+#items .catcard .cat.ch button.ic{border:1px solid #c5b896!important;background:transparent}
+#items .catcard .dish .acts{gap:7px}
+#items .catcard .dish .acts button.ic{position:relative;width:26px;height:26px;min-width:26px;min-height:26px;border:1px solid #c5b896!important;border-radius:50%;background:transparent}
+#items .catcard .dish .acts button.ic::after{content:"";position:absolute;inset:-7px -3px}
+#items .catcard .dish .acts button.ic svg{width:13px;height:13px}
+:root[data-app=premium] #items .catcard .cathead,:root[data-app=premium] #items .catcard .cat.ch button.ic{color:#1b3b2b}
 </style>
 <script>
 // Owner App Theme is saved on this phone only. Premium unless Classic was chosen.
@@ -545,6 +557,7 @@ function draw(){
  const none=menu.length?'<small>No matching dish.</small>':empty;
  const typing=$('items').contains(document.activeElement)?document.activeElement:null,caret=typing?.selectionStart;
  $('items').innerHTML=shown.length?list(shown,null,menuHead,()=>'',c=>all||opened.items.has(c),itemRow):none;
+ for(const c of $('items').querySelectorAll(':scope>.cat')){const g=document.createElement('div');g.className='catcard';c.before(g);g.append(c);while(g.nextElementSibling&&!g.nextElementSibling.matches('.cat'))g.append(g.nextElementSibling)}
  // A sync must not close the keyboard while a name or price is being typed.
  if(typing?.id&&$(typing.id)){$(typing.id).focus({preventScroll:true});if(caret!=null)$(typing.id).setSelectionRange(caret,caret)}
 

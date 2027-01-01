@@ -94,17 +94,27 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
 .addon{display:block}.aline{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
 #orders .ticket.flash{border:3px solid #22a55a;animation:flash 1s ease-in-out 4}@keyframes flash{0%,100%{box-shadow:0 0 0 0 #22a55a00}50%{box-shadow:0 0 0 7px #22a55a80}}
 html.order-pop{overflow:hidden}
-#orders .ticket.pop{position:fixed;inset:0;z-index:45;margin:0 auto;max-width:600px;overflow-y:auto;overscroll-behavior:contain;border-radius:0;box-shadow:0 0 0 100vmax #0009;padding:0 12px calc(16px + env(safe-area-inset-bottom,0px))}
+#orders .ticket.pop{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:45;width:92%;max-width:420px;max-height:78vh;margin:0;overflow-y:auto;overscroll-behavior:contain;opacity:1;border:1px solid #c5b896;border-radius:18px;box-shadow:0 18px 48px rgba(10,20,14,.35);padding:0 14px 14px}
+.popveil{position:fixed;inset:0;z-index:44;background:rgba(18,30,24,.45);touch-action:none}
+:root[data-app=premium] #orders .ticket.pop.pop{background:#faf8f2!important}
 :root:not([data-app=premium]) #orders .ticket.pop{background:var(--card)}
 .pop>.fold{display:none}
-.popbar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:8px;background:inherit;padding:calc(8px + env(safe-area-inset-top,0px)) 0 8px;margin-bottom:8px;border-bottom:1px solid var(--line)}.popbar h2{flex:1;min-width:0;margin:0;font-size:1.1rem}.popbar button{flex:none;min-height:44px}
+.popbar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:8px;background:inherit;padding:10px 0 8px;margin-bottom:8px;border-bottom:1px solid var(--line)}.popbar h2{flex:1;min-width:0;margin:0;font-size:1.1rem}.popbar button{flex:none;min-height:44px}
 .pop>.pophead{margin-bottom:8px;overflow-wrap:anywhere}.pophead>div{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+#orders .fold>.who .ph{font-weight:400;color:var(--mute)}
+#orders .fold>.where{font-weight:400;font-size:.9rem;color:var(--mute)}
+#orders .fold>.foot{border-top:1px solid #c5b89680;margin-top:5px;padding-top:8px}#orders .fold .when{font-weight:400}#orders .fold .when .age{font-weight:500}#orders .fold>.foot>b{font-weight:800;font-size:1.1rem;color:var(--leaf)}
+:root[data-app=premium] #orders .fold>.where{color:#6b7058}:root[data-app=premium] #orders .fold>.foot>b{color:#1b3b2b}
 html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10px + env(safe-area-inset-bottom,0px))}html.order-pop #toast{bottom:calc(10px + env(safe-area-inset-bottom,0px))}`));
   let flashId = null;
   // The list holds summary rows only. The tapped order opens over it as a popup.
   // The popup is the card itself, so its buttons and live updates keep working.
   let openCard = null, listY = 0, popY = 0, typing = null;
   const spacer = el('div', 'popgap'), root = document.documentElement;
+  // Dimmed backdrop. It lives inside the spacer, so it comes and goes with the popup.
+  const veil = el('div', 'popveil');
+  veil.onclick = () => closeOrder();
+  spacer.append(veil);
   const fold = () => {
     let popped = null;
     for (const card of $('list').querySelectorAll('.ticket[data-id]')) {
@@ -253,7 +263,7 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
       const stateText = { 'New Order': 'New', Preparing: 'Preparing', 'Out for Delivery': 'Out for Delivery', Delivered: 'Delivered', Cancelled: 'Cancelled' }[state];
       const tone = { 'New Order': 's0', Preparing: 's1', 'Out for Delivery': 's2', Cancelled: 's3' }[state] || '';
       const since = state === 'Delivered' || state === 'Cancelled' ? '' : `<span class="${ago(o.ts).cls}" data-ts="${Number(o.ts)}">${ago(o.ts).text}</span>`;
-      const head = tap('fold', `<span><b>${esc(number)}</b><span><span class="state ${tone}">${stateText}</span>${unseen(o) ? ' <span class="state add">+ Add-on</span>' : ''}</span></span><span class="who"><b>${verified ? '<span title="Delivered before" aria-label="Verified repeat customer">✓ </span>' : ''}${esc(o.name || 'Customer')}</b><b>${esc(o.phone)}</b></span><span class="where">${esc(place(o, mode))}</span><span><span class="when">${clock(o.ts)}${since}</span><b>${rs(o.total)}</b></span>`, () => {
+      const head = tap('fold', `<span><b>${esc(number)}</b><span><span class="state ${tone}">${stateText}</span>${unseen(o) ? ' <span class="state add">+ Add-on</span>' : ''}</span></span><span class="who"><b>${verified ? '<span title="Delivered before" aria-label="Verified repeat customer">✓ </span>' : ''}${esc(o.name || 'Customer')}</b><span class="ph">${esc(o.phone)}</span></span><span class="where">${esc(place(o, mode))}</span><span class="foot"><span class="when">${clock(o.ts)}${since}</span><b>${rs(o.total)}</b></span>`, () => {
         openOrder(o.id);
         // Once seen, the row drops back to its sorted place behind the popup.
         if (unseen(o)) { markSeen(o); window.redrawOrders?.() }
