@@ -467,6 +467,8 @@ function drawPick(){
 }
 card=menuCard({
  button:$('mcOpen'),label,
+ viewCart:()=>drawer.open(),
+ totals:()=>{const list=Object.values(cart);return {count:list.reduce((t,c)=>t+c.q,0),sum:list.reduce((t,c)=>t+c.p*c.q,0),unpriced:list.some(c=>!(c.p>0))}},
  menu:()=>menu.length?Object.fromEntries(menu.filter(shown).map(m=>[m.id,m])):null,
  available:id=>inStock(menu.find(m=>m.id===id)),
  add:id=>{const m=menu.find(m=>m.id===id);if(!inStock(m))return false;addDish(m);return true},
