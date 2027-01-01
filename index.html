@@ -110,6 +110,19 @@ input[type=checkbox]{accent-color:#1C3B2B}
 :root[data-app=premium] nav button{background:transparent!important;color:#D8CCB4!important}
 :root[data-app=premium] nav button.on{background:rgba(250,246,238,.14)!important;color:#FAF6EE!important;border:2px solid #C9A961!important}
 .acts{display:flex;justify-content:flex-end;gap:6px;flex:0 0 132px;flex-shrink:0}
+/* Online and Dine-In popups share one card look and Close button */
+:root[data-app=premium] #orders .ticket.pop,:root[data-app=premium] #sheet>div,:root[data-app=premium] #sheet .stick{background:#FAF6EE}
+#sheet .box{border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0}
+.popbar button,#sheet .shut{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:transparent;font-size:.9rem;white-space:nowrap}
+/* Menu tab: customer menu card type, quiet icon pills */
+#items .dish .dn{font:400 15px/1.4 'Crimson Text',Georgia,serif}
+#items .dish .pr{min-width:3.6em;text-align:right}
+#items .dish .acts{flex:0 0 auto;gap:4px;align-items:center}
+#items .dish .acts button.ic{display:grid;place-items:center;width:36px;height:36px;min-width:36px;min-height:36px;margin:0;padding:0;border:0!important;outline-offset:1px;box-shadow:none!important;border-radius:18px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+/* Reports filters: one control per row */
+#reports .box>label{display:grid;gap:4px;margin:8px 0}
+#reports .box>label input{width:100%;margin:0}
+#reports #csv{display:block;width:100%;margin:0 0 16px;min-height:44px;border:1px solid var(--leaf);border-radius:22px;background:transparent;color:var(--leaf)}
 </style>
 <script>
 // Owner App Theme is saved on this phone only. Premium unless Classic was chosen.

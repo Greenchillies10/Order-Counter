@@ -360,7 +360,10 @@ export function createCloud({ getMenu, onAdopt, onOrder, onAddition, onConfig, o
       if (before) ({ items = [], total } = JSON.parse(before));
       const kitchen = more.some(x => x.kitchen === 'Preparing') ? 'Preparing' : batch?.kitchen || o.kitchen;
       const stage = cancelled || (!items.length && !split) ? 'cancelled' : o.closedAt ? 'delivered' : kitchen === 'Served' ? 'ready' : 'preparing';
-      return [id, body(stage, items, total, 'dine-in')];
+      // The table's bill number, the same one the counter prints.
+      const no = load('billNos', {}).map?.[o.id], invoiceNo = o.invoiceNo || (no ? `INV-${no.ddmm}-${String(no.n).padStart(4, '0')}` : '');
+      if (!invoiceNo && !o.closedAt && stage !== 'cancelled') window.invoiceNo?.(o.id, o.ts);
+      return [id, { ...body(stage, items, total, 'dine-in'), ...(invoiceNo ? { invoiceNo } : {}) }];
     });
   }
   function writeStatus(id, value) {

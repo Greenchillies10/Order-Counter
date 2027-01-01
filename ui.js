@@ -55,7 +55,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;display:grid!impor
 nav button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;border-radius:0;padding:6px 0;font-size:.7rem;min-height:52px}
 nav svg,.act svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #call{bottom:calc(70px + env(safe-area-inset-bottom,0px))}
-#pills{flex-wrap:nowrap;overflow-x:auto;margin-bottom:6px}#pills button{flex:none}#pills b{margin-left:5px;opacity:.7}
+#pills{flex-wrap:wrap;justify-content:flex-start;padding:2px;margin-bottom:6px}#pills button{flex:none}#pills b{margin-left:5px;opacity:.7}
 #orders .box:not(.ticket){padding:8px}
 .ticket{padding:10px}.top{display:flex;justify-content:space-between;gap:8px}.top>div{min-width:0;overflow-wrap:anywhere}
 .act{display:flex;gap:6px;margin:6px 0}.act>*{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;padding:6px}
@@ -87,7 +87,7 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
 #queue{padding:6px 12px;margin-bottom:8px}#queue summary{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:32px;align-content:center;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#queue summary span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}#queue summary button{flex:none;min-height:32px;padding:2px 8px;font-size:.8rem}#queue[open] summary,#queue[open] summary span{white-space:normal}
 :root[data-app=premium] #queue{background:#FAF6EE;border-color:#D8CCB4}
 #orders .ticket.shut{padding:10px 12px}.ticket.shut>:not(.fold){display:none!important}
-.fold{display:grid;gap:3px;width:100%;text-align:left;border:0;background:none;padding:0;font-weight:400}.fold>span{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0}.fold b{min-width:0;overflow-wrap:anywhere}.fold>.who{justify-content:flex-start;gap:4px 12px}.fold>.where{font-weight:700;justify-content:flex-start;overflow-wrap:anywhere}.fold .when{display:flex;align-items:center;gap:8px}
+.fold{display:grid;gap:3px;width:100%;text-align:left;border:0;background:none;padding:0;font-weight:400}.fold>span{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0}.fold b{min-width:0;overflow-wrap:anywhere}.fold>.who{justify-content:flex-start;gap:4px 12px}.fold>.where{font-weight:700;justify-content:flex-start;overflow-wrap:anywhere}.fold .when{font-weight:700;display:flex;align-items:center;gap:8px}
 .ago{border:1px solid #D8CCB4;border-radius:20px;padding:0 8px;font-size:.8rem;font-weight:600;background:#F5EFE2;color:#4f4a3a;white-space:nowrap}.ago.warn{background:#EFE0B8;border-color:#C7AD6E}.ago.late{background:#F0DCD5;border-color:#C79A90;color:#7c2f24}
 :is(.fold,.popbar) .state{border:1px solid #D8CCB4;border-radius:20px;padding:0 8px;font-size:.75rem;font-weight:700;background:#F5EFE2;color:#5b5443}:is(.fold,.popbar) .state.s0{border-color:#9A7B3E;color:#6f5626}:is(.fold,.popbar) .state.s1{background:#E8ECF3;border-color:#5B6E8C;color:#3f506c}:is(.fold,.popbar) .state.s2{background:#E5EDE7;border-color:#1C3B2B;color:#1C3B2B}:is(.fold,.popbar) .state.s3{background:#F3E4E0;border-color:#A8736B;color:#7c2f24}:is(.fold,.popbar) .state.add{background:#EFE7F0;border-color:#9C85A3;color:#5c4266}
 .sortrow{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:8px;white-space:nowrap}.sortrow select{margin:0;min-width:0}
@@ -337,7 +337,7 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
     const source = openId && [...$('tables').querySelectorAll('.occupied')].find(c => c.querySelector('[data-k=persons]').dataset.id === openId);
     if (!source) return close();
     const card = source.cloneNode(true), kitchen = card.querySelector('[data-k=kitchen]'), now = kitchen.value;
-    const shut = tap('', '✕', () => {}); shut.dataset.close = 1;
+    const shut = tap('shut', '✕ Close', () => {}); shut.dataset.close = 1;
     const more = el('details', 'more', '<summary aria-label="More actions">⋮</summary><div></div>');
     more.lastChild.append(card.querySelector('[data-act=tableMove]'), card.querySelector('[data-act=tableClear]'));
     card.querySelector('.badge').replaceWith(more, shut);
