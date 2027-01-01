@@ -991,7 +991,7 @@ function resetDish(){editing=null;$('dish').value=$('price').value=$('newCat').v
 function show(t){if(t!=='menu'&&(reorder||inline))setReorder(false);if(t==='orders'&&$('orders').hidden){filter='New Order';draw()}document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));drawBar()}
 
 // ---- cancel edit?
-const openLocks=()=>[...document.querySelectorAll('#settings .lock input:not(:disabled)')];
+const openLocks=()=>[...document.querySelectorAll('#settings .lock input:not(:disabled):not(#apName)')];
 const isEditing=()=>!!editId||!!table||openLocks().length>0;
 const asker=document.createElement('dialog');asker.id='discard';
 asker.innerHTML='<h2>Cancel Edit?</h2><p>Your unsaved changes will be discarded.</p><div class="row"><button type="button" data-yes>Yes, Cancel Edit</button><button type="button" class="go">Keep Editing</button></div>';
