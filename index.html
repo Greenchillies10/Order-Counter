@@ -265,8 +265,9 @@ import {cleanInvoice, kot, bill, base64, plain, tableLine, addonKot, revisedKot 
 import {activeHostels,orderMode} from './delivery.js';
 import './billui.js';
 import { PRICE_FIRST, needsPrice, priceRows, hasUnpriced } from './price.js';
-import { cartBar, customBar } from './cartbar.js';
+import { cartBar } from './cartbar.js';
 import { menuCard } from './menu-card-loader.js';
+import { quickSearch } from './quick-search-loader.js?v=1';
 import { payments } from './payui.js';
 import { TABLES, PERSONS, isSeat, seatText, joinedOf, billName, takenBy, freeSeats, autoSeat, canCombine, seatsAt, maxParty, personsFor, capacity, suggestJoins } from './seats.js';
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -275,20 +276,7 @@ const amount=i=>needsPrice(i)?'No price':rs(i.p*i.q);
 // Price boxes for unpriced items, and for custom items until the bill is paid.
 const priceDraft={};
 document.addEventListener('input',e=>{if(e.target.dataset.price)priceDraft[e.target.dataset.price]=e.target.value});
-document.head.insertAdjacentHTML('beforeend','<style>.prow{display:flex;justify-content:space-between;align-items:center;gap:8px}.prow .pin{display:flex;align-items:center;gap:6px;white-space:nowrap;margin:0}.prow input{width:6em;margin:0}.prow [hidden]{display:none}.flock{display:flex;gap:8px;align-items:center}.flock input{flex:1;min-width:0}#pick .catcard{border:1px solid #e2dccb;border-radius:14px;background:var(--card);padding:0 10px;margin:0 0 10px}
-:root[data-app=premium] #pick .catcard{background:#faf8f2}
-#pick .catcard>.cat{border-bottom:0;padding:0}
-#pick .catcard>.cat+.dish{border-top:1px solid #c5b89666}
-#pick .catcard>.dish:not(.sel){border-bottom:1px solid #c5b89666}
-#pick .catcard>.dish:not(.sel):last-child{border-bottom:0}
-#pick .catcard .cathead{min-height:44px;gap:6px;color:var(--leaf);font-size:clamp(11px,3.3vw,14px);letter-spacing:0}
-:root[data-app=premium] #pick .catcard .cathead{color:#1b3b2b}
-#pick .catcard .cathead .arr{font-style:normal;font-size:10px;width:10px;flex:none}
-#pick .catcard .cathead>span{flex:1;min-width:0;overflow-wrap:break-word}
-#pick .catcard .cathead span small{display:block}
-#pick .catcard .cathead>small{flex:none;font:400 10px/1.6 system-ui,sans-serif;text-transform:uppercase;padding:0 6px;border:1px solid #c5b896;border-radius:20px;background:transparent;color:#6b7050}
-#pick .catcard .dish .dn,#pick .catcard .dish .pr{font:400 15px/1.4 'Crimson Text',Georgia,serif}
-</style>');
+document.head.insertAdjacentHTML('beforeend','<style>.prow{display:flex;justify-content:space-between;align-items:center;gap:8px}.prow .pin{display:flex;align-items:center;gap:6px;white-space:nowrap;margin:0}.prow input{width:6em;margin:0}.prow [hidden]{display:none}.flock{display:flex;gap:8px;align-items:center}.flock input{flex:1;min-width:0}</style>');
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-pedit]');if(!b)return;
  const row=b.closest('.prow'),input=row.querySelector('input');
@@ -493,17 +481,21 @@ function drawMenuRows(){
  for(const e of document.querySelectorAll('#menuRows .mrow em')){e.textContent=`${q} selected`;e.hidden=!q}
  card?.refresh()
 }
-function drawPick(){
- drawMenuRows();
- const all=searching('pick','find'),found=menu.filter(m=>shown(m)&&matches(m.n,cat(m),$('find').value));
- const cell=m=>{
-  const keys=inCart(m),q=keys.reduce((t,k)=>t+cart[k].q,0),k=keys.at(-1);
-  if(!q)return m.on&&!m.coff?btn('add',m.id,'Add'):'';
-  return `<span class="step">${btn('less',k,'−',`class="ic" aria-label="Remove one ${esc(m.n)}"`)}<b>${q}</b>${btn('more',k,'+',`class="ic" aria-label="Add one ${esc(m.n)}"`)}</span>`
- };
- $('pick').innerHTML=found.length?list(found,cell,catHead,m=>inCart(m).length?' sel':'',c=>all||opened.pick.has(c)):menu.length?'<small>No matching dish.</small>':'<small>No dishes yet. Add them under Menu.</small>';
- for(const c of $('pick').querySelectorAll(':scope>.cat')){const g=document.createElement('div');g.className='catcard';c.before(g);g.append(c);while(g.nextElementSibling&&!g.nextElementSibling.matches('.cat'))g.append(g.nextElementSibling)}
-}
+const pickDish=id=>menu.find(m=>m.id===id);
+const pickQty=id=>{const m=pickDish(id);return m?inCart(m).reduce((t,k)=>t+cart[k].q,0):0};
+const addPick=id=>{const m=pickDish(id);if(inStock(m))addDish(m)};
+const quick=quickSearch({
+ root:$('pick'),input:$('find'),
+ menuData:()=>menu.filter(shown).map(m=>({id:m.id,name:m.n,category:cat(m),price:m.p,order:m.o,canAdd:inStock(m),note:m.coff?'Category unavailable':m.on===false?'Out of Stock':''})),
+ getCartQty:pickQty,onAdd:addPick,
+ onChangeQty:(id,d)=>{if(d>0)return addPickMore(id);const k=inCart(pickDish(id)).at(-1);if(!k)return;if(--cart[k].q<1)delete cart[k];drawCart()},
+ showCustomItem:true,customAfter:$('pick').previousElementSibling,onCustom:(n,q)=>{cart[crypto.randomUUID()]={n,p:0,q,custom:true};drawCart()},
+ priceRightAligned:true,multiOpen:true,
+ categoryNote:c=>catOff(c)?'Unavailable':'',
+ emptyText:()=>menu.length?'No matching dish.':'No dishes yet. Add them under Menu.'
+});
+const addPickMore=id=>{const k=inCart(pickDish(id)).at(-1);if(k){cart[k].q++;drawCart()}};
+function drawPick(){drawMenuRows();quick.draw()}
 card=menuCard({
  button:$('mcOpen'),label,
  viewCart:()=>drawer.open(),
@@ -516,7 +508,6 @@ card=menuCard({
 });
 $('quickOpen').onclick=()=>{const box=$('quick');box.hidden=!box.hidden;$('quickOpen').setAttribute('aria-expanded',!box.hidden)};
 const drawer=cartBar({onOpen:()=>{drawerCook.value=$('cook').value;placeLabel()},unpricedText:'Price not set'});
-customBar({after:$('pick').previousElementSibling,onAdd:(n,q)=>{cart[crypto.randomUUID()]={n,p:0,q,custom:true};drawCart()}});
 // The same cooking note as on the form, placed above the Subtotal.
 const drawerCook=$('cook').cloneNode();drawerCook.id='drawerCook';drawerCook.setAttribute('aria-label','Cooking Note / Instructions');
 drawer.sum.before(drawerCook);
@@ -941,7 +932,7 @@ const snapshot=()=>({addOnly,editId,table,seat:tseat,seatLocked,seatPicked,perso
 const BLANK=()=>({addOnly:false,editId:null,table:null,seat:'',seatLocked:false,seatPicked:false,persons:'1',joins:[],joinsTouched:false,editSeen:'',cart:{},auto:{name:'',addr:''},phone:'',name:'',addr:'',cook:'',method:'Cash'});
 const hasDraft=()=>!!(editId||table||Object.keys(cart).length||$('phone').value||$('name').value||$('addr').value);
 function load(s){
- ({editId,table,cart,auto,seatLocked,seatPicked}=s);addOnly=!!s.addOnly;opened.pick.clear();searched.pick=false;$('find').value='';tseat=s.seat;tpersons=s.persons;tjoins=s.joins||[];joinsTouched=!!s.joinsTouched;editSeen=s.editSeen||'';
+ ({editId,table,cart,auto,seatLocked,seatPicked}=s);addOnly=!!s.addOnly;quick.reset();$('find').value='';tseat=s.seat;tpersons=s.persons;tjoins=s.joins||[];joinsTouched=!!s.joinsTouched;editSeen=s.editSeen||'';
  for(const k of ['phone','name','addr'])$(k).value=s[k];$('cook').value=s.cook||'';
  setMethod(s.method);
  $('suggest').innerHTML='';
