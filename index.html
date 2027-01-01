@@ -157,6 +157,19 @@ function setAppTheme(t){
 }
 try{setAppTheme(localStorage.getItem('appTheme'))}catch{setAppTheme()}
 </script>
+<style>
+/* Pill toggle switches for every checkbox. :not(#_) outranks the id-based input rules. */
+input[type=checkbox]:not(#_){-webkit-appearance:none;appearance:none;box-sizing:border-box;display:inline-block;position:relative;flex:0 0 46px;width:46px;height:26px;min-width:46px;min-height:26px;margin:0;padding:0;background:#dcd5c2;border:1px solid #bfb69e;border-radius:999px;cursor:pointer;vertical-align:middle;transition:background-color .2s ease}
+input[type=checkbox]:not(#_)::before{content:"\2014";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fffdf6;box-shadow:0 1px 3px #0004;color:#8a8270;font:700 11px/20px system-ui,sans-serif;text-align:center;transition:transform .2s ease}
+input[type=checkbox]:not(#_):checked{background:#1b3b2b;border-color:#1b3b2b}
+input[type=checkbox]:not(#_):checked::before{content:"\2713";color:#1b3b2b;transform:translateX(20px)}
+input[type=checkbox]:not(#_):focus-visible{outline:2px solid #9A7B3E;outline-offset:2px}
+input[type=checkbox]:not(#_):disabled{opacity:.5;cursor:default}
+label:has(>input[type=checkbox]):not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px}
+label>input[type=checkbox]:not(#_){order:1;margin-left:auto}
+label:has(>input[type=checkbox])>span{flex:1;min-width:0;white-space:normal!important}
+@media (prefers-reduced-motion:reduce){input[type=checkbox]:not(#_),input[type=checkbox]:not(#_)::before{transition:none}}
+</style>
 <main>
 <h1>Order Counter</h1>
 <nav><button data-tab="new">New order</button><button data-tab="orders">Online Orders</button><button data-tab="dine">Dine-In</button><button data-tab="menu">Menu</button><button data-tab="reports">Reports</button><button data-tab="settings">Settings</button></nav>
