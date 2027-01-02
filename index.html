@@ -160,6 +160,21 @@ input[type=checkbox]{accent-color:#1C3B2B}
 #settings .acc .timer .tv>span{font-size:11px;opacity:.65}
 #settings .acc .timer button{min-height:36px;padding:4px 10px;border-radius:18px;font-size:13px}
 #prepChips{justify-content:flex-end}
+/* Settings: phone field matches the time-limit fields */
+#settings #shopPhone{height:36px;min-height:36px;padding:0 10px;background:#faf8f2;border:1px solid #d8cfb8;border-radius:10px;color:#1b3b2b}
+#settings #shopPhone:disabled{opacity:1;color:#1b3b2b99}
+#settings #shopPhone:focus{outline:2px solid #9A7B3E;outline-offset:1px}
+#settings .acc #shopPhone~button{flex:none;min-height:36px;padding:4px 10px;border-radius:18px;font-size:13px}
+#settings .acc .lock:has(>#shopPhone){align-items:center}
+#settings .acc label:has(>#prepOn){font-size:13px;line-height:1.3}
+.timer.prep-row{justify-content:flex-end}
+#prepChips{gap:8px;margin:0 0 4px}
+/* Printing: equal 10px gaps above and below the pairing buttons */
+#direct>label{display:block;margin:0 0 10px}#direct>label>select{display:block;margin:0}
+#direct>.row{gap:10px;margin:0 0 10px}#direct>#testBt{margin-top:0}
+/* Online Payments: button left, status pill far right */
+.row:has(>#upiGrant){display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:10px}
+#upiAccess{flex:none;margin-left:auto;white-space:nowrap}
 </style>
 <script>
 // Owner App Theme is saved on this phone only. Premium unless Classic was chosen.
@@ -230,13 +245,13 @@ label:has(>input[type=checkbox])>span{flex:1;min-width:0;white-space:normal!impo
    <label class="switch">Pause Online Orders Temporarily<input id="paused" type="checkbox" role="switch"></label>
    <label class="switch"><span style="white-space:nowrap">Closed Today <span style="font-size:11px;font-weight:400;opacity:.65">(turns itself off tomorrow)</span></span><input id="closedToday" type="checkbox" role="switch"></label>
    <label class="switch">Caller autofill<input id="caller" type="checkbox" role="switch"></label><small id="callerNote"></small><button id="appSettings" hidden>Open app settings</button>
-   <label class="switch">Tablet / No-SIM Mode (Forward Number instead of Call)<input id="hideCall" type="checkbox" role="switch"></label><small>This device only.</small>
+   <label class="switch">Tablet / No-SIM Mode (Forward Number instead of Call)<input id="hideCall" type="checkbox" role="switch"></label>
    <label class="switch">Require Call Confirmation for Online Orders<input id="callConfirm" type="checkbox" role="switch"></label>
    <hr class="tan">
    <div class="timer"><label for="editLimit">Order Edit Time Limit</label><div class="lock"><span class="tv"><input id="editLimit" type="number" min="0" inputmode="numeric" disabled><span>min</span></span><button type="button" data-edit="editLimit">Edit</button><button type="button" class="go" data-ok="editLimit" hidden>Confirm</button><button type="button" data-no="editLimit" hidden>Cancel</button></div></div>
    <div class="timer"><label for="alertSecs">New Order Alert Duration</label><div class="lock"><span class="tv"><input id="alertSecs" type="number" min="1" max="600" inputmode="numeric" disabled><span>sec</span></span><button type="button" data-edit="alertSecs">Edit</button><button type="button" class="go" data-ok="alertSecs" hidden>Confirm</button><button type="button" data-no="alertSecs" hidden>Cancel</button></div></div>
    <label class="switch">Kitchen Prep Timer<input id="prepOn" type="checkbox" role="switch"></label>
-   <div class="timer"><label for="prepMins">Prep time</label><div class="lock"><span class="tv"><input id="prepMins" type="number" min="1" max="240" inputmode="numeric" disabled><span>min</span></span><button type="button" data-edit="prepMins">Edit</button><button type="button" class="go" data-ok="prepMins" hidden>Save</button></div></div>
+   <div class="timer prep-row"><div class="lock"><span class="tv"><input id="prepMins" aria-label="Kitchen prep time in minutes" type="number" min="1" max="240" inputmode="numeric" disabled><span>min</span></span><button type="button" data-edit="prepMins">Edit</button><button type="button" class="go" data-ok="prepMins" hidden>Save</button></div></div>
    <div class="pills" id="prepChips" role="group" aria-label="Prep time presets"><button type="button" data-prep="15">15m</button><button type="button" data-prep="25">25m</button><button type="button" data-prep="35">35m</button><button type="button" data-prep="45">45m</button></div>
    </details>
    <details class="nest sub"><summary><span>Mon – Sat Hours</span><span class="badge" id="bWeek"></span></summary>
@@ -261,7 +276,7 @@ label:has(>input[type=checkbox])>span{flex:1;min-width:0;white-space:normal!impo
    <label class="switch">Enable Preloaded UPI Checkout<input id="upiOn" type="checkbox" role="switch"></label>
    <hr><label class="switch">Auto-Verify UPI Payments from Phone Notifications<input id="upiAuto" type="checkbox" role="switch"></label>
    <div class="row"><button type="button" id="upiGrant">Grant Notification Access</button><span class="badge" id="upiAccess">Not Enabled</span></div>
-   <small>Works in the Android app. Always check your UPI app or bank before trusting a payment.</small>
+   
    <hr><div class="row"><span style="flex:1;min-width:0;overflow-wrap:anywhere">Merchant UPI ID: <b id="upiShown">Not set</b></span><button type="button" id="upiChange">Change UPI ID</button></div>
    <div class="lock below" id="upiEdit" hidden><input id="upiId" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" placeholder="name@bank" aria-label="Merchant UPI ID" disabled><button type="button" class="go" id="upiSave">Save</button><button type="button" id="upiCancel">Cancel</button></div>
 </div></details>
@@ -1281,7 +1296,7 @@ if(native){
   if(c.number)return offer(c.number);
   if(c.state==='ended')setTimeout(async()=>{try{offer(await latest())}catch{}},1500)
  });
- if(callerOn())enable(false);else setCaller(false,'Off. Turning it on asks for permission to read phone state and call logs.')
+ if(callerOn())enable(false);else setCaller(false,'')
 }else{$('caller').disabled=true;$('callerNote').textContent='Works only in the installed Android app.'}
 
 $('tPersons').innerHTML=opts(PERSONS,'1');
