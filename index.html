@@ -1095,6 +1095,7 @@ function menuSure(text){
  return new Promise(done=>sureBox.addEventListener('close',()=>done(sureBox.returnValue==='y'),{once:true}))
 }
 window.editGuard=()=>{
+ const paySheet=document.getElementById('paySheet');if(paySheet?.open){paySheet.close();return true}
  if(sureBox.open){sureBox.close('');return true}
  if(asker.open){asker.close();return true}
  if(!isEditing())return false;
@@ -1562,6 +1563,14 @@ document.querySelectorAll('.acc').forEach(d=>d.addEventListener('toggle',()=>{if
 document.querySelectorAll('.acc').forEach(d=>d.addEventListener('toggle',badges));
 
 document.addEventListener('change',e=>{const{k,id}=e.target.dataset,o=orders.find(o=>o.id===id);if(!k||!o)return;if(k==='paid'&&e.target.value==='Paid'&&hasUnpriced(o)){say(PRICE_FIRST);return draw()}const next={...o,[k]:e.target.value};if(k==='paid')delete next.paidAmount;put('orders',next)});
+// One-tap status and payment buttons on the Online cards. One write, so status and payment change together.
+window.quickOrder=async(id,patch,printKot)=>{
+ const o=orders.find(o=>o.id===id);if(!o)return;
+ if(patch.paid==='Paid'&&hasUnpriced(o))return say(PRICE_FIRST);
+ const next={...o,...patch};if(patch.paid)delete next.paidAmount;
+ if(!await put('orders',next)||!printKot)return;
+ await cloud?.reserve(id);print(receipt('printKot',orders.find(o=>o.id===id)||next))
+};
 // The balance left by a swap has been collected or refunded.
 document.addEventListener('click',e=>{
  const id=e.target.closest('[data-settle]')?.dataset.settle,o=id&&orders.find(o=>o.id===id);if(!o)return;

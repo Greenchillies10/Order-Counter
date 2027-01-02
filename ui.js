@@ -125,10 +125,45 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
   const sections = (card, head, foot) => {
     const h = el('div', 'phead'), m = el('div', 'pmid'), f = el('div', 'pfoot');
     h.append(...head.filter(Boolean)); f.append(...foot.filter(Boolean));
-    m.append(...[...card.children].filter(n => !n.matches('.fold')));
+    m.append(...[...card.children].filter(n => !n.matches('.fold,.quick')));
     card.append(h, m, f);
   };
   let flashId = null;
+
+  // One-tap footer button on each Online card, and the payment sheet behind its Unpaid pill.
+  document.head.append(el('style', '', '#orders .ticket.shut>.quick{display:block!important;width:100%;min-height:40px;margin:8px 0 0;padding:6px 10px}#orders .ticket.pop>.quick{display:none}#orders .fold .pm.unpaid{position:relative;cursor:pointer}#orders .fold .pm.unpaid::after{content:"";position:absolute;inset:-10px -8px}#paySheet{width:min(92vw,400px);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px}#paySheet::backdrop{background:#0008}#paySheet h2{margin:0 0 10px}#paySheet>:is(button,a){display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin:8px 0 0}#paySheet small{display:block;margin-top:8px}'));
+  const paySheet = el('dialog', '');
+  paySheet.id = 'paySheet';
+  paySheet.onclick = e => { e.stopPropagation(); if (e.target === paySheet) paySheet.close() };
+  document.body.append(paySheet);
+  // The card may be redrawn under a second tap, so the same order ignores taps for a moment.
+  const justTapped = new Set();
+  const quick = (id, patch, printKot) => {
+    if (justTapped.has(id)) return;
+    justTapped.add(id); setTimeout(() => justTapped.delete(id), 900);
+    window.quickOrder(id, patch, printKot);
+  };
+  const billText = (o, number) => {
+    const upi = config().upiId;
+    return ['Green Chillies', `Order ${number}`, '', ...allLines(o).map(i => `${i.q} × ${i.n} - ${rs(i.p * i.q)}`), '', `Total: ${rs(o.total)}`, ...(upi ? [`Pay by UPI: ${upi}`] : [])].join('\n');
+  };
+  function openPay(o, number) {
+    if (hasUnpriced(o)) return window.quickOrder(o.id, { paid: 'Paid' });
+    const phone = String(o.phone).replace(/\D/g, '').slice(-10);
+    const pick = method => () => { paySheet.close(); quick(o.id, { paid: 'Paid', method }) };
+    paySheet.innerHTML = `<h2>${esc(number)} · ${rs(o.total)}</h2>`;
+    paySheet.append(tap('go', 'Mark Cash Paid', pick('Cash')), tap('go', 'Mark UPI Paid', pick('UPI')));
+    if (phone.length === 10) {
+      const send = el('a', 'call', 'Send Bill &amp; UPI on WhatsApp');
+      send.href = `https://wa.me/91${phone}?text=${encodeURIComponent(billText(o, number))}`;
+      send.target = '_blank'; send.rel = 'noopener';
+      send.addEventListener('click', () => setTimeout(() => paySheet.close()));
+      paySheet.append(send);
+      if (!config().upiId) paySheet.append(el('small', '', 'No UPI ID saved in Settings, so the bill goes without one.'));
+    }
+    paySheet.append(tap('', 'Close', () => paySheet.close()));
+    paySheet.showModal();
+  }
   // The list holds summary rows only. The tapped order opens over it as a popup.
   // The popup is the card itself, so its buttons and live updates keep working.
   let openCard = null, listY = 0, popY = 0, typing = null;
@@ -296,9 +331,11 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
       const mode = orderMode(o), number = window.invoiceNo?.(o.id, o.ts) || `#${String(o.id).replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase()}`;
       const waiting = o.status === 'awaiting_call';
       const stateText = waiting ? 'Awaiting Call' : { 'New Order': 'New', Preparing: 'Preparing', 'Out for Delivery': 'Out for Delivery', Delivered: 'Delivered', Cancelled: 'Cancelled' }[state];
+      const label = state === 'Out for Delivery' && isTakeaway(o) ? 'Ready' : stateText;
       const tone = waiting ? 's4' : { 'New Order': 's0', Preparing: 's1', 'Out for Delivery': 's2', Delivered: 's5', Cancelled: 's3' }[state];
       const since = state === 'Delivered' || state === 'Cancelled' ? '' : `<span class="${ago(o.ts).cls}" data-ts="${Number(o.ts)}">${ago(o.ts).text}</span>`;
-      const head = tap('fold', `<span><b>${esc(number)}</b><span><span class="state ${tone}">${stateText}</span>${unseen(o) ? ' <span class="state add">+ Add-on</span>' : ''}</span></span><span class="who"><b>${verified ? '<span title="Delivered before" aria-label="Verified repeat customer">✓ </span>' : ''}${esc(o.name || 'Customer')}</b><span class="ph">${esc(o.phone)}</span></span><span class="where">${esc(place(o, mode))}</span><span class="foot"><span class="when">${clock(o.ts)}${since}</span>${state === 'Cancelled' && o.paid !== 'Paid' ? '' : `<i class="pm${o.paid === 'Paid' ? '' : ' unpaid'}">${o.paid === 'Paid' ? esc(o.method || 'Paid') : 'Unpaid'}</i>`}<b>${rs(o.total)}</b></span>`, () => {
+      const head = tap('fold', `<span><b>${esc(number)}</b><span><span class="state ${tone}">${label}</span>${unseen(o) ? ' <span class="state add">+ Add-on</span>' : ''}</span></span><span class="who"><b>${verified ? '<span title="Delivered before" aria-label="Verified repeat customer">✓ </span>' : ''}${esc(o.name || 'Customer')}</b><span class="ph">${esc(o.phone)}</span></span><span class="where">${esc(place(o, mode))}</span><span class="foot"><span class="when">${clock(o.ts)}${since}</span>${state === 'Cancelled' && o.paid !== 'Paid' ? '' : `<i class="pm${o.paid === 'Paid' ? '' : ' unpaid'}">${o.paid === 'Paid' ? esc(o.method || 'Paid') : 'Unpaid'}</i>`}<b>${rs(o.total)}</b></span>`, (b, e) => {
+        if (e.target.closest('.pm.unpaid')) { e.stopPropagation(); return openPay(o, number) }
         openOrder(o.id);
         // Once seen, the row drops back to its sorted place behind the popup.
         if (unseen(o)) { markSeen(o); window.redrawOrders?.() }
@@ -308,7 +345,7 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
       // The old name, address and note lines are replaced by the header above.
       for (const old of [...card.children]) { if (old.matches('.line,.mark')) break; old.remove() }
       // Popup header and customer details. Hidden on summary rows.
-      const bar = el('div', 'popbar', `<h2>${esc(number)}</h2><span class="state ${tone}">${stateText}</span>`);
+      const bar = el('div', 'popbar', `<h2>${esc(number)}</h2><span class="state ${tone}">${label}</span>`);
       bar.append(tap('', '✕ Close', () => closeOrder()));
       const who = el('div', 'pophead', `<div><b>${verified ? '✓ ' : ''}${esc(o.name || 'Customer')}</b><a href="tel:${phone}">${esc(o.phone)}</a>${unseen(o) ? '<span class="chip due">+ Add-on</span>' : ''}</div><div><b>📍 ${esc(place(o, mode))}</b></div><div><small>${clock(o.ts)}</small>${since}</div>`);
       // The phone is already hidden from callers when Forward Number is on.
@@ -357,6 +394,13 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
       }
       sections(card, [bar, who, top, contact], [row, pay, go, card.querySelector(':scope>[data-confirm]')]);
       card.classList.toggle('flash', o.id === flashId);
+      const unpaid = o.paid !== 'Paid';
+      const step = waiting ? null : {
+        'New Order': ['Accept & KOT', { status: 'Preparing' }, true],
+        Preparing: [isTakeaway(o) ? 'Ready' : 'Out for Delivery', { status: 'Out for Delivery' }],
+        'Out for Delivery': unpaid ? ['Collect & Deliver', { status: 'Delivered', paid: 'Paid', method: 'Cash' }] : ['Mark Delivered', { status: 'Delivered' }],
+      }[state];
+      if (step) card.append(tap('go quick', esc(step[0]), (b, e) => { e.stopPropagation(); quick(o.id, step[1], step[2]) }));
     }
     fold();
   }
