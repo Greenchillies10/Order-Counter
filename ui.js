@@ -231,7 +231,7 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
   const days = el('div', 'toolbar'); days.append(today, yesterday); days.style.marginBottom = '8px';
   search.prepend(days);
   const tools = el('div', 'toolbar'); tools.append(sortBtn, toggle);
-  document.head.append(el('style', '', '.toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}#orders>.toolbar{margin-bottom:8px}.toolbar button,.sortgrid button{width:100%;min-width:0;min-height:44px;margin:0;padding:6px 8px}.sortgrid:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:8px}.sortgrid button{border-radius:22px;font-size:.9rem}:is(.toolbar,.sortgrid) button[aria-pressed=true]{background:var(--leaf);color:var(--on);border-color:var(--leaf)}#earlier{width:100%;min-height:40px;margin:0 0 8px;padding:6px 12px;text-align:left;font-size:.9rem;background:#F5EFE2;color:#6f5626;border:1px solid #9A7B3E}.pm{margin-left:auto;border:1px solid var(--line);border-radius:20px;padding:0 8px;font-size:.8rem;font-style:normal;font-weight:600}.pm.unpaid{background:#F5EFE2;color:#6f5626;border-color:#9A7B3E}'));
+  document.head.append(el('style', '', '.toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}#orders>.toolbar{margin-bottom:8px}.toolbar button,.sortgrid button{width:100%;min-width:0;min-height:44px;margin:0;padding:6px 8px}.sortgrid:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:8px}.sortgrid button{border-radius:22px;font-size:.9rem}:is(.toolbar,.sortgrid) button[aria-pressed=true]{background:var(--leaf);color:var(--on);border-color:var(--leaf)}.pm{margin-left:auto;border:1px solid var(--line);border-radius:20px;padding:0 8px;font-size:.8rem;font-style:normal;font-weight:600}.pm.unpaid{background:#F5EFE2;color:#6f5626;border-color:#9A7B3E}'));
   const card = document.createElement('div'); card.className = 'box'; card.style.cssText = 'padding:0;margin-bottom:8px';
   search.before(card, tools, sortBox); card.append(pills); pills.style.margin = '0';
 
@@ -240,9 +240,6 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
   queue.id = 'queue'; queue.open = stored('queueOpen') === '1';
   queue.addEventListener('toggle', () => { try { localStorage.setItem('queueOpen', queue.open ? '1' : '0') } catch {} });
   $('orders').prepend(queue);
-  const earlier = tap('', '', () => window.setDay('', window.dayScope() === 'open' ? '' : 'open'));
-  earlier.id = 'earlier'; earlier.hidden = true;
-  $('orders').prepend(earlier);
   function drawQueue(all) {
     const count = states => {
       const totals = new Map();
@@ -264,9 +261,6 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
   function drawOnline() {
     const all = orders(), q = $('q').value.replace(/\D/g, '');
     const online = all.filter(o => o.orderType !== 'dine-in' && String(o.phone).includes(q) && window.inDayView(o));
-    const old = window.earlierCount();
-    earlier.hidden = !old;
-    earlier.textContent = window.dayScope() === 'open' ? `Showing ${old} unfinished from earlier — Back to today` : `${old} unfinished order${old === 1 ? '' : 's'} from earlier — View`;
     for (const b of pills.children) {
       const f = b.dataset.filter;
       b.querySelector('b').textContent = online.filter(o => !f || (f === 'pending' ? o.paid === 'Pending' && statusOf(o) !== 'Cancelled' : statusOf(o) === f)).length;
