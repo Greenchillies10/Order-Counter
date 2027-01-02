@@ -363,6 +363,14 @@ const SORTS={
  status:(a,b)=>rank(a)-rank(b)||(done(a)?b.ts-a.ts:a.ts-b.ts),
  name:(a,b)=>String(a.name||'Customer').localeCompare(String(b.name||'Customer'),'en',{sensitivity:'base'})||a.ts-b.ts
 };
+// Online tab shows today unless another date, a phone search, All dates or the earlier-unfinished view is chosen.
+let dayScope='',shownDay=dayOf(Date.now());
+const earlierOpen=o=>o.orderType!=='dine-in'&&!done(o)&&dayOf(o.ts)<dayOf(Date.now());
+window.inDayView=o=>{const d=$('date').value;return dayScope==='open'?earlierOpen(o):dayScope==='all'||(!d&&/\d/.test($('q').value))||dayOf(o.ts)===(d||dayOf(Date.now()))};
+window.dayScope=()=>dayScope;
+window.earlierCount=()=>orders.filter(earlierOpen).length;
+window.setDay=(date,scope='')=>{dayScope=scope;$('date').value=date;if(scope==='open'){filter='';$('q').value=''}draw()};
+setInterval(()=>{if(shownDay!==dayOf(Date.now())){shownDay=dayOf(Date.now());draw()}},60000);
 const sortBy=()=>{let v;try{v=localStorage.getItem('onlineSort')}catch{}return SORTS[v]?v:filter==='Delivered'?'new':['New Order','Preparing'].includes(filter)?'old':'status'};
 let monthly=false,menu=[],orders=[],cart={},editing=null,editId=null,table=null,tseat='',seatLocked=false,tpersons='1',tjoins=[],joinsTouched=false,editSeen='',seatPicked=false,held=[],filter='',auto={name:'',addr:''},db=null,cloud=null;
 const cat=m=>m.c||'Other';
@@ -613,10 +621,11 @@ function draw(){
  // A sync must not close the keyboard while a name or price is being typed.
  if(typing?.id&&$(typing.id)){$(typing.id).focus({preventScroll:true});if(caret!=null)$(typing.id).setSelectionRange(caret,caret)}
 
- const q=$('q').value.replace(/\D/g,''),d=$('date').value,fl=filter;
+ const q=$('q').value.replace(/\D/g,''),fl=filter;
+ if(dayScope==='open'&&!orders.some(earlierOpen))dayScope='';
  document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('on',b.dataset.filter===filter));
  const popId=window.openOrderId?.();
- const rows=orders.filter(o=>o.orderType!=='dine-in'&&(o.id===popId||o.phone.replace(/\D/g,'').includes(q)&&(!d||dayOf(o.ts)===d)&&(!fl||(fl==='pending'?o.paid==='Pending'&&statusOf(o)!=='Cancelled':statusOf(o)===fl))));
+ const rows=orders.filter(o=>o.orderType!=='dine-in'&&(o.id===popId||o.phone.replace(/\D/g,'').includes(q)&&window.inDayView(o)&&(!fl||(fl==='pending'?o.paid==='Pending'&&statusOf(o)!=='Cancelled':statusOf(o)===fl))));
  // Orders with dishes the customer added, and not yet opened, stay on top.
  const fresh=o=>window.unseenAddon?.(o)?1:0,order=sortBy();
  $('sort').value=order;
@@ -635,7 +644,7 @@ function draw(){
  ${btn('editOrder',o.id,'Edit order / add dishes','class="wide"')}
  ${o.status==='awaiting_call'?`<button type="button" class="go" data-confirm="${esc(o.id)}">📞 Confirm Order</button>`:''}
  <label>Status<select data-k="status" data-id="${esc(o.id)}">${opts(STAT,statusOf(o))}</select></label>
- <div class="row"><select aria-label="Payment method" data-k="method" data-id="${esc(o.id)}">${opts(PAY.includes(o.method)?PAY:[...PAY,o.method],o.method)}</select><select aria-label="Payment status" data-k="paid" data-id="${esc(o.id)}">${opts(['Pending','Paid'],o.paid)}</select></div></div>`).join('')||'<small>No orders match.</small>';
+ <div class="row"><select aria-label="Payment method" data-k="method" data-id="${esc(o.id)}">${opts(PAY.includes(o.method)?PAY:[...PAY,o.method],o.method)}</select><select aria-label="Payment status" data-k="paid" data-id="${esc(o.id)}">${opts(['Pending','Paid'],o.paid)}</select></div></div>`).join('')||`<small>${q||$('date').value||dayScope||fl?'No matching orders.':'No orders yet today.'}</small>`||'<small>No orders match.</small>';
  if(popId&&!orders.some(o=>o.id===popId))window.closeOrderPop?.();
 
  // A table's bill counts once it is paid, on the day it was paid.
@@ -1040,7 +1049,7 @@ $('place').onclick=async()=>{
 };
 
 function resetDish(){editing=null;$('dish').value=$('price').value=$('newCat').value='';drawCats('');$('formTitle').textContent='Add a dish'}
-function show(t){if(t!=='menu'&&(reorder||inline))setReorder(false);if(t==='orders'&&$('orders').hidden){filter='New Order';draw()}document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));drawBar()}
+function show(t){if(t!=='menu'&&(reorder||inline))setReorder(false);if(t==='orders'&&$('orders').hidden){filter='New Order';dayScope='';$('date').value=$('q').value='';draw()}document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));drawBar()}
 
 // ---- cancel edit?
 const openLocks=()=>[...document.querySelectorAll('#settings .lock input:not(:disabled):not(#apName)')];
@@ -1471,7 +1480,7 @@ function adoptMenu(remote,pending){
 const cloudKey=id=>String(id).replace(/[.#$\[\]\/]/g,'_');
 const hideOnline=()=>{clearTimeout(alertTimer);arrived=0;$('online').hidden=true};
 $('onlineX').onclick=hideOnline;
-$('onlineView').onclick=()=>{hideOnline();if(arrivedAt==='dine')return show('dine');$('date').value='';$('q').value='';filter='New Order';draw();show('orders')};
+$('onlineView').onclick=()=>{hideOnline();if(arrivedAt==='dine')return show('dine');dayScope='';$('date').value='';$('q').value='';filter='New Order';draw();show('orders')};
 // Orders changed on the other phone.
 function applyShared(changes){
  const next=new Map(local.get('orders').map(o=>[o.id,o]));
@@ -1567,11 +1576,12 @@ $('csv').onclick=async()=>{
   else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
  }catch(e){if(!/cancelled/.test(e?.message))say('Could not export. Try again.')}
 };
+$('date').addEventListener('input',()=>{dayScope=''});
 ['find','findItem','q','date','day'].forEach(i=>$(i).addEventListener('input',draw));
 $('presets').onclick=e=>{const p=e.target.dataset.period;if(!p)return;monthly=p==='month';const d=new Date();if(p==='yesterday')d.setDate(d.getDate()-1);$('day').value=dayOf(d);draw()};
 $('sort').onchange=()=>{try{localStorage.setItem('onlineSort',$('sort').value)}catch{}draw()};
 window.redrawOrders=()=>draw();
-$('allDates').onclick=()=>{$('date').value='';draw()};
+$('allDates').onclick=()=>window.setDay('','all');
 filter='New Order';
 $('key').innerHTML=[['off','Mark Out of Stock'],['edit','Edit'],['del','Remove']].map(([i,l])=>`<span>${ICON[i]}${l}</span>`).join('');
 $('day').value=dayOf(Date.now());show('new');draw();

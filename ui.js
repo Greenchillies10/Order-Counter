@@ -209,25 +209,39 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
   const pills = $('pills'), search = $('date').closest('.box'), labels = { '': 'All', 'New Order': 'New', Preparing: 'Preparing', 'Out for Delivery': 'Out for Delivery', Delivered: 'Delivered', pending: 'Pending', Cancelled: 'Cancelled' };
   for (const [value, text] of Object.entries(labels)) { const b = pills.querySelector(`[data-filter="${value}"]`); b.innerHTML = text + '<b></b>'; pills.append(b) }
   search.hidden = true;
-  const toggle = tap('wide', 'Search / Date ▼', () => { search.hidden = !search.hidden; mark() });
-  const sel = $('sort'), sortBox = el('div', 'box');
+  const dayKey = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return d.toLocaleDateString('en-CA') };
+  const toggle = tap('', 'Search / Date ▾', () => { search.hidden = !search.hidden; mark() });
+  const sel = $('sort'), sortBox = el('div', 'box sortgrid');
+  const short = { old: 'Oldest', new: 'Newest', status: 'Status', name: 'Name', loc: 'Location', mode: 'Mode' };
+  const full = { old: 'Oldest First', new: 'Newest First', status: 'Status Priority', name: 'Customer A–Z', loc: 'Location / Hostel', mode: 'Order Mode' };
   sel.closest('label').style.display = 'none'; sortBox.hidden = true;
-  for (const o of sel.options) { const b = tap('wide', o.textContent, () => { sel.value = o.value; sortBox.hidden = true; sel.onchange() }); b.dataset.v = o.value; sortBox.append(b) }
-  const sortBtn = tap('wide', 'Sort ▼', () => { sortBox.hidden = !sortBox.hidden; mark() });
+  for (const o of sel.options) { const b = tap('', full[o.value] || o.textContent, () => { sel.value = o.value; sortBox.hidden = true; sel.onchange(); mark() }); b.dataset.v = o.value; sortBox.append(b) }
+  const sortBtn = tap('', 'Sort ▾', () => { sortBox.hidden = !sortBox.hidden; mark() });
   const mark = () => {
-    toggle.textContent = `Search / Date ${search.hidden ? '▼' : '▲'}${$('date').value || $('q').value ? ' • filter on' : ''}`;
-    sortBtn.textContent = `Sort ${sortBox.hidden ? '▼' : '▲'}`;
+    toggle.textContent = `Search / Date ${search.hidden ? '▾' : '▴'}${$('date').value || $('q').value || window.dayScope() ? ' •' : ''}`;
+    sortBtn.textContent = `Sort: ${short[sel.value] || 'Status'} ${sortBox.hidden ? '▾' : '▴'}`;
+    toggle.setAttribute('aria-expanded', !search.hidden); sortBtn.setAttribute('aria-expanded', !sortBox.hidden);
+    const d = $('date').value, on = !window.dayScope() && !(!d && $('q').value);
+    today.setAttribute('aria-pressed', on && (!d || d === dayKey()));
+    yesterday.setAttribute('aria-pressed', on && d === dayKey(1));
     for (const b of sortBox.children) b.setAttribute('aria-pressed', b.dataset.v === sel.value);
   };
-  search.before(toggle);
+  const today = tap('', 'Today', () => window.setDay('')), yesterday = tap('', 'Yesterday', () => window.setDay(dayKey(1)));
+  const days = el('div', 'toolbar'); days.append(today, yesterday); days.style.marginBottom = '8px';
+  search.prepend(days);
+  const tools = el('div', 'toolbar'); tools.append(sortBtn, toggle);
+  document.head.append(el('style', '', '.toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}#orders>.toolbar{margin-bottom:8px}.toolbar button,.sortgrid button{width:100%;min-width:0;min-height:44px;margin:0;padding:6px 8px}.sortgrid:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:8px}.sortgrid button{border-radius:22px;font-size:.9rem}:is(.toolbar,.sortgrid) button[aria-pressed=true]{background:var(--leaf);color:var(--on);border-color:var(--leaf)}#earlier{width:100%;min-height:40px;margin:0 0 8px;padding:6px 12px;text-align:left;font-size:.9rem;background:#F5EFE2;color:#6f5626;border:1px solid #9A7B3E}.pm{margin-left:auto;border:1px solid var(--line);border-radius:20px;padding:0 8px;font-size:.8rem;font-style:normal;font-weight:600}.pm.unpaid{background:#F5EFE2;color:#6f5626;border-color:#9A7B3E}'));
   const card = document.createElement('div'); card.className = 'box'; card.style.cssText = 'padding:0;margin-bottom:8px';
-  toggle.before(card, sortBtn, sortBox); card.append(pills); pills.style.margin = '0';
+  search.before(card, tools, sortBox); card.append(pills); pills.style.margin = '0';
 
   // Dishes still to cook across every open online order.
   const queue = el('details', 'box');
   queue.id = 'queue'; queue.open = stored('queueOpen') === '1';
   queue.addEventListener('toggle', () => { try { localStorage.setItem('queueOpen', queue.open ? '1' : '0') } catch {} });
   $('orders').prepend(queue);
+  const earlier = tap('', '', () => window.setDay('', window.dayScope() === 'open' ? '' : 'open'));
+  earlier.id = 'earlier'; earlier.hidden = true;
+  $('orders').prepend(earlier);
   function drawQueue(all) {
     const count = states => {
       const totals = new Map();
@@ -247,8 +261,11 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
   }
 
   function drawOnline() {
-    const all = orders(), date = $('date').value, q = $('q').value.replace(/\D/g, '');
-    const online = all.filter(o => o.orderType !== 'dine-in' && String(o.phone).includes(q) && (!date || new Date(o.ts).toLocaleDateString('en-CA') === date));
+    const all = orders(), q = $('q').value.replace(/\D/g, '');
+    const online = all.filter(o => o.orderType !== 'dine-in' && String(o.phone).includes(q) && window.inDayView(o));
+    const old = window.earlierCount();
+    earlier.hidden = !old;
+    earlier.textContent = window.dayScope() === 'open' ? `Showing ${old} unfinished from earlier — Back to today` : `${old} unfinished order${old === 1 ? '' : 's'} from earlier — View`;
     for (const b of pills.children) {
       const f = b.dataset.filter;
       b.querySelector('b').textContent = online.filter(o => !f || (f === 'pending' ? o.paid === 'Pending' && statusOf(o) !== 'Cancelled' : statusOf(o) === f)).length;
@@ -256,7 +273,7 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
     mark();
     drawQueue(all);
     // Number today's orders oldest first.
-    for (const o of [...online].sort((a, b) => a.ts - b.ts)) if (statusOf(o) !== 'Cancelled') window.invoiceNo?.(o.id, o.ts);
+    for (const o of all.filter(o => o.orderType !== 'dine-in' && new Date(o.ts).toLocaleDateString('en-CA') === dayKey()).sort((a, b) => a.ts - b.ts)) if (statusOf(o) !== 'Cancelled') window.invoiceNo?.(o.id, o.ts);
     for (const card of $('list').querySelectorAll('.ticket')) {
       const del = card.querySelector('[data-act=delOrder]'), o = all.find(x => x.id === del?.dataset.id);
       if (!o) continue;
@@ -281,12 +298,12 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
       }
       const norm = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' '), ten = v => String(v || '').replace(/\D/g, '').slice(-10);
       const verified = norm(o.name) && phone.length === 10 && all.some(x => x.id !== o.id && x.ts < o.ts && x.status === 'Delivered' && norm(x.name) === norm(o.name) && ten(x.phone) === phone);
-      const mode = orderMode(o), number = window.invoiceNo?.(o.id, o.ts) || 'No invoice yet';
+      const mode = orderMode(o), number = window.invoiceNo?.(o.id, o.ts) || `#${String(o.id).replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase()}`;
       const waiting = o.status === 'awaiting_call';
       const stateText = waiting ? 'Awaiting Call' : { 'New Order': 'New', Preparing: 'Preparing', 'Out for Delivery': 'Out for Delivery', Delivered: 'Delivered', Cancelled: 'Cancelled' }[state];
       const tone = waiting ? 's4' : { 'New Order': 's0', Preparing: 's1', 'Out for Delivery': 's2', Delivered: 's5', Cancelled: 's3' }[state];
       const since = state === 'Delivered' || state === 'Cancelled' ? '' : `<span class="${ago(o.ts).cls}" data-ts="${Number(o.ts)}">${ago(o.ts).text}</span>`;
-      const head = tap('fold', `<span><b>${esc(number)}</b><span><span class="state ${tone}">${stateText}</span>${unseen(o) ? ' <span class="state add">+ Add-on</span>' : ''}</span></span><span class="who"><b>${verified ? '<span title="Delivered before" aria-label="Verified repeat customer">✓ </span>' : ''}${esc(o.name || 'Customer')}</b><span class="ph">${esc(o.phone)}</span></span><span class="where">${esc(place(o, mode))}</span><span class="foot"><span class="when">${clock(o.ts)}${since}</span><b>${rs(o.total)}</b></span>`, () => {
+      const head = tap('fold', `<span><b>${esc(number)}</b><span><span class="state ${tone}">${stateText}</span>${unseen(o) ? ' <span class="state add">+ Add-on</span>' : ''}</span></span><span class="who"><b>${verified ? '<span title="Delivered before" aria-label="Verified repeat customer">✓ </span>' : ''}${esc(o.name || 'Customer')}</b><span class="ph">${esc(o.phone)}</span></span><span class="where">${esc(place(o, mode))}</span><span class="foot"><span class="when">${clock(o.ts)}${since}</span>${state === 'Cancelled' && o.paid !== 'Paid' ? '' : `<i class="pm${o.paid === 'Paid' ? '' : ' unpaid'}">${o.paid === 'Paid' ? esc(o.method || 'Paid') : 'Unpaid'}</i>`}<b>${rs(o.total)}</b></span>`, () => {
         openOrder(o.id);
         // Once seen, the row drops back to its sorted place behind the popup.
         if (unseen(o)) { markSeen(o); window.redrawOrders?.() }
@@ -454,10 +471,9 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
     if (!o) return false;
     close();
     goTab('orders');
-    for (const id of ['date', 'q']) if ($(id).value) {
-      $(id).value = '';
-      for (const type of ['input', 'change']) $(id).dispatchEvent(new Event(type, { bubbles: true }));
-    }
+    const when = new Date(o.ts).toLocaleDateString('en-CA');
+    $('q').value = '';
+    window.setDay(when === new Date().toLocaleDateString('en-CA') ? '' : when);
     pills.querySelector('[data-filter=""]').click();
     const card = () => [...$('list').querySelectorAll('[data-act=delOrder]')].find(b => b.dataset.id === o.id)?.closest('.ticket');
     if (!card()) return false;
