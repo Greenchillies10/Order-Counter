@@ -357,7 +357,8 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
       card.append(pay, go);
       if (o.status === 'awaiting_call') {
         go.hidden = true;
-        const ok = el('button', 'go', '📞 Confirm Order'); ok.type = 'button'; ok.dataset.confirm = o.id; card.append(ok);
+        // Reuses the card's own button (moved to the footer below), so there is only one.
+        card.querySelector(':scope>[data-confirm]')?.classList.add('wide');
       }
       sections(card, [bar, who, top, contact], [row, pay, go, card.querySelector(':scope>[data-confirm]')]);
       card.classList.toggle('flash', o.id === flashId);
