@@ -6,8 +6,8 @@ const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 const coords = o => String(o.gps || '').match(/q=(-?[\d.]+),(-?[\d.]+)/)?.slice(1).map(Number);
 const km = (a, b) => { const r = x => x * Math.PI / 180, h = Math.sin(r(b[0] - a[0]) / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(r(b[1] - a[1]) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)) };
 const hostelOf = o => (read().hostels || []).find(h => (h.name && norm(o.addr).includes(norm(h.name))));
-export const isTakeaway = o => o.mode === 'takeaway' || /\b(take ?away|pick ?up|parcel)\b/i.test(o.addr || '');
-export const orderMode = o => isTakeaway(o) ? 'TAKEAWAY' : hostelOf(o) ? 'HOSTEL: ' + hostelOf(o).name : 'DELIVERY';
+export const isTakeaway = o => o.deliveryType === 'takeaway' || o.mode === 'takeaway' || /\b(take ?away|pick ?up|parcel)\b/i.test(o.addr || '');
+export const orderMode = o => isTakeaway(o) ? 'TAKEAWAY' : hostelOf(o) ? 'HOSTEL: ' + hostelOf(o).name : o.deliveryType === 'hostel' ? 'HOSTEL: ' + String(o.addr || '').trim() : 'DELIVERY';
 // A warning for the owner; straight-line distance, only when the order carries a location.
 export function shortfall(o) {
   const c = read(), at = coords(o);

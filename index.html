@@ -179,6 +179,14 @@ input[type=checkbox]{accent-color:#1C3B2B}
 /* Online Payments: button left, status pill far right */
 .row:has(>#upiGrant){display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:10px}
 #upiAccess{flex:none;margin-left:auto;white-space:nowrap}
+/* + New order: one card, equal 10px gaps */
+#orderCard{display:flex;flex-direction:column;gap:10px}
+#orderCard>*,#orderCard .flock,#orderCard input:not([type=radio]),#orderCard #menuRows .mrow{margin:0}
+#orderCard>#suggest:empty,#orderCard>#paidNote:empty,#orderCard>.flock:has(>input[hidden]),#orderCard>.row:not(:has(>button:not([hidden]))){display:none}
+#orderCard #suggest button:last-child{margin-bottom:0}
+#orderCard #menuRows{display:flex;flex-direction:column;gap:10px}
+#otype{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#otype button{border-radius:999px;padding:8px 4px}#otype button:disabled{opacity:.6}
+#method{display:grid;grid-template-columns:1fr 1fr}#method span{border-radius:999px}
 </style>
 <script>
 // Owner App Theme is saved on this phone only. Premium unless Classic was chosen.
@@ -208,17 +216,18 @@ label:has(>input[type=checkbox])>span{flex:1;min-width:0;white-space:normal!impo
 <div id="msg" role="status">Loading…</div>
 
 <section id="new" class="cols">
- <div class="box"><h2 id="orderTitle">Order Details</h2>
+ <div class="box" id="orderCard"><h2 id="orderTitle">Order Details</h2>
   <div id="tableFields" hidden><label id="tPersonsBox">Number of Persons<select id="tPersons"></select></label><label>Seat / Table<select id="tSeat"></select></label><div id="tJoinBox" hidden><div>Combine tables <small>Occupied tables cannot be picked.</small></div><div class="row" id="tJoins"></div></div><small id="tNote" class="danger"></small></div>
   <button class="wide" id="resume" hidden></button>
+  <div id="otype" class="pills" role="group" aria-label="Order type"><button type="button" data-type="home" aria-pressed="true" class="on">Home</button><button type="button" data-type="hostel" aria-pressed="false">Hostel</button><button type="button" data-type="takeaway" aria-pressed="false">Takeaway</button></div>
+  <input id="name" list="names" autocomplete="off" placeholder="Customer name (optional)"><datalist id="names"></datalist>
   <input id="phone" type="tel" inputmode="numeric" autocomplete="off" placeholder="Phone number (10 digits)" aria-label="Phone number"><div id="suggest"></div>
   <button class="wide" id="recent" hidden>Pick from Recent Calls</button>
-  <input id="name" list="names" autocomplete="off" placeholder="Customer name (optional)"><datalist id="names"></datalist>
   <input id="addr" autocomplete="off" placeholder="Delivery address">
   <div id="method" class="paypick" role="radiogroup" aria-label="Payment method"><label><input type="radio" name="method" value="Cash" checked><span>Cash</span></label><label><input type="radio" name="method" value="UPI"><span>UPI</span></label></div>
+  <div id="menuRows"><button type="button" class="mrow" id="mcOpen" aria-expanded="false" aria-haspopup="dialog"><span>📖 Browse Menu Card</span><em hidden></em></button><button type="button" class="mrow" id="quickOpen" aria-expanded="false" aria-controls="quick"><span>🔍 Quick Search &amp; Category List</span><em hidden></em></button><div id="quick" hidden><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="pick"></div></div></div>
   <div id="paidNote" class="danger"></div><label>Cooking Note / Instructions<input id="cook" maxlength="200" placeholder="e.g., No sugar in juice, less spicy, no onion"></label>
   <div class="row"><button class="go" id="place">Place order</button><button id="cancelEdit" hidden>Cancel edit</button></div></div>
- <div id="menuRows"><button type="button" class="mrow" id="mcOpen" aria-expanded="false" aria-haspopup="dialog"><span>📖 Browse Menu Card</span><em hidden></em></button><button type="button" class="mrow" id="quickOpen" aria-expanded="false" aria-controls="quick"><span>🔍 Quick Search &amp; Category List</span><em hidden></em></button><div class="box" id="quick" hidden><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="pick"></div></div></div>
 </section>
 
 <section id="orders" hidden>
@@ -309,7 +318,7 @@ label:has(>input[type=checkbox])>span{flex:1;min-width:0;white-space:normal!impo
 import { initOos, oosBtn } from './oos.js';
 import { allLines } from './sync.js';
 import {cleanInvoice, kot, bill, base64, plain, tableLine, addonKot, revisedKot } from './receipt.js';
-import {activeHostels,orderMode} from './delivery.js';
+import {activeHostels,orderMode,isTakeaway} from './delivery.js';
 import './billui.js';
 import { PRICE_FIRST, needsPrice, priceRows, hasUnpriced } from './price.js';
 import { cartBar } from './cartbar.js';
@@ -570,7 +579,7 @@ drawerCook.addEventListener('input',()=>$('cook').value=drawerCook.value);
 $('cook').addEventListener('input',()=>drawerCook.value=$('cook').value);
 const placeBtn=document.createElement('button');placeBtn.type='button';placeBtn.className='go';drawer.footer.append(placeBtn);
 // What the order form still needs before it can be placed.
-const missing=()=>table||editId?null:!/^\d{10}$/.test($('phone').value)?'phone':!$('addr').value.trim()?'addr':null;
+const missing=()=>table||editId?null:!/^\d{10}$/.test($('phone').value)?'phone':dtype!=='takeaway'&&!$('addr').value.trim()?'addr':null;
 function placeLabel(){placeBtn.textContent=missing()?'Scroll to Details':$('place').textContent}
 placeBtn.onclick=()=>{
  const id=missing();drawer.close();
@@ -984,8 +993,14 @@ let formMethod='Cash';
 const getMethod=()=>document.querySelector('#method input:checked')?.value||formMethod;
 const setMethod=v=>{formMethod=v;for(const i of document.querySelectorAll('#method input'))i.checked=i.value===v};
 $('method').addEventListener('change',e=>setMethod(e.target.value));
-const snapshot=()=>({addOnly,editId,table,seat:tseat,seatLocked,seatPicked,persons:tpersons,joins:tjoins,joinsTouched,editSeen,cart,auto,phone:$('phone').value,name:$('name').value,addr:$('addr').value,cook:$('cook').value,method:getMethod()});
-const BLANK=()=>({addOnly:false,editId:null,table:null,seat:'',seatLocked:false,seatPicked:false,persons:'1',joins:[],joinsTouched:false,editSeen:'',cart:{},auto:{name:'',addr:''},phone:'',name:'',addr:'',cook:'',method:'Cash'});
+// Home, Hostel or Takeaway. Takeaway needs no address.
+let dtype='home';
+const setType=v=>{dtype=v;for(const b of $('otype').children){const on=b.dataset.type===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}$('addr').placeholder=v==='hostel'?'Hostel name / room number':'Delivery address';$('addr').setAttribute('aria-label',$('addr').placeholder);$('addr').hidden=!!table||v==='takeaway'};
+$('otype').onclick=e=>{const b=e.target.closest('button');if(b){setType(b.dataset.type);say();placeLabel()}};
+// Orders saved before this choice existed are read from their address.
+const typeOf=o=>o.deliveryType||(isTakeaway(o)?'takeaway':orderMode(o).startsWith('HOSTEL')?'hostel':'home');
+const snapshot=()=>({addOnly,editId,table,seat:tseat,seatLocked,seatPicked,persons:tpersons,joins:tjoins,joinsTouched,editSeen,cart,auto,phone:$('phone').value,name:$('name').value,addr:$('addr').value,cook:$('cook').value,method:getMethod(),deliveryType:dtype});
+const BLANK=()=>({addOnly:false,editId:null,table:null,seat:'',seatLocked:false,seatPicked:false,persons:'1',joins:[],joinsTouched:false,editSeen:'',cart:{},auto:{name:'',addr:''},phone:'',name:'',addr:'',cook:'',method:'Cash',deliveryType:'home'});
 const hasDraft=()=>!!(editId||table||Object.keys(cart).length||$('phone').value||$('name').value||$('addr').value);
 function load(s){
  ({editId,table,cart,auto,seatLocked,seatPicked}=s);addOnly=!!s.addOnly;quick.reset();$('find').value='';tseat=s.seat;tpersons=s.persons;tjoins=s.joins||[];joinsTouched=!!s.joinsTouched;editSeen=s.editSeen||'';
@@ -997,6 +1012,7 @@ function load(s){
  $('recent').hidden=!native||!!editId||!!table;
  $('tableFields').hidden=!table;refreshSeat();drawOosEdit();$('tSeat').disabled=seatLocked;$('tPersons').value=tpersons;$('tPersonsBox').hidden=seatLocked;
  for(const k of ['phone','name','addr','method'])$(k).hidden=!!table;
+ setType(s.deliveryType||'home');$('otype').hidden=!!table;for(const b of $('otype').children)b.disabled=!!editId;
  $('orderTitle').textContent=table?`${seatLocked?where(table,tseat):'Table '+table}: add dishes`:addOnly?'Additional dishes (original dishes are locked)':editId?'Edit order: add or remove dishes':'Order Details';$('place').textContent=table?`Add to Table ${table}`:editId?'Save changes':'Place order';$('cancelEdit').hidden=!editId&&!table;
  const last=held.at(-1);
  $('resume').hidden=!last;
@@ -1012,7 +1028,7 @@ function editOrder(o){
  if(editId===o.id)return show('new');
  const i=held.findIndex(h=>h.editId===o.id);
  if(i>=0)return startWith(held.splice(i,1)[0]);
- startWith({editSeen:JSON.stringify(allItems(o)),cook:late(o)?'':o.cook||'',addOnly:late(o),editId:o.id,cart:Object.fromEntries((late(o)?[]:allItems(o)).map(x=>[crypto.randomUUID(),{n:x.n,p:x.p,q:x.q,...(x.nokot?{nokot:true}:{}),...(x.custom?{custom:true}:{})}])),auto:{name:'',addr:''},phone:tenDigits(o.phone),name:o.name,addr:o.addr,method:o.method})
+ startWith({editSeen:JSON.stringify(allItems(o)),cook:late(o)?'':o.cook||'',addOnly:late(o),editId:o.id,cart:Object.fromEntries((late(o)?[]:allItems(o)).map(x=>[crypto.randomUUID(),{n:x.n,p:x.p,q:x.q,...(x.nokot?{nokot:true}:{}),...(x.custom?{custom:true}:{})}])),auto:{name:'',addr:''},phone:tenDigits(o.phone),name:o.name,addr:o.addr,method:o.method,deliveryType:typeOf(o)})
 }
 $('place').onclick=async()=>{
  const cook=$('cook').value.trim();
@@ -1033,13 +1049,13 @@ $('place').onclick=async()=>{
  if(editId&&!old)return say('That order was deleted. Tap Cancel edit.');
  if(old&&!addOnly&&editSeen&&JSON.stringify(allItems(old))!==editSeen)return say('This order changed on the other phone. Tap Cancel edit, then open it again.');
  if(!editId&&!/^\d{10}$/.test(phone))return say('The phone number must be exactly 10 digits.');
- if(!editId&&!addr)return say('Add a delivery location.');
+ if(!editId&&!addr&&dtype!=='takeaway')return say('Add a delivery location.');
  if(editId&&['phone','name','addr'].some(k=>!$(k).disabled))return say('Tap Confirm on the customer field first.');
  if(!items.length&&!(old&&addOnly&&cook))return say('Add at least one dish.');
  $('place').disabled=true;
  if(old&&closedOrder(old))return say('This order is locked.');
  if(old&&!addOnly&&late(old))return say('The edit time is over. Tap Cancel edit, then open the order again to add dishes.');
- const order=!old?{id:crypto.randomUUID(),orderType:'online',status:'New Order',ts:Date.now(),phone,name,addr,items,cook,total:cartTotal(),method:getMethod(),paid:'Pending'}
+ const order=!old?{id:crypto.randomUUID(),orderType:'online',status:'New Order',ts:Date.now(),phone,name,addr:dtype==='takeaway'?'':addr,deliveryType:dtype,items,cook,total:cartTotal(),method:getMethod(),paid:'Pending'}
   :addOnly?{...old,phone,name,addr,extras:[...(old.extras||[]),{ts:Date.now(),items,cook}],total:old.total+cartTotal()}
   :{...old,phone,name,addr,items,cook,extras:[],added:[],total:cartTotal()};
  const more=addOnly&&items.length>0;
@@ -1229,7 +1245,7 @@ $('file').onchange=async()=>{
   if(d.app!=='order-counter')throw 0;
   incoming={
    menu:(d.menuVersion===MENU_VERSION?d.menu:[]).filter(m=>m.id&&m.n).map(m=>({id:text(m.id),n:text(m.n),p:num(m.p),c:text(m.c),...(m.img?{img:text(m.img)}:{}),on:m.on!==false,o:num(m.o),coff:!!m.coff})),
-   orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),items:cleanItems(o.items),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts),online:!!o.online,...(cleanInvoice(o.invoiceNo)?{invoiceNo:cleanInvoice(o.invoiceNo)}:{}),note:text(o.note),cook:text(o.cook),...(o.prepMins?{prepMins:num(o.prepMins)}:{}),...(o.upiRef?{upiRef:text(o.upiRef)}:{}),...(o.upiKey?{upiKey:text(o.upiKey),upiVerified:!!o.upiVerified}:{}),...(o.upiDup?{upiDup:true}:{}),...(o.addIds?{addIds:o.addIds.map(text)}:{}),...(o.revised?{revised:o.revised.map(r=>({id:text(r.id),ts:num(r.ts),gone:{n:text(r.gone?.n),q:num(r.gone?.q)},next:(r.next||[]).map(x=>({n:text(x.n),q:num(x.q)}))}))}:{}),added:(o.added||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),...(o.orderType==='dine-in'?{orderType:'dine-in',tableNumber:num(o.tableNumber),seat:text(o.seat),persons:text(o.persons),kitchen:text(o.kitchen),...(joinedOf(o).length?{joinedTables:joinedOf(o)}:{}),extras:(o.extras||[]).map(x=>({...addFields(x),ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),keys:(o.keys||[]).map(text),...(o.splitOf?{splitOf:text(o.splitOf)}:{}),...(o.closedAt?{closedAt:num(o.closedAt)}:{})}:{orderType:'online',extras:(o.extras||[]).map(x=>({...addFields(x),ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})}))})}))};
+   orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),...(['home','hostel','takeaway'].includes(o.deliveryType)?{deliveryType:o.deliveryType}:{}),items:cleanItems(o.items),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts),online:!!o.online,...(cleanInvoice(o.invoiceNo)?{invoiceNo:cleanInvoice(o.invoiceNo)}:{}),note:text(o.note),cook:text(o.cook),...(o.prepMins?{prepMins:num(o.prepMins)}:{}),...(o.upiRef?{upiRef:text(o.upiRef)}:{}),...(o.upiKey?{upiKey:text(o.upiKey),upiVerified:!!o.upiVerified}:{}),...(o.upiDup?{upiDup:true}:{}),...(o.addIds?{addIds:o.addIds.map(text)}:{}),...(o.revised?{revised:o.revised.map(r=>({id:text(r.id),ts:num(r.ts),gone:{n:text(r.gone?.n),q:num(r.gone?.q)},next:(r.next||[]).map(x=>({n:text(x.n),q:num(x.q)}))}))}:{}),added:(o.added||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),...(o.orderType==='dine-in'?{orderType:'dine-in',tableNumber:num(o.tableNumber),seat:text(o.seat),persons:text(o.persons),kitchen:text(o.kitchen),...(joinedOf(o).length?{joinedTables:joinedOf(o)}:{}),extras:(o.extras||[]).map(x=>({...addFields(x),ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),keys:(o.keys||[]).map(text),...(o.splitOf?{splitOf:text(o.splitOf)}:{}),...(o.closedAt?{closedAt:num(o.closedAt)}:{})}:{orderType:'online',extras:(o.extras||[]).map(x=>({...addFields(x),ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})}))})}))};
   extra={settings:d.settings||{},counters:d.counters||{}};
   incoming.orders=incoming.orders.filter(o=>!orders.some(x=>x.id===o.id||x.keys?.includes(o.id)));
   $('confirmText').textContent=`Import ${incoming.orders.length} orders and ${incoming.menu.length} dishes? Matching dishes and settings are replaced. Orders already on this phone are kept as they are.`+(d.menuVersion===MENU_VERSION?'':' The older menu in this file is skipped.');
