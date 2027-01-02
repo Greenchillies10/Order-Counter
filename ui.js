@@ -456,6 +456,15 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
   }).observe($('list'), { childList: true });
   new MutationObserver(drawDine).observe($('tables'), { childList: true });
 
+  // The table code strip returns to the start when redrawn, so put it back where it was scrolled to.
+  let codesLeft = 0;
+  const codeStrip = () => document.querySelector('#tableCodes .codes');
+  document.addEventListener('scroll', e => { if (e.target === codeStrip() && e.target.clientWidth) codesLeft = e.target.scrollLeft; }, true);
+  new MutationObserver(() => {
+    const strip = codesLeft && codeStrip();
+    if (strip && !strip.scrollLeft) strip.scrollLeft = codesLeft;
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+
   // Opens the order of a tapped notification. Returns false until it is saved and drawn.
   const goTab = name => document.querySelector(`nav button[data-tab="${name}"]`).click();
   function showOrder(t) {
