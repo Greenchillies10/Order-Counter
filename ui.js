@@ -143,6 +143,31 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
     justTapped.add(id); setTimeout(() => justTapped.delete(id), 900);
     window.quickOrder(id, patch, printKot);
   };
+  // Accept & KOT: no second copy when Auto-Print, or the KOT button, has already covered the order.
+  const list = key => { try { return JSON.parse(localStorage.getItem(key)) || [] } catch { return [] } };
+  document.addEventListener('click', e => {
+    const id = e.target.closest('#list [data-act=printKot]')?.dataset.id;
+    if (id) try { localStorage.setItem('kotManual', JSON.stringify([...list('kotManual'), id].slice(-200))) } catch {}
+  }, true);
+  const kotDone = async o => {
+    if (list('kotManual').includes(o.id)) return true;
+    // Orders typed in at the counter are never auto-printed.
+    if (!o.online) return false;
+    if (list('kotAuto').includes(o.id)) return true;
+    // With call confirmation on, an order confirmed on the other phone is not auto-printed, so proof is needed.
+    const auto = window.Capacitor?.isNativePlatform?.() && stored('autoKot') === 'on' && stored('autoKotNew') !== 'off';
+    if (auto && !config().callConfirm) return true;
+    return !!await window.billCounter?.kotPrinted?.(o.id);
+  };
+  const accepting = new Set();
+  const accept = async (o, patch) => {
+    if (accepting.has(o.id)) return;
+    accepting.add(o.id);
+    const done = await kotDone(o);
+    accepting.delete(o.id);
+    quick(o.id, patch, !done);
+    if (done) setTimeout(() => { $('msg').textContent = 'Preparing. KOT already printed, so no second copy. Tap KOT to reprint.' }, 300);
+  };
   const billText = (o, number) => {
     const upi = config().upiId;
     return ['Green Chillies', `Order ${number}`, '', ...allLines(o).map(i => `${i.q} × ${i.n} - ${rs(i.p * i.q)}`), '', `Total: ${rs(o.total)}`, ...(upi ? [`Pay by UPI: ${upi}`] : [])].join('\n');
@@ -233,7 +258,7 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
     closeOrder();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) closeOrder() });
-  new MutationObserver(() => { if ($('orders').hidden) closeOrder(false) }).observe($('orders'), { attributeFilter: ['hidden'] });
+  new MutationObserver(() => { if ($('orders').hidden) { closeOrder(false); document.documentElement.classList.remove('batch-on') } }).observe($('orders'), { attributeFilter: ['hidden'] });
   // The new-order alert changes the filter, so it leaves the popup.
   $('onlineView').addEventListener('click', () => closeOrder(false), true);
 
@@ -265,7 +290,34 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
   const today = tap('', 'Today', () => window.setDay('')), yesterday = tap('', 'Yesterday', () => window.setDay(dayKey(1)));
   const days = el('div', 'toolbar'); days.append(today, yesterday); days.style.marginBottom = '8px';
   search.prepend(days);
-  const tools = el('div', 'toolbar'); tools.append(sortBtn, toggle);
+  // Batch Dispatch: tick several Preparing orders and send them out together.
+  let batching = false;
+  const picked = new Set();
+  const batchBtn = tap('', 'Batch Dispatch', () => {
+    batching = !batching;
+    picked.clear();
+    window.redrawOrders?.();
+  });
+  batchBtn.hidden = true;
+  const batchBar = el('div', 'batchbar');
+  batchBar.hidden = true;
+  const send = tap('go', '', async () => {
+    const ids = [...picked];
+    send.disabled = true; batching = false; picked.clear(); drawBatchBar();
+    await window.batchDispatch(ids);
+    send.disabled = false;
+    window.redrawOrders?.();
+  });
+  batchBar.append(send);
+  $('orders').append(batchBar);
+  const drawBatchBar = () => {
+    batchBar.hidden = !picked.size;
+    document.documentElement.classList.toggle('batch-on', !!picked.size && !$('orders').hidden);
+    send.textContent = `Send ${picked.size} Out for Delivery`;
+    $('orders').style.paddingBottom = picked.size ? '60px' : '';
+  };
+  document.head.append(el('style', '', '.toolbar.three{grid-template-columns:repeat(3,minmax(0,1fr))}.toolbar.three button{font-size:.82rem;padding:6px 2px}.batchbar{position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom,0px));z-index:41;padding:8px 12px}.batchbar button{display:block;width:100%;max-width:600px;min-height:48px;margin:0 auto;box-shadow:0 4px 18px #0004}#orders .ticket.shut>.pick{border-radius:22px}html.order-pop .batchbar{display:none}html.batch-on #toast{bottom:calc(128px + env(safe-area-inset-bottom,0px))!important}'));
+  const tools = el('div', 'toolbar'); tools.append(sortBtn, toggle, batchBtn);
   document.head.append(el('style', '', '.toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}#orders>.toolbar{margin-bottom:8px}.toolbar button,.sortgrid button{width:100%;min-width:0;min-height:44px;margin:0;padding:6px 8px}.sortgrid:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:8px}.sortgrid button{border-radius:22px;font-size:.9rem}:is(.toolbar,.sortgrid) button[aria-pressed=true]{background:var(--leaf);color:var(--on);border-color:var(--leaf)}.pm{margin-left:auto;border:1px solid var(--line);border-radius:20px;padding:0 8px;font-size:.8rem;font-style:normal;font-weight:600}.pm.unpaid{background:#F5EFE2;color:#6f5626;border-color:#9A7B3E}'));
   const card = document.createElement('div'); card.className = 'box'; card.style.cssText = 'padding:0;margin-bottom:8px';
   search.before(card, tools, sortBox); card.append(pills); pills.style.margin = '0';
@@ -302,6 +354,12 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
     }
     mark();
     drawQueue(all);
+    const canBatch = ['', 'Preparing'].includes(pills.querySelector('.on')?.dataset.filter);
+    if (!canBatch) batching = false;
+    batchBtn.hidden = !canBatch;
+    batchBtn.setAttribute('aria-pressed', batching);
+    tools.classList.toggle('three', canBatch);
+    const shown = new Set();
     // Number today's orders oldest first.
     for (const o of all.filter(o => o.orderType !== 'dine-in' && new Date(o.ts).toLocaleDateString('en-CA') === dayKey()).sort((a, b) => a.ts - b.ts)) if (statusOf(o) !== 'Cancelled') window.invoiceNo?.(o.id, o.ts);
     for (const card of $('list').querySelectorAll('.ticket')) {
@@ -400,8 +458,24 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
         Preparing: [isTakeaway(o) ? 'Ready' : 'Out for Delivery', { status: 'Out for Delivery' }],
         'Out for Delivery': unpaid ? ['Collect & Deliver', { status: 'Delivered', paid: 'Paid', method: 'Cash' }] : ['Mark Delivered', { status: 'Delivered' }],
       }[state];
-      if (step) card.append(tap('go quick', esc(step[0]), (b, e) => { e.stopPropagation(); quick(o.id, step[1], step[2]) }));
+      // Takeaway orders are collected, so they are left out of a dispatch batch.
+      if (batching && state === 'Preparing' && !isTakeaway(o)) {
+        const on = picked.has(o.id);
+        shown.add(o.id);
+        const box = tap('quick pick', on ? '☑ Selected' : '☐ Select', (b, e) => {
+          e.stopPropagation();
+          picked.has(o.id) ? picked.delete(o.id) : picked.add(o.id);
+          b.setAttribute('aria-checked', picked.has(o.id)); b.setAttribute('aria-pressed', picked.has(o.id));
+          b.textContent = picked.has(o.id) ? '☑ Selected' : '☐ Select';
+          drawBatchBar();
+        });
+        box.setAttribute('role', 'checkbox'); box.setAttribute('aria-checked', on); box.setAttribute('aria-pressed', on);
+        card.append(box);
+      } else if (step) card.append(tap('go quick', esc(step[0]), (b, e) => { e.stopPropagation(); step[2] ? accept(o, step[1]) : quick(o.id, step[1]) }));
     }
+    // Orders no longer on screen drop out of the selection.
+    for (const id of picked) if (!shown.has(id)) picked.delete(id);
+    drawBatchBar();
     fold();
   }
 

@@ -252,6 +252,11 @@ export function createCloud({ getMenu, onAdopt, onOrder, onAddition, onConfig, o
   }
   window.billCounter = {
     print: id => autoPrint(id, null, false),
+    // True once a printing phone has claimed this order's KOT. Unknown or slow counts as not printed.
+    kotPrinted: id => !user || !connected ? Promise.resolve(false) : Promise.race([
+      api.get(api.ref(database, SHARED + '/' + keyOf(id) + '/kotPrinted')).then(s => s.val() === true, () => false),
+      new Promise(done => setTimeout(() => done(false), 2500))
+    ]),
     request,
     reset: () => user && api.set(api.ref(database, COUNTER), { day: today().day, last: 0 }).catch(failed)
   };

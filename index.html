@@ -684,6 +684,12 @@ function phoneChanged(){
   if(auto[k]&&$(k).value===auto[k]){$(k).value='';auto[k]=''}
   if(hit&&!$(k).value&&hit[k]){$(k).value=auto[k]=hit[k]}
  }
+ // The order type follows the last order too, unless staff picked one for this order.
+ if(!auto.picked&&!table){
+  const type=hit?typeOf(hit):auto.type?'home':'';
+  if(type){setType(type);placeLabel()}
+  auto.type=hit?type:''
+ }
  const hits=v.length<3||v.length===10?[]:[...new Set(newest().map(o=>tenDigits(o.phone)))].filter(p=>p.includes(v)).slice(0,5);
  $('suggest').innerHTML=hits.map(p=>{const o=customer(p);return btn('pickPhone',p,esc(p)+(o.name?' · '+esc(o.name):''))}).join('');
 }
@@ -998,7 +1004,7 @@ $('method').addEventListener('change',e=>setMethod(e.target.value));
 // Home, Hostel or Takeaway. Takeaway needs no address.
 let dtype='home';
 const setType=v=>{dtype=v;for(const b of $('otype').children){const on=b.dataset.type===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}$('addr').placeholder=v==='hostel'?'Hostel name / room number':'Delivery address';$('addr').setAttribute('aria-label',$('addr').placeholder);$('addr').hidden=!!table||v==='takeaway'};
-$('otype').onclick=e=>{const b=e.target.closest('button');if(b){setType(b.dataset.type);say();placeLabel()}};
+$('otype').onclick=e=>{const b=e.target.closest('button');if(b){auto.picked=true;setType(b.dataset.type);say();placeLabel()}};
 // Orders saved before this choice existed are read from their address.
 const typeOf=o=>o.deliveryType||(isTakeaway(o)?'takeaway':orderMode(o).startsWith('HOSTEL')?'hostel':'home');
 const snapshot=()=>({addOnly,editId,table,seat:tseat,seatLocked,seatPicked,persons:tpersons,joins:tjoins,joinsTouched,editSeen,cart,auto,phone:$('phone').value,name:$('name').value,addr:$('addr').value,cook:$('cook').value,method:getMethod(),deliveryType:dtype});
@@ -1570,6 +1576,12 @@ window.quickOrder=async(id,patch,printKot)=>{
  const next={...o,...patch};if(patch.paid)delete next.paidAmount;
  if(!await put('orders',next)||!printKot)return;
  await cloud?.reserve(id);print(receipt('printKot',orders.find(o=>o.id===id)||next))
+};
+// Batch Dispatch. Only orders still Preparing move, in case the other phone got there first.
+window.batchDispatch=async ids=>{
+ let sent=0;
+ for(const id of ids){const o=orders.find(o=>o.id===id);if(o&&statusOf(o)==='Preparing'){if(!await put('orders',{...o,status:'Out for Delivery'}))return;sent++}}
+ say(`${sent} order${sent===1?'':'s'} marked Out for Delivery.`)
 };
 // The balance left by a swap has been collected or refunded.
 document.addEventListener('click',e=>{
