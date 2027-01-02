@@ -11,7 +11,7 @@ const FONTS=['Inter','Poppins','Roboto','Plus Jakarta Sans','DM Sans','Nunito','
 const SYSTEM={'System Sans':'system-ui,sans-serif','System Serif':'ui-serif,Georgia,serif'};
 const SWATCH=[['#1B3B2B','Forest Green'],['#333333','Charcoal'],['#3B241A','Deep Espresso'],['#6E1F2F','Burgundy'],['#1F2F5C','Royal Navy'],['#9A7B3E','Warm Gold'],['#B4532F','Terracotta'],['#5C6B2F','Olive'],['#5A6472','Slate Grey'],['#7E9479','Muted Sage']];
 const SKIP='#mc,[class^="mc-"],#printArea,#preview,pre,script,style,option,#appearance .ap-ui';
-const FILLED='nav,.go,.on,[aria-pressed=true],.chip,.paypick,.danger,#msg,.ago,.age.warn,.age.late,.state,.k';
+const FILLED='nav,.go,.on,[aria-pressed=true],.chip,.paypick,.danger,#msg,.ago,.age,.state,.k';
 const okName=n=>/^[A-Za-z0-9 ]{2,40}$/.test(n);
 let conf;
 function read(){

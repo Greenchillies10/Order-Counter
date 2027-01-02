@@ -70,7 +70,7 @@ details.more>div{position:absolute;right:0;z-index:3;background:var(--card);bord
 #tables{display:none}#grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-height:86px;display:flex;flex-direction:column;justify-content:space-between;text-align:left}
 .tile.busy{border:2px solid var(--gold);background:color-mix(in srgb,var(--gold) 14%,var(--card))}.tile div{display:flex;justify-content:space-between;align-items:center;gap:4px}
-.tile button{min-height:36px;padding:2px 10px}.tile .open{all:unset;cursor:pointer;display:block;flex:1}.tile .open{display:flex;flex-direction:column;flex:1 0 auto;gap:6px}.tile .open>div{flex-wrap:wrap}.tile .open>div:last-child{margin-bottom:8px}
+.tile button{min-height:36px;padding:2px 10px}.tile .open{all:unset;cursor:pointer;display:block;flex:1}.tile .open{display:flex;flex-direction:column;flex:1 0 auto;gap:6px}.tile .open>div{flex-wrap:wrap}.tile .open .age{margin-bottom:8px}.tile>button:not(.open){flex:none}
 .k{border-radius:20px;padding:0 8px;font-size:.8rem;font-weight:600;color:#fff;background:#2f6fb3}.k.Served{background:#14603a}
 #sheet{position:fixed;inset:0;z-index:10;background:#0008;display:flex;align-items:flex-end}
 #sheet>div{background:var(--card);width:100%;max-width:600px;margin:auto auto 0;max-height:88%;overflow:auto;border-radius:14px 14px 0 0;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
@@ -88,8 +88,6 @@ nav{position:fixed!important;bottom:0;left:0;right:0;top:auto;z-index:40!importa
 :root[data-app=premium] #queue{background:#FAF6EE;border-color:#D8CCB4}
 #orders .ticket.shut{padding:10px 12px}.ticket.shut>:not(.fold){display:none!important}
 .fold{display:grid;gap:3px;width:100%;text-align:left;border:0;background:none;padding:0;font-weight:400}.fold>span{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0}.fold b{min-width:0;overflow-wrap:anywhere}.fold>.who{justify-content:flex-start;gap:4px 12px}.fold>.where{font-weight:700;justify-content:flex-start;overflow-wrap:anywhere}.fold .when{font-weight:700;display:flex;align-items:center;gap:8px}
-.ago{border:1px solid #D8CCB4;border-radius:20px;padding:0 8px;font-size:.8rem;font-weight:600;background:#F5EFE2;color:#4f4a3a;white-space:nowrap}.ago.warn{background:#EFE0B8;border-color:#C7AD6E}.ago.late{background:#F0DCD5;border-color:#C79A90;color:#7c2f24}
-:is(.fold,.popbar) .state{border:1px solid #D8CCB4;border-radius:20px;padding:0 8px;font-size:.75rem;font-weight:700;background:#F5EFE2;color:#5b5443}:is(.fold,.popbar) .state.s0{border-color:#9A7B3E;color:#6f5626}:is(.fold,.popbar) .state.s1{background:#E8ECF3;border-color:#5B6E8C;color:#3f506c}:is(.fold,.popbar) .state.s2{background:#E5EDE7;border-color:#1C3B2B;color:#1C3B2B}:is(.fold,.popbar) .state.s3{background:#F3E4E0;border-color:#A8736B;color:#7c2f24}:is(.fold,.popbar) .state.add{background:#EFE7F0;border-color:#9C85A3;color:#5c4266}
 .sortrow{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:8px;white-space:nowrap}.sortrow select{margin:0;min-width:0}
 .addon{display:block}.aline{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
 #orders .ticket.flash{border:3px solid #22a55a;animation:flash 1s ease-in-out 4}@keyframes flash{0%,100%{box-shadow:0 0 0 0 #22a55a00}50%{box-shadow:0 0 0 7px #22a55a80}}
@@ -101,10 +99,11 @@ html.order-pop{overflow:hidden}
 .pop>.fold{display:none}
 .popbar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:8px;background:inherit;padding:10px 0 8px;margin-bottom:8px;border-bottom:1px solid var(--line)}.popbar h2{flex:1;min-width:0;margin:0;font-size:1.1rem}.popbar button{flex:none;min-height:44px}
 .pop>.pophead{margin-bottom:8px;overflow-wrap:anywhere}.pophead>div{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
-#orders .fold>span:first-child>b{font-weight:700}#orders .fold>.who>b,#orders .fold>.foot>b{font-weight:500}#orders .fold .state,#orders .fold .ago{font-weight:500}#orders .fold>.who .ph{font-weight:400;color:var(--mute)}
+#orders .fold>span:first-child>b{font-weight:700}#orders .fold>.who>b,#orders .fold>.foot>b{font-weight:500}#orders .fold>.who .ph{font-weight:400;color:var(--mute)}
 #orders .fold>.where{font-weight:400;font-size:.9rem;color:var(--mute)}
-:is(.fold,.popbar) .state:not(.add),.ago{border:1px solid transparent;border-radius:20px;padding:0 8px;font-size:.8rem;color:#fff;background:#5d6b61}:is(.fold,.popbar) .state.s0{background:#14603a;border-color:#14603a;color:#fff}:is(.fold,.popbar) .state.s1{background:#2f6fb3;border-color:#2f6fb3;color:#fff}:is(.fold,.popbar) .state.s2{background:#9a5b00;border-color:#9a5b00;color:#fff}:is(.fold,.popbar) .state.s3{background:#b3372b;border-color:#b3372b;color:#fff}.ago{background:#46546b}.ago.warn{background:#ffb300;border-color:#ffb300;color:#17261c}.ago.late{background:#b3372b;border-color:#b3372b;color:#fff}#orders .fold .state:not(.add),#orders .fold .ago{font-weight:600}
-#orders .fold>.foot{border-top:1px solid #c5b89680;margin-top:5px;padding-top:8px}#orders .fold .when{font-weight:400}#orders .fold .when .age{font-weight:500}#orders .fold>.foot>b{font-weight:800;font-size:1.1rem;color:var(--leaf)}
+:is(.fold,.popbar) .state,:is(.age,.ago){display:inline-block;border:1px solid transparent;border-radius:20px;padding:0 8px;font-size:.8rem;font-weight:600;color:#fff;background:#46546b;white-space:nowrap}:is(.fold,.popbar) .state.s0{background:#14603a}:is(.fold,.popbar) .state.s1{background:#2f6fb3}:is(.fold,.popbar) .state.s2{background:#9a5b00}:is(.fold,.popbar) .state.s3{background:#b3372b}:is(.fold,.popbar) .state.s4{background:#6b3fa0}:is(.fold,.popbar) .state.s5{background:#3f4a44}:is(.fold,.popbar) .state.add{background:#7a4b84}:is(.age,.ago).warn{background:#ffb300;color:#17261c}:is(.age,.ago).late{background:#b3372b;color:#fff}
+#orders .fold .state:not(.add),#orders .fold .ago{font-weight:600}
+#orders .fold>.foot{border-top:1px solid #c5b89680;margin-top:5px;padding-top:8px}#orders .fold .when{font-weight:400}#orders .fold>.foot>b{font-weight:800;font-size:1.1rem;color:var(--leaf)}
 :root[data-app=premium] #orders .fold>.where{color:#6b7058}:root[data-app=premium] #orders .fold>.foot>b{color:#1b3b2b}
 html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10px + env(safe-area-inset-bottom,0px))}html.order-pop #toast{bottom:calc(10px + env(safe-area-inset-bottom,0px))}`));
   let flashId = null;
@@ -261,8 +260,9 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
       const norm = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' '), ten = v => String(v || '').replace(/\D/g, '').slice(-10);
       const verified = norm(o.name) && phone.length === 10 && all.some(x => x.id !== o.id && x.ts < o.ts && x.status === 'Delivered' && norm(x.name) === norm(o.name) && ten(x.phone) === phone);
       const mode = orderMode(o), number = window.invoiceNo?.(o.id, o.ts) || 'No invoice yet';
-      const stateText = { 'New Order': 'New', Preparing: 'Preparing', 'Out for Delivery': 'Out for Delivery', Delivered: 'Delivered', Cancelled: 'Cancelled' }[state];
-      const tone = { 'New Order': 's0', Preparing: 's1', 'Out for Delivery': 's2', Cancelled: 's3' }[state] || '';
+      const waiting = o.status === 'awaiting_call';
+      const stateText = waiting ? 'Awaiting Call' : { 'New Order': 'New', Preparing: 'Preparing', 'Out for Delivery': 'Out for Delivery', Delivered: 'Delivered', Cancelled: 'Cancelled' }[state];
+      const tone = waiting ? 's4' : { 'New Order': 's0', Preparing: 's1', 'Out for Delivery': 's2', Delivered: 's5', Cancelled: 's3' }[state];
       const since = state === 'Delivered' || state === 'Cancelled' ? '' : `<span class="${ago(o.ts).cls}" data-ts="${Number(o.ts)}">${ago(o.ts).text}</span>`;
       const head = tap('fold', `<span><b>${esc(number)}</b><span><span class="state ${tone}">${stateText}</span>${unseen(o) ? ' <span class="state add">+ Add-on</span>' : ''}</span></span><span class="who"><b>${verified ? '<span title="Delivered before" aria-label="Verified repeat customer">✓ </span>' : ''}${esc(o.name || 'Customer')}</b><span class="ph">${esc(o.phone)}</span></span><span class="where">${esc(place(o, mode))}</span><span class="foot"><span class="when">${clock(o.ts)}${since}</span><b>${rs(o.total)}</b></span>`, () => {
         openOrder(o.id);
