@@ -84,7 +84,7 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:
 #settings .acc .nest>summary::before{content:'▶';flex:none;width:10px;font-size:10px;color:var(--leaf)}
 #settings .acc .nest[open]>summary::before{content:'▼'}
 /* + New order menu buttons, Order-Menu style */
-#menuRows .mrow{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;min-height:52px;margin-bottom:10px;text-align:center;text-transform:none;font-weight:400;font-family:'Lora','Crimson Text',Georgia,serif;background:#FAF6EE;color:#1C3B2B;border:1.5px solid #9A7B3E}
+#menuRows .mrow{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;height:44px;min-height:44px;padding:10px 14px;font-size:14px;border-radius:10px;margin-bottom:10px;text-align:center;text-transform:none;font-weight:400;font-family:'Lora','Crimson Text',Georgia,serif;background:#FAF6EE;color:#1C3B2B;border:1.5px solid #9A7B3E}
 #menuRows .mrow[aria-expanded=true]{background:linear-gradient(rgba(28,59,43,.14),rgba(28,59,43,.14)),#FAF6EE;border:2px solid #9A7B3E}
 #menuRows .mrow em{font-style:normal;font-size:.75rem;white-space:nowrap;color:#6f5626;background:rgba(154,123,62,.14);border:1px solid #9A7B3E;border-radius:20px;padding:1px 8px}
 /* Online Store & Hours sub-category titles: regular Lora, small arrow, one line */
@@ -578,6 +578,8 @@ drawer.sum.before(drawerCook);
 drawerCook.addEventListener('input',()=>$('cook').value=drawerCook.value);
 $('cook').addEventListener('input',()=>drawerCook.value=$('cook').value);
 const placeBtn=document.createElement('button');placeBtn.type='button';placeBtn.className='go';drawer.footer.append(placeBtn);
+// Order type is chosen last: its pill row sits just above the sheet's submit button.
+placeBtn.before($('otype'));
 // What the order form still needs before it can be placed.
 const missing=()=>table||editId?null:!/^\d{10}$/.test($('phone').value)?'phone':dtype!=='takeaway'&&!$('addr').value.trim()?'addr':null;
 function placeLabel(){placeBtn.textContent=missing()?'Scroll to Details':$('place').textContent}
