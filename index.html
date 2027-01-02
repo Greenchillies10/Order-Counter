@@ -147,6 +147,19 @@ input[type=checkbox]{accent-color:#1C3B2B}
 #items .catcard .dish .acts button.ic::after{content:"";position:absolute;inset:-7px -3px}
 #items .catcard .dish .acts button.ic svg{width:13px;height:13px}
 :root[data-app=premium] #items .catcard .cathead,:root[data-app=premium] #items .catcard .cat.ch button.ic{color:#1b3b2b}
+/* Store Status: block dividers and one-line timer rows */
+#settings hr.tan{border:0;border-top:1px solid #ece5d5;margin:12px 0}
+#locSlot{margin-top:4px}
+.timer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+#settings .acc .timer>label{flex:1;min-width:0;margin:0;font-size:13px;line-height:1.3}
+.timer .lock{flex:none;align-items:center;margin:0}
+.timer .tv{display:flex;align-items:center;justify-content:center;gap:3px;box-sizing:border-box;width:74px;height:36px;background:#faf8f2;border:1px solid #d8cfb8;border-radius:10px;color:#1b3b2b}
+.timer .tv:focus-within{outline:2px solid #9A7B3E;outline-offset:1px}
+#settings .timer .tv input{flex:none;width:3ch;min-width:0;min-height:0;height:30px;margin:0;padding:0!important;border:0!important;outline:0;background:transparent!important;box-shadow:none!important;color:inherit;text-align:right;-moz-appearance:textfield;appearance:textfield}
+.timer input::-webkit-inner-spin-button,.timer input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#settings .acc .timer .tv>span{font-size:11px;opacity:.65}
+#settings .acc .timer button{min-height:36px;padding:4px 10px;border-radius:18px;font-size:13px}
+#prepChips{justify-content:flex-end}
 </style>
 <script>
 // Owner App Theme is saved on this phone only. Premium unless Classic was chosen.
@@ -212,15 +225,18 @@ label:has(>input[type=checkbox])>span{flex:1;min-width:0;white-space:normal!impo
   <div id="shopSettings" hidden>
    <details class="nest sub"><summary><span>Store Status &amp; Details</span><span class="badge" id="bStatus"></span></summary>
    <label for="shopPhone">Shop Contact Phone</label><div class="lock"><input id="shopPhone" type="tel" maxlength="20" autocomplete="off" placeholder="Optional. Shows a Call Shop button" disabled><button type="button" data-edit="shopPhone">Edit</button><button type="button" class="go" data-ok="shopPhone" hidden>Confirm</button><button type="button" data-no="shopPhone" hidden>Cancel</button></div>
-   <hr><div id="locSlot"></div>
-   <hr><label class="switch">Pause Online Orders Temporarily<input id="paused" type="checkbox" role="switch"></label>
+   <div id="locSlot"></div>
+   <hr class="tan">
+   <label class="switch">Pause Online Orders Temporarily<input id="paused" type="checkbox" role="switch"></label>
    <label class="switch"><span style="white-space:nowrap">Closed Today <span style="font-size:11px;font-weight:400;opacity:.65">(turns itself off tomorrow)</span></span><input id="closedToday" type="checkbox" role="switch"></label>
-   <hr><label for="editLimit">Order Edit Time Limit (minutes)</label><div class="lock"><input id="editLimit" type="number" min="0" inputmode="numeric" disabled><button type="button" data-edit="editLimit">Edit</button><button type="button" class="go" data-ok="editLimit" hidden>Confirm</button><button type="button" data-no="editLimit" hidden>Cancel</button></div>
-   <label for="alertSecs" style="display:block;margin-top:12px">New Order Alert Duration (seconds)</label><div class="lock"><input id="alertSecs" type="number" min="1" max="600" inputmode="numeric" disabled><button type="button" data-edit="alertSecs">Edit</button><button type="button" class="go" data-ok="alertSecs" hidden>Confirm</button><button type="button" data-no="alertSecs" hidden>Cancel</button></div>
-   <hr><label class="switch">Tablet / No-SIM Mode (Forward Number instead of Call)<input id="hideCall" type="checkbox" role="switch"></label><small>This device only.</small>
-   <hr><label class="switch">Require Call Confirmation for Online Orders<input id="callConfirm" type="checkbox" role="switch"></label>
-   <hr><label class="switch">Kitchen Prep Timer<input id="prepOn" type="checkbox" role="switch"></label>
-   <label for="prepMins">Prep time (minutes)</label><div class="lock"><input id="prepMins" type="number" min="1" max="240" inputmode="numeric" disabled><button type="button" data-edit="prepMins">Edit</button><button type="button" class="go" data-ok="prepMins" hidden>Save</button></div>
+   <label class="switch">Caller autofill<input id="caller" type="checkbox" role="switch"></label><small id="callerNote"></small><button id="appSettings" hidden>Open app settings</button>
+   <label class="switch">Tablet / No-SIM Mode (Forward Number instead of Call)<input id="hideCall" type="checkbox" role="switch"></label><small>This device only.</small>
+   <label class="switch">Require Call Confirmation for Online Orders<input id="callConfirm" type="checkbox" role="switch"></label>
+   <hr class="tan">
+   <div class="timer"><label for="editLimit">Order Edit Time Limit</label><div class="lock"><span class="tv"><input id="editLimit" type="number" min="0" inputmode="numeric" disabled><span>min</span></span><button type="button" data-edit="editLimit">Edit</button><button type="button" class="go" data-ok="editLimit" hidden>Confirm</button><button type="button" data-no="editLimit" hidden>Cancel</button></div></div>
+   <div class="timer"><label for="alertSecs">New Order Alert Duration</label><div class="lock"><span class="tv"><input id="alertSecs" type="number" min="1" max="600" inputmode="numeric" disabled><span>sec</span></span><button type="button" data-edit="alertSecs">Edit</button><button type="button" class="go" data-ok="alertSecs" hidden>Confirm</button><button type="button" data-no="alertSecs" hidden>Cancel</button></div></div>
+   <label class="switch">Kitchen Prep Timer<input id="prepOn" type="checkbox" role="switch"></label>
+   <div class="timer"><label for="prepMins">Prep time</label><div class="lock"><span class="tv"><input id="prepMins" type="number" min="1" max="240" inputmode="numeric" disabled><span>min</span></span><button type="button" data-edit="prepMins">Edit</button><button type="button" class="go" data-ok="prepMins" hidden>Save</button></div></div>
    <div class="pills" id="prepChips" role="group" aria-label="Prep time presets"><button type="button" data-prep="15">15m</button><button type="button" data-prep="25">25m</button><button type="button" data-prep="35">35m</button><button type="button" data-prep="45">45m</button></div>
    </details>
    <details class="nest sub"><summary><span>Mon – Sat Hours</span><span class="badge" id="bWeek"></span></summary>
@@ -249,7 +265,6 @@ label:has(>input[type=checkbox])>span{flex:1;min-width:0;white-space:normal!impo
    <hr><div class="row"><span style="flex:1;min-width:0;overflow-wrap:anywhere">Merchant UPI ID: <b id="upiShown">Not set</b></span><button type="button" id="upiChange">Change UPI ID</button></div>
    <div class="lock below" id="upiEdit" hidden><input id="upiId" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" placeholder="name@bank" aria-label="Merchant UPI ID" disabled><button type="button" class="go" id="upiSave">Save</button><button type="button" id="upiCancel">Cancel</button></div>
 </div></details>
- <details class="box acc"><summary><h2>Incoming Calls &amp; Alerts</h2><span class="badge" id="bCalls"></span></summary><label class="switch">Caller autofill<input id="caller" type="checkbox" role="switch"></label><small id="callerNote"></small><button id="appSettings" hidden>Open app settings</button></details>
  <details class="box acc" id="syncCard"><summary><h2>Sync Menu</h2></summary></details>
  <details class="box acc"><summary><h2>Backup &amp; Restore</h2><span class="badge" id="bBackup"></span></summary><div class="row"><button class="go" id="export">Export data</button><button id="importData">Import data</button></div><input id="file" type="file" accept=".json,application/json" hidden><small>Export saves your dishes and orders to a file. Import adds them back and keeps what is already here.</small><div id="confirm" hidden><p id="confirmText"></p><div class="row"><button class="go" id="confirmYes">Import</button><button id="confirmNo">Cancel</button></div></div></details>
  <details class="box acc"><summary><h2>Apps Script Web App</h2></summary><small id="scriptNote">Sign in under Account / Sign In to change this.</small>
@@ -1017,7 +1032,7 @@ document.body.append(asker);
 let onYes=null,bypass=false;
 const ask=run=>{onYes=run;asker.showModal()};
 asker.onclick=e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;asker.close();if('yes'in b.dataset)onYes()};
-function discard(){if(editId||table)finish();for(const i of openLocks())[...i.parentElement.querySelectorAll('button')].at(-1).click()}
+function discard(){if(editId||table)finish();for(const i of openLocks())[...i.closest('.lock').querySelectorAll('button')].at(-1).click()}
 document.addEventListener('click',e=>{
  const b=e.target.closest('nav button[data-tab],#cancelEdit,.acc>summary');
  if(!b||bypass||!isEditing()||(b.dataset.tab&&!$(b.dataset.tab).hidden)||(b.tagName==='SUMMARY'&&!openLocks().length))return;
@@ -1278,7 +1293,7 @@ $('bt').onchange=()=>{try{localStorage.setItem('btprint',$('bt').checked?'on':'o
 // ---- saved on this phone
 const savedLimit=()=>{try{return localStorage.getItem('editLimit')??'5'}catch{return'5'}};
 $('editLimit').value=savedLimit();
-{const row=$('editLimit').parentElement;
+{const row=$('editLimit').closest('.lock');
  row.querySelector('[data-edit]').onclick=()=>{lock('editLimit',false);$('editLimit').focus()};
  row.querySelector('[data-no]').onclick=()=>{$('editLimit').value=savedLimit();lock('editLimit',true)};
  row.querySelector('[data-ok]').onclick=()=>{try{localStorage.setItem('editLimit',$('editLimit').value.trim()||'5')}catch{return say('Could not save the time limit.')}$('editLimit').value=savedLimit();lock('editLimit',true)};
@@ -1286,7 +1301,7 @@ $('editLimit').value=savedLimit();
 // How long the new order alert stays up, in seconds.
 const alertSecs=()=>{let s=6;try{s=Math.floor(Number(localStorage.getItem('alertSeconds')))||6}catch{}return Math.min(600,Math.max(1,s))};
 $('alertSecs').value=alertSecs();
-{const row=$('alertSecs').parentElement;
+{const row=$('alertSecs').closest('.lock');
  row.querySelector('[data-edit]').onclick=()=>{lock('alertSecs',false);$('alertSecs').focus()};
  row.querySelector('[data-no]').onclick=()=>{$('alertSecs').value=alertSecs();lock('alertSecs',true)};
  row.querySelector('[data-ok]').onclick=()=>{try{localStorage.setItem('alertSeconds',$('alertSecs').value.trim()||'6')}catch{return say('Could not save the alert duration.')}$('alertSecs').value=alertSecs();lock('alertSecs',true)};
@@ -1301,7 +1316,7 @@ function showPrep(){
  for(const b of $('prepChips').children){const on=Number(b.dataset.prep)===prepDefault();b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
 }
 $('prepOn').onchange=()=>saveShop({prepTimerEnabled:$('prepOn').checked,prepMins:prepDefault()});
-{const row=$('prepMins').parentElement,set=locked=>{lock('prepMins',locked);for(const b of $('prepChips').children)b.disabled=locked};
+{const row=$('prepMins').closest('.lock'),set=locked=>{lock('prepMins',locked);for(const b of $('prepChips').children)b.disabled=locked};
  set(true);
  row.querySelector('[data-edit]').onclick=()=>{set(false);$('prepMins').focus()};
  row.querySelector('[data-ok]').onclick=()=>{const v=clampMins($('prepMins').value);$('prepMins').value=v;saveShop({prepMins:v});set(true)};
@@ -1350,7 +1365,6 @@ function badges(){
  $('bSunday').textContent=sunAllOn(c)||c.sundaySpecial?range(c.sundayOpen,c.sundayClose)||'No hours set':'Off';
  $('bStore').textContent=$('signedIn').hidden?'Signed out':shut||hours;
  $('bPrint').textContent=!btOn()?'Print screen':p?p.name||'Direct':'RawBT';
- $('bCalls').textContent=callerOn()?'Caller on':'Caller off';
  $('bBackup').textContent=last?'Exported '+new Date(+last).toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'No export yet'
 }
 let audio=null;
@@ -1489,7 +1503,7 @@ setInterval(()=>{showToggles();badges()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){showToggles();badges()}});
 function lock(id,locked){
  $(id).disabled=locked;
- for(const b of $(id).parentElement.querySelectorAll('button'))b.hidden=b.dataset.edit?!locked:locked
+ for(const b of $(id).closest('.lock').querySelectorAll('button'))b.hidden=b.dataset.edit?!locked:locked
 }
 for(const[id,key]of[['shopPhone','phone'],['scriptUrl','scriptUrl']]){
  const row=$(id).parentElement;
