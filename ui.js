@@ -449,7 +449,7 @@ document.addEventListener('toggle', e => {
 }, true);
 
 // Opens and Closes: labels in one column, clock boxes lined up in the other.
-document.head.append(el('style', '', '.times{display:grid!important;grid-template-columns:1fr auto;gap:14px;align-items:center}.times>div{display:contents}.times input[type=time]{width:9.5em;margin:0}.sync{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0}.sync .badge{min-width:0}'));
+document.head.append(el('style', '', '.times{display:flex!important;flex-direction:column;align-items:stretch;gap:0}.times>div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #b8a88266}.times>div:last-child{border-bottom:0}#settings .times input[type=time]{flex:none;width:8.6em;min-height:0;height:34px;margin:0;padding:2px 10px;border-radius:17px;text-align:center}.sync{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0}.sync .badge{min-width:0}'));
 
 // Last menu sync, with a manual button, on the Menu tab and in Settings > Sync Menu.
 let syncing = false;

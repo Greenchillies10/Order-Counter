@@ -29,13 +29,24 @@ const box = document.createElement('div');
 box.innerHTML = `<details class="nest sub"><summary><span>Distance-Based Minimum Order</span><span class="badge" id="bMin"></span></summary>
 <label class="switch">Enable Distance-Based Minimum Order<input id="dMinOn" type="checkbox" role="switch"></label>
 <small id="dMinNote"></small>
-<div id="dTierBox"><div style="margin:10px 0"><b>Tier 1 (Near)</b><div>0 km up to <input id="dKm1" type="number" min="0" step="any" inputmode="decimal" aria-label="Tier 1 limit in km" style="width:6em"> km</div><label>Minimum order (₹)<input id="dMin1" type="number" min="0" step="any" inputmode="decimal" style="width:100%"></label></div><div style="margin:10px 0"><b>Tier 2 (Mid)</b><div><span id="dFrom2">…</span> km up to <input id="dKm2" type="number" min="0" step="any" inputmode="decimal" aria-label="Tier 2 limit in km" style="width:6em"> km</div><label>Minimum order (₹)<input id="dMin2" type="number" min="0" step="any" inputmode="decimal" style="width:100%"></label></div><div style="margin:10px 0"><b>Tier 3 (Beyond)</b><div>Beyond <span id="dFrom3">…</span> km</div><label>Minimum order (₹)<input id="dMin3" type="number" min="0" step="any" inputmode="decimal" style="width:100%"></label></div><small id="dPreview" aria-live="polite"></small></div>
+<div id="dTierBox"><div class="tier"><span>Up to</span><input id="dKm1" type="number" min="0" step="any" inputmode="decimal" class="km" aria-label="Tier 1 limit in km"><span>km</span><span aria-hidden="true">→</span><span>Min ₹</span><input id="dMin1" type="number" min="0" step="any" inputmode="decimal" class="amt" aria-label="Tier 1 minimum order in rupees"></div><div class="tier"><span>Up to</span><input id="dKm2" type="number" min="0" step="any" inputmode="decimal" class="km" aria-label="Tier 2 limit in km"><span>km</span><span aria-hidden="true">→</span><span>Min ₹</span><input id="dMin2" type="number" min="0" step="any" inputmode="decimal" class="amt" aria-label="Tier 2 minimum order in rupees"></div><div class="tier"><span class="far">Beyond <span id="dFrom3">…</span> km</span><span aria-hidden="true">→</span><span>Min ₹</span><input id="dMin3" type="number" min="0" step="any" inputmode="decimal" class="amt" aria-label="Tier 3 minimum order in rupees"></div><small id="dPreview" aria-live="polite"></small></div>
 <button type="button" class="wide go" id="dSave">Save minimum order</button></details>
 <details class="nest sub"><summary><span>Hostel Names</span><span class="badge" id="bHostels"></span></summary>
 <button type="button" class="wide" id="dHostelEdit">Edit Hostels</button>
 <small id="dHostelNote"></small>
 <fieldset id="dHostelSet" disabled style="border:0;padding:0;margin:0;min-width:0"><div id="dHostels"></div><button type="button" class="wide" id="dHostelAdd">Add hostel</button></fieldset></details>`;
 $('shopSettings').append(box);
+document.head.insertAdjacentHTML('beforeend', `<style>
+.hrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #b8a88266}.hrow:last-child{border-bottom:0}
+.hrow .hname{flex:1;min-width:0;margin:0}.hrow .htext{display:none;flex:1;min-width:0;overflow-wrap:anywhere}
+#dHostelSet:disabled .hname{display:none}#dHostelSet:disabled .htext{display:block}#dHostelSet:disabled .hon{opacity:.6}
+#settings #dHostels .hx{flex:none;width:28px;height:28px;min-width:0;min-height:0;margin:0;padding:0;border-radius:50%;font-size:13px;line-height:1}
+#settings #dHostels .hx[hidden]{display:none}
+#dTierBox .tier{display:flex;align-items:center;gap:5px;padding:6px 0;white-space:nowrap;font-size:14px;border-bottom:1px solid #b8a88266}
+#settings #dTierBox .tier input{min-width:0;min-height:0;height:34px;margin:0;padding:2px 4px;text-align:center}
+#settings #dTierBox .tier .km{flex:none;width:3.6em}#settings #dTierBox .tier .amt{flex:1;width:3em}
+#dTierBox .far{min-width:9.2em}
+</style>`);
 const dlg = document.createElement('dialog');
 dlg.id = 'mapPick';
 dlg.style.cssText = 'width:min(94vw,520px);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px';
@@ -47,9 +58,10 @@ box.addEventListener('input', e => { if (e.target.closest('#dTierBox')) { dirty 
 let editing = false, loaded = false;
 function addHostel(h = {}) {
   const row = document.createElement('div');
-  row.style.cssText = 'display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:8px 0';
-  row.innerHTML = `<input class="hname" maxlength="80" placeholder="Hostel name" aria-label="Hostel name" style="flex:1;min-width:0;margin:0"><label class="switch"><input class="hon" type="checkbox" role="switch" aria-label="Visible to customers"></label><button type="button">Remove</button>`;
+  row.className = 'hrow';
+  row.innerHTML = `<input class="hname" maxlength="80" placeholder="Hostel name" aria-label="Hostel name" ><span class="htext"></span><label class="switch"><input class="hon" type="checkbox" role="switch" aria-label="Visible to customers"></label><button type="button" class="hx" aria-label="Remove hostel" title="Remove hostel">✕</button>`;
   row.querySelector('.hname').value = h.name ?? '';
+  row.querySelector('.htext').textContent = h.name ?? '';
   row.querySelector('.hon').checked = h.enabled !== false;
   row.querySelector('button').onclick = () => row.remove();
   $('dHostels').append(row);
@@ -61,7 +73,6 @@ function showHostels() {
 function lockHostels(locked) {
   editing = !locked;
   $('dHostelSet').disabled = locked;
-  $('dHostelSet').style.opacity = locked ? '.6' : '';
   $('dHostelEdit').textContent = locked ? 'Edit Hostels' : 'Save & Lock';
   $('dHostelEdit').classList.toggle('go', !locked);
   for (const b of $('dHostels').querySelectorAll('button')) b.hidden = locked;
@@ -72,7 +83,7 @@ const num = v => String(v ?? '').trim() === '' || !Number.isFinite(+v) ? null : 
 function preview() {
   const [a, b] = ['dKm1', 'dKm2'].map(i => $(i).value || '…');
   const [x, y, z] = ['dMin1', 'dMin2', 'dMin3'].map(i => $(i).value || '…');
-  $('dFrom2').textContent = a; $('dFrom3').textContent = b;
+  $('dFrom3').textContent = b;
   $('dPreview').textContent = `Up to ${a} km: ₹${x} • ${a}–${b} km: ₹${y} • Beyond ${b} km: ₹${z}`;
 }
 function paintMin() {
