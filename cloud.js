@@ -304,7 +304,18 @@ export function createCloud({ getMenu, onAdopt, onOrder, onAddition, onConfig, o
   function showCodes() {
     let box = document.getElementById('tableCodes');
     if (!box) { box = Object.assign(document.createElement('div'), { id: 'tableCodes', className: 'box' }); document.getElementById('dine').prepend(box) }
-    box.innerHTML = '<b>Table order codes</b><div style="display:flex;flex-wrap:wrap;gap:6px 16px">' + Object.entries(codes).map(([n, c]) => `<span>T${Number(n)}: <b>${String(c).replace(/\D/g, '')}</b></span>`).join('') + '</div>';
+    const taken = occupiedTables();
+    box.innerHTML = '<b style="font-weight:800">TABLE ORDER CODES</b><div class="codes">' + Object.entries(codes).map(([n, c]) => `<button type="button" data-table="${Number(n)}" data-code="${String(c).replace(/\D/g, '')}"${taken['table_' + Number(n)] ? ' class="busy" title="Occupied"' : ''}><strong>T${Number(n)}:</strong> ${String(c).replace(/\D/g, '')}</button>`).join('') + '</div>';
+    box.onclick = async e => {
+      const b = e.target.closest('[data-code]'); if (!b) return;
+      const text = `Table ${b.dataset.table} Code: ${b.dataset.code}`;
+      let ok = true;
+      try { await navigator.clipboard.writeText(text) } catch {
+        const area = Object.assign(document.createElement('textarea'), { value: text });
+        document.body.append(area); area.select(); ok = document.execCommand('copy'); area.remove();
+      }
+      document.getElementById('msg').textContent = ok ? 'Copied!' : 'Could not copy the code.';
+    };
   }
   function rotateCodes(tables) {
     if (!codes) return;
@@ -314,6 +325,7 @@ export function createCloud({ getMenu, onAdopt, onOrder, onAddition, onConfig, o
       if (!codes[n] || (was.includes(n) && !tables['table_' + n])) patch[n] = String(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000);
     }
     try { localStorage.setItem('busyTables', JSON.stringify(busy)) } catch {}
+    showCodes();
     if (!Object.keys(patch).length) return;
     api.update(api.ref(database, 'table_codes'), patch).catch(() => status('Table codes were not saved. Publish the new database rules.', user));
   }

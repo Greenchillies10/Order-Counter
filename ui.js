@@ -106,6 +106,27 @@ html.order-pop{overflow:hidden}
 #orders .fold>.foot{border-top:1px solid #c5b89680;margin-top:5px;padding-top:8px}#orders .fold .when{font-weight:400}#orders .fold>.foot>b{font-weight:800;font-size:1.1rem;color:var(--leaf)}
 :root[data-app=premium] #orders .fold>.where{color:#6b7058}:root[data-app=premium] #orders .fold>.foot>b{color:#1b3b2b}
 html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10px + env(safe-area-inset-bottom,0px))}html.order-pop #toast{bottom:calc(10px + env(safe-area-inset-bottom,0px))}`));
+  // Shared fixed-size popup, dine-in summary cards and table code chips.
+  document.head.append(el('style', '', `
+#orders .ticket.pop,#sheet>div{box-sizing:border-box;width:92%;max-width:420px;height:76vh;max-height:580px;display:flex;flex-direction:column;overflow:hidden;border-radius:18px}
+#orders .ticket.pop{padding:0}#sheet{align-items:center;justify-content:center;background:rgba(18,30,24,.45)}
+#sheet>div{margin:0;padding:0!important}#sheet>div>.box.occupied{display:flex;flex-direction:column;flex:1;min-height:0;margin:0!important;padding:0!important;border:0!important}
+.phead{flex-shrink:0;position:relative;z-index:3;padding:0 14px 8px;border-bottom:1px solid var(--line)}.phead .popbar{position:static}.phead>.head{display:flex;align-items:center;gap:8px;padding-top:10px}.phead>.head h2{flex:1;min-width:0;margin:0;font-size:1.1rem}
+.phead>label{display:inline-block;margin:4px 0 0}.phead>label select{width:auto;min-height:36px;margin:0;padding:2px 8px}
+.pmid{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 14px}
+.pfoot{flex-shrink:0;padding:8px 14px 12px;border-top:1px solid var(--line)}.pfoot .tools{display:flex;gap:6px;margin:0}.pfoot .tools button{flex:1;width:auto;min-width:0;min-height:40px;margin:0;border-radius:22px}
+.pfoot .payline{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin:8px 0}.pfoot .payline>b{font-size:1.25rem;font-weight:800}.pfoot .payline button,.pfoot .payline .chip{width:auto;min-height:40px;margin:0 0 0 4px;border-radius:22px;padding:0 14px}.pfoot .payline span.chip{display:inline-flex;align-items:center}
+.pfoot>.go{width:100%;min-height:48px;margin:0}
+#grid .tile.busy{grid-column:1/-1;position:relative}.tile.busy .r1{justify-content:flex-start;gap:8px;min-height:36px;padding-right:78px}.tile.busy .r2>span{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.tile.busy .r2 small{opacity:.7}.tile.busy .open .age{margin:0}.tile.busy .r2>b{font-size:1.2rem;font-weight:800;color:#1b3b2b;margin-left:auto}:root:not([data-app=premium]) .tile.busy .r2>b{color:var(--leaf)}
+#grid .tile.busy>button:not(.open){position:absolute;top:7px;right:8px;width:auto;min-height:32px;margin:0;padding:0 12px;border-radius:20px;font-size:.8rem}
+#tableCodes .codes{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#tableCodes .codes button{width:auto;min-height:36px;margin:0;padding:0 12px;border-radius:20px;font-weight:400}#tableCodes .codes strong{font-weight:700}#tableCodes .codes button.busy{background:#f3e3b5;border-color:#b8943f;color:#1b3b2b}`));
+  // Splits a popup into a pinned header, a scrolling dish list and a pinned footer.
+  const sections = (card, head, foot) => {
+    const h = el('div', 'phead'), m = el('div', 'pmid'), f = el('div', 'pfoot');
+    h.append(...head.filter(Boolean)); f.append(...foot.filter(Boolean));
+    m.append(...[...card.children].filter(n => !n.matches('.fold')));
+    card.append(h, m, f);
+  };
   let flashId = null;
   // The list holds summary rows only. The tapped order opens over it as a popup.
   // The popup is the card itself, so its buttons and live updates keep working.
@@ -135,8 +156,9 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
     if (!popped) return spacer.remove();
     popped.setAttribute('role', 'dialog');
     popped.setAttribute('aria-modal', 'true');
-    popped.scrollTop = popY;
-    popped.onscroll = () => { popY = popped.scrollTop };
+    const list = popped.querySelector('.pmid');
+    list.scrollTop = popY;
+    list.onscroll = () => { popY = list.scrollTop };
     // A redraw while a price is being typed gives the box back its cursor.
     if (typing) [...popped.querySelectorAll('[data-price]')].find(i => i.dataset.price === typing)?.focus({ preventScroll: true });
   };
@@ -320,6 +342,7 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
         go.hidden = true;
         const ok = el('button', 'go', '📞 Confirm Order'); ok.type = 'button'; ok.dataset.confirm = o.id; card.append(ok);
       }
+      sections(card, [bar, who, top, contact], [row, pay, go, card.querySelector(':scope>[data-confirm]')]);
       card.classList.toggle('flash', o.id === flashId);
     }
     fold();
@@ -337,13 +360,14 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
     b.dataset.only = value; return b;
   }));
   grid.before(views);
-  const close = () => { openId = null; sheet.hidden = true };
+  const close = () => { openId = shown = null; sheet.hidden = true };
   sheet.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (e.target === sheet || b?.dataset.close) close();
     else if (['tableAdd', 'tableNew'].includes(b?.dataset.act)) setTimeout(close);
   });
 
+  let shown = null;
   function drawSheet() {
     const source = openId && [...$('tables').querySelectorAll('.occupied')].find(c => c.querySelector('[data-k=persons]').dataset.id === openId);
     if (!source) return close();
@@ -353,11 +377,29 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
     more.lastChild.append(card.querySelector('[data-act=tableMove]'), card.querySelector('[data-act=tableClear]'));
     card.querySelector('.badge').replaceWith(more, shut);
     kitchen.closest('label').classList.add('gone');
-    card.querySelector('[data-act=printKot]').before(tap('chip wide k ' + now, `Kitchen: ${now}`, () => set(kitchen, now === 'Served' ? 'Preparing' : 'Served')));
-    const stick = el('div', 'stick');
-    stick.append(...['.head', ':scope>small', '[data-k=persons]'].map(q => { const n = card.querySelector(q); return n?.closest('label') || n }).filter(Boolean));
-    card.prepend(stick);
+    const own = a => card.querySelector(`:scope>[data-act=${a}]`), row = el('div', 'act tools');
+    for (const [a, text] of [['printKot', 'KOT'], ['printBill', 'Bill'], ['tableAdd', '+ Edit'], ['tableSplit', 'Split']]) {
+      const b = own(a); if (!b) continue;
+      b.textContent = text; b.className = ''; row.append(b);
+    }
+    const sum = card.querySelector(':scope>.mark.sum'), old = card.querySelector(':scope>.row.pay');
+    const pay = el('div', 'pay payline'), methods = el('span', '');
+    pay.append(el('b', '', esc(sum.lastElementChild.textContent)), methods);
+    for (const [a, text] of [['payCash', 'Cash'], ['payUPI', 'UPI']]) {
+      const b = old.querySelector(`[data-act=${a}]`); b.textContent = text; b.className = 'chip'; methods.append(b);
+    }
+    methods.append(el('span', 'chip due', 'Pending'));
+    old.previousElementSibling.remove(); old.remove(); sum.remove();
+    const go = tap('go wide', `Kitchen: ${now}`, () => set(kitchen, now === 'Served' ? 'Preparing' : 'Served'));
+    const persons = card.querySelector('[data-k=persons]');
+    for (const o of persons.options) { const v = o.value; o.value = v; if (/^\d+$/.test(v)) o.textContent = `${v} ${v === '1' ? 'person' : 'persons'}` }
+    persons.setAttribute('aria-label', 'Number of persons');
+    const label = persons.closest('label'); label.replaceChildren(persons);
+    sections(card, [card.querySelector('.head'), card.querySelector(':scope>small'), label], [row, pay, go]);
+    const y = shown === openId ? sheet.querySelector('.pmid')?.scrollTop : 0;
+    shown = openId;
     sheet.firstChild.replaceChildren(card); sheet.hidden = false;
+    card.querySelector('.pmid').scrollTop = y || 0;
   }
 
   const cooking = t => [t.kitchen, ...(t.extras || []).filter(x => x.items.length).map(x => x.kitchen || t.kitchen)].includes('Preparing');
@@ -374,7 +416,8 @@ html.order-pop #online{z-index:46}html.order-pop #call{z-index:47;bottom:calc(10
       if (!bills.length) return busyOnly ? [] : el('div', 'tile', `<div><b>Table ${n}</b><small>Empty</small></div><button data-act="tableNew" data-id="${n}">+ Add</button>`);
       return bills.map((t, i) => {
         const tile = el('div', 'tile busy');
-        const body = tap('open', `<div><b>${esc(billName(t))}</b><span class="k ${cooking(t) ? '' : 'Served'}">${cooking(t) ? 'Preparing' : 'Served'}</span></div><div><small>${esc(t.persons || '?')} persons</small><b>${rs(t.total)}</b></div><div>${timer(t.ts)}</div>`, () => { openId = t.id; drawSheet() });
+        const dishes = [t, ...(t.extras || [])].flatMap(x => x.items || []).reduce((n, x) => n + (Number(x.q) || 0), 0);
+        const body = tap('open', `<div class="r1"><b>${esc(billName(t))}</b><span class="k ${cooking(t) ? '' : 'Served'}">${cooking(t) ? 'Preparing' : 'Served'}</span></div><div class="r2"><span><small>${esc(t.persons || '?')} ${String(t.persons) === '1' ? 'person' : 'persons'} · ${dishes} ${dishes === 1 ? 'dish' : 'dishes'}</small>${timer(t.ts)}</span><b>${rs(t.total)}</b></div>`, () => { openId = t.id; drawSheet() });
         tile.append(body);
         if (i === bills.length - 1 && !host && freeSeats(takenBy(bills.map(b => ({ seat: b.seat || '' }))), n).length) tile.append(el('button', '', '+ Seat'));
         Object.assign(tile.querySelector('button:not(.open)')?.dataset || {}, { act: 'tableNew', id: n });
